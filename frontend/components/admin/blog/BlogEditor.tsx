@@ -326,7 +326,6 @@ export function BlogEditor({ postId }: { postId?: number }) {
                 <Label>{t("admin.blog.colCover")}</Label>
                 {coverUrl ? (
                   <div className="relative group">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={coverUrl}
                       alt="cover"

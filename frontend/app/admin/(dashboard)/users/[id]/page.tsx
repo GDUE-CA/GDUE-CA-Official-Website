@@ -40,7 +40,14 @@ import {
   updateUserBadge,
 } from "@/lib/api/badges";
 import { useEffectivePermissions } from "@/lib/permissions";
-import type { AdminBadgeListOut, AdminCustomBadge } from "@/types/api";
+import { fetchRolesOverview } from "@/lib/api/roles";
+import { adminListAuditLogs } from "@/lib/api/auditLogs";
+import type {
+  AdminBadgeListOut,
+  AdminCustomBadge,
+  AuditLogInfo,
+  CustomRoleDef,
+} from "@/types/api";
 
 const CLUB_POSITIONS = ["president", "vice_president", "member"] as const;
 
@@ -60,6 +67,13 @@ export default function AdminUserDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<
+    "basic" | "groups" | "preview" | "security" | "badges" | "actions"
+  >("basic");
+  const [roleGroups, setRoleGroups] = useState<CustomRoleDef[]>([]);
+  const [modules, setModules] = useState<string[]>([]);
+  const [selectedGroupIds, setSelectedGroupIds] = useState<number[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogInfo[]>([]);
 
   const canViewBadges = can("badges", "view");
   const canManageBadges = can("badges", "manage");
@@ -70,6 +84,21 @@ export default function AdminUserDetailPage() {
     try {
       const u = await fetchUserDetail(userId);
       setUser(u);
+      setSelectedGroupIds(u.custom_role_ids ?? (u.custom_role_id ? [u.custom_role_id] : []));
+      try {
+        const overview = await fetchRolesOverview();
+        setRoleGroups(overview.custom_roles);
+        setModules(overview.modules);
+      } catch {
+        setRoleGroups([]);
+        setModules([]);
+      }
+      try {
+        const logs = await adminListAuditLogs({ user_id: userId, page_size: 10 });
+        setAuditLogs(logs.items);
+      } catch {
+        setAuditLogs([]);
+      }
       try {
         setBadges(await fetchUserBadges(userId));
       } catch {
@@ -100,6 +129,19 @@ export default function AdminUserDetailPage() {
       setUser(updated);
       // 职务影响系统徽章：重新拉取徽章列表
       fetchUserBadges(user.id).then(setBadges).catch(() => {});
+      flash(t("admin.users.detail.positionSaved"));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  /* ---------- 多用户组（super_admin）---------- */
+  async function handleGroupsSave() {
+    if (!user) return;
+    setError(null);
+    try {
+      const updated = await updateUser(user.id, { custom_role_ids: selectedGroupIds });
+      setUser(updated);
       flash(t("admin.users.detail.positionSaved"));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -149,7 +191,35 @@ export default function AdminUserDetailPage() {
         </Card>
       )}
 
+      {/* 分页签：基本信息 / 用户组绑定 / 权限预览 / 安全记录 / 徽章 / 账号操作 */}
+      <div className="flex gap-1 border-b border-border overflow-x-auto">
+        {(
+          [
+            ["basic", t("admin.users.detail.basicInfo")],
+            ["groups", "用户组绑定"],
+            ["preview", "权限预览"],
+            ["security", "安全记录"],
+            ["badges", "徽章"],
+            ["actions", "账号操作"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setActiveTab(key)}
+            className={`px-3 py-2 text-sm border-b-2 ${
+              activeTab === key
+                ? "border-primary font-medium text-foreground"
+                : "border-transparent text-muted-foreground"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {/* 基本信息 */}
+      {activeTab === "basic" && (
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">{t("admin.users.detail.basicInfo")}</CardTitle>
@@ -211,9 +281,155 @@ export default function AdminUserDetailPage() {
           </dl>
         </CardContent>
       </Card>
+      )}
+
+      {/* 用户组绑定：多组按 allow > readonly > deny 合并 */}
+      {activeTab === "groups" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">权限与用户组</CardTitle>
+            <CardDescription>
+              可同时归入多个自定义用户组；任一允许优先，其次只读，全部拒绝才拒绝。
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {isSuperAdmin ? (
+              <>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {roleGroups.length === 0 && (
+                    <p className="text-sm text-muted-foreground">暂无自定义用户组</p>
+                  )}
+                  {roleGroups.map((g) => (
+                    <label key={g.id} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={selectedGroupIds.includes(g.id)}
+                        onChange={(e) =>
+                          setSelectedGroupIds((prev) =>
+                            e.target.checked
+                              ? [...prev, g.id]
+                              : prev.filter((id) => id !== g.id)
+                          )
+                        }
+                      />
+                      {g.name}
+                    </label>
+                  ))}
+                </div>
+                <Button onClick={handleGroupsSave} size="sm">保存用户组</Button>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                当前用户组：{user.custom_role_name || "默认内置角色"}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* 权限预览：按 allow > readonly > deny 合并所选用户组，叠加账号级覆盖 */}
+      {activeTab === "preview" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">权限预览</CardTitle>
+            <CardDescription>
+              仅做前端预演，最终以服务端校验为准；覆盖矩阵优先于用户组默认。
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {modules.map((mod) => {
+                const actions = user.permission_overrides?.[mod] ??
+                  selectedGroupIds.reduce<string[]>((best, id) => {
+                    const group = roleGroups.find((g) => g.id === id);
+                    const cur = group?.permissions?.[mod] ?? [];
+                    if (cur.includes("manage")) return ["view", "manage"];
+                    if (cur.includes("view") && !best.includes("manage")) return ["view"];
+                    return best;
+                  }, []);
+                const label = actions.includes("manage")
+                  ? "允许（可管理）"
+                  : actions.includes("view")
+                    ? "只读"
+                    : "拒绝";
+                return (
+                  <div key={mod} className="flex items-center justify-between gap-2 text-sm">
+                    <span className="font-mono text-xs">{mod}</span>
+                    <Badge variant="outline">{label}</Badge>
+                  </div>
+                );
+              })}
+              {modules.length === 0 && (
+                <p className="text-sm text-muted-foreground">暂无可展示的模块清单</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* 安全记录：该账号最近的操作审计 */}
+      {activeTab === "security" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">安全记录</CardTitle>
+            <CardDescription>最近 10 条与该账号相关的操作审计。</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            {auditLogs.length === 0 && (
+              <p className="text-muted-foreground">暂无审计记录</p>
+            )}
+            {auditLogs.map((log) => (
+              <div
+                key={log.id}
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 py-2 last:border-0"
+              >
+                <span className="font-mono text-xs">{log.action}</span>
+                <span className="text-xs text-muted-foreground">
+                  {log.ip || "—"} · {new Date(log.created_at).toLocaleString()}
+                </span>
+              </div>
+            ))}
+            <div className="pt-2 text-xs text-muted-foreground">
+              实名状态：{user.realname_verified ? "已实名" : "未实名"} ·
+              强制改密：{user.must_change_password ? "是" : "否"}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* 账号操作 */}
+      {activeTab === "actions" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">账号操作</CardTitle>
+            <CardDescription>高风险操作会写入审计日志，请确认对象无误。</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <InfoRow label="创建时间" value={new Date(user.created_at).toLocaleString()} />
+            <InfoRow label="账号状态" value={user.is_active ? "启用" : "停用"} />
+            {isSuperAdmin && (
+              <Button
+                size="sm"
+                variant={user.is_active ? "destructive" : "default"}
+                onClick={async () => {
+                  try {
+                    const updated = await updateUser(user.id, { is_active: !user.is_active });
+                    setUser(updated);
+                    flash(user.is_active ? "账号已停用" : "账号已启用");
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : String(e));
+                  }
+                }}
+              >
+                {user.is_active ? "停用账号" : "启用账号"}
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* 用户徽章管理 */}
-      {canViewBadges && badges && (
+      {activeTab === "badges" && canViewBadges && badges && (
         <BadgePanel
           userId={user.id}
           data={badges}

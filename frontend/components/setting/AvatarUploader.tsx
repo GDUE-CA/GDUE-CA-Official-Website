@@ -248,7 +248,6 @@ export function AvatarUploader({ avatarUrl, username, onChanged }: AvatarUploade
           {/* 圆形预览 */}
           <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full bg-muted flex items-center justify-center">
             {fullUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
               <img src={fullUrl} alt="avatar" className="h-full w-full object-cover" />
             ) : (
               <span
@@ -339,7 +338,6 @@ export function AvatarUploader({ avatarUrl, username, onChanged }: AvatarUploade
               className="relative h-[220px] w-[220px] cursor-grab touch-none overflow-hidden rounded-md border border-border bg-muted active:cursor-grabbing"
             >
               {cropImg && (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={cropSrc}
                   alt="crop"

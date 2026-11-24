@@ -66,6 +66,7 @@ import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { BanModal } from "@/components/shared/BanModal";
 import { BackgroundTaskFloat } from "@/components/notifications/BackgroundTaskFloat";
 import { fetchMe } from "@/lib/api/auth";
+import { fetchPermissionsMeta } from "@/lib/api/roles";
 import { fetchOverview } from "@/lib/api/adminStats";
 import { fetchPublicSettings } from "@/lib/api/system";
 import { API_BASE_URL } from "@/lib/api/client";
@@ -109,11 +110,16 @@ type FirstLevel = {
 /** 二级项可见性：按有效权限判定（与既有逻辑一致） */
 function canAccessSecond(
   item: SecondLevel,
-  permCtx: { role: string; overrides: PermissionOverrides | null } | null
+  permCtx: {
+    role: string;
+    overrides: PermissionOverrides | null;
+    rolePermissions: Record<string, string[]> | null;
+    defaults: Record<string, Record<string, string[]>>;
+  } | null
 ): boolean {
   if (!item.modules || item.modules.length === 0) return true;
   if (!permCtx) return false;
-  return item.modules.some((m) => hasPermission(permCtx.role, permCtx.overrides, m, "view"));
+  return item.modules.some((m) => hasPermission(permCtx.role, permCtx.overrides, m, "view", permCtx.defaults, permCtx.rolePermissions));
 }
 
 /**
@@ -293,8 +299,8 @@ export default function AdminDashboardLayout({
   /** 路由守卫：以后端校验结果为准（本地缓存可被篡改，不能作为授权依据） */
   useEffect(() => {
     let cancelled = false;
-    fetchMe()
-      .then((me) => {
+    Promise.all([fetchMe(), fetchPermissionsMeta().catch(() => null)])
+      .then(([me, meta]) => {
         if (cancelled) return;
         const s = {
           username: me.username,
@@ -326,7 +332,12 @@ export default function AdminDashboardLayout({
           return;
         }
         setSession(s);
-        setPermCtx({ role: me.role, overrides: me.permission_overrides ?? null });
+        setPermCtx({
+          role: me.role,
+          overrides: me.permission_overrides ?? null,
+          rolePermissions: me.role_permissions ?? null,
+          defaults: meta?.role_defaults ?? {},
+        });
         if (me.avatar_url) {
           const base = API_BASE_URL.replace(/\/+$/, "");
           setAvatarUrl(
@@ -351,6 +362,16 @@ export default function AdminDashboardLayout({
     return () => {
       cancelled = true;
     };
+  }, [router]);
+
+  /** 任意 API 返回 401 / 业务码 1002 时，统一清理会话快照并回登录页 */
+  useEffect(() => {
+    const onExpired = () => {
+      clearLocalSession();
+      router.replace(lp("/login"));
+    };
+    window.addEventListener("gdueca:session-expired", onExpired);
+    return () => window.removeEventListener("gdueca:session-expired", onExpired);
   }, [router]);
 
   /** 退出登录 */
@@ -695,7 +716,12 @@ function SidebarContent({
 }: {
   t: (k: string) => string;
   locale: Locale;
-  permCtx: { role: string; overrides: PermissionOverrides | null } | null;
+  permCtx: {
+    role: string;
+    overrides: PermissionOverrides | null;
+    rolePermissions: Record<string, string[]> | null;
+    defaults: Record<string, Record<string, string[]>>;
+  } | null;
   pathname: string;
   /** V0.5.5 §3.3：邮件模块门禁开关（跟随后端 SystemSetting，前端不写死） */
   mailSystemReady: boolean;
@@ -745,7 +771,7 @@ function SidebarContent({
       if (fl.href) {
         if (!fl.modules || fl.modules.length === 0) return true;
         return permCtx
-          ? fl.modules.some((m) => hasPermission(permCtx.role, permCtx.overrides, m, "view"))
+          ? fl.modules.some((m) => hasPermission(permCtx.role, permCtx.overrides, m, "view", permCtx.defaults, permCtx.rolePermissions))
           : false;
       }
       return false;
@@ -960,7 +986,12 @@ function SidebarContent({
 function AdminBreadcrumb(props: {
   locale: Locale;
   pathname: string;
-  permCtx: { role: string; overrides: PermissionOverrides | null } | null;
+  permCtx: {
+    role: string;
+    overrides: PermissionOverrides | null;
+    rolePermissions: Record<string, string[]> | null;
+    defaults: Record<string, Record<string, string[]>>;
+  } | null;
 }) {
   return (
     <Suspense fallback={<div className="h-10 shrink-0 border-b border-border bg-background" />}>
@@ -976,7 +1007,12 @@ function AdminBreadcrumbInner({
 }: {
   locale: Locale;
   pathname: string;
-  permCtx: { role: string; overrides: PermissionOverrides | null } | null;
+  permCtx: {
+    role: string;
+    overrides: PermissionOverrides | null;
+    rolePermissions: Record<string, string[]> | null;
+    defaults: Record<string, Record<string, string[]>>;
+  } | null;
 }) {
   const { t, messages } = useI18n();
   const lp = useLocalizedPath();

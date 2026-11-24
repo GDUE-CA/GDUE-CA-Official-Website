@@ -3,7 +3,9 @@
 实际文件存储于 uploads/{category}/，media_files 表记录元数据（与
 blog.py / members.py 中的头像与博客图片写入同一张表，后台可集中管理）。
 """
+import asyncio
 import secrets
+import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -39,6 +41,33 @@ ALLOWED_MIME = {
 
 # 图片类扩展名：统一走魔数嗅验 + 80% 质量压缩
 _IMAGE_EXTS = {"jpg", "png", "webp"}
+
+# 上传端点独立并发上限，避免大量慢连接占满内存/连接（与普通 API 隔离）
+_UPLOAD_SEMAPHORE = asyncio.Semaphore(4)
+_CHUNK_SIZE = 1024 * 1024
+
+
+async def _read_upload_bounded(file: UploadFile, request: Request) -> bytes:
+    """流式落临时文件并累计字节，超限立即中断并删除半成品。"""
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > MAX_BYTES:
+        raise HTTPException(status_code=413, detail="文件不能超过 20MB")
+
+    tmp = Path(tempfile.gettempdir()) / f"gdueca_upload_{secrets.token_hex(12)}.tmp"
+    total = 0
+    try:
+        with tmp.open("wb") as fh:
+            while True:
+                chunk = await file.read(_CHUNK_SIZE)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_BYTES:
+                    raise HTTPException(status_code=413, detail="文件不能超过 20MB")
+                fh.write(chunk)
+        return tmp.read_bytes()
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 class MediaFileOut(BaseModel):
@@ -106,6 +135,17 @@ async def upload_media(
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     """上传通用文件资源（图片 / 文档 / 压缩包），写入 media_files 记录。"""
+    async with _UPLOAD_SEMAPHORE:
+        return await _upload_media_inner(request, file, category, user, db)
+
+
+async def _upload_media_inner(
+    request: Request,
+    file: UploadFile,
+    category: str,
+    user: dict,
+    db: AsyncSession,
+):
     try:
         cat = MediaCategory(category)
     except ValueError:
@@ -113,9 +153,7 @@ async def upload_media(
     ext = ALLOWED_MIME.get(file.content_type or "")
     if not ext:
         raise HTTPException(status_code=415, detail="不支持的文件类型")
-    data = await file.read()
-    if len(data) > MAX_BYTES:
-        raise HTTPException(status_code=413, detail="文件不能超过 20MB")
+    data = await _read_upload_bounded(file, request)
 
     # 图片：按魔数识别真实类型（拒绝伪装成图片的其它内容），统一 80% 质量压缩
     if ext in _IMAGE_EXTS:

@@ -15,11 +15,35 @@ import path from "node:path";
 /** 后端地址（仅服务端使用，不暴露给浏览器） */
 const BACKEND_URL = (process.env.BACKEND_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
 
-/** i18n 语言文件目录（单一真值源：新增/删除语言只需增删该目录下的 *.json） */
-const MESSAGES_DIR = path.join(__dirname, "i18n", "messages");
-const GENERATED_I18N_PATH = path.join(__dirname, "lib", "i18n", "locales.generated.ts");
+/**
+ * 跨域直连后端（NEXT_PUBLIC_API_BASE_URL）且 Cookie 为 SameSite=Strict 时，
+ * 只有同一注册域的子域能携带会话。构建期给出显式警告，避免"登录成功但立刻 401"。
+ */
+{
+  const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "";
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "";
+  if (apiBase && siteUrl) {
+    try {
+      const a = new URL(apiBase).hostname;
+      const s = new URL(siteUrl).hostname;
+      const registrable = (h: string) => h.split(".").slice(-2).join(".");
+      if (a !== s && registrable(a) !== registrable(s)) {
+        console.warn(
+          `[config] NEXT_PUBLIC_API_BASE_URL (${a}) 与站点 (${s}) 不同站；` +
+            "SameSite=Strict 会导致浏览器不发送会话 Cookie。" +
+            "请使用同源 /api 反代，或在同一注册域下部署并评估 COOKIE_SAMESITE=none。"
+        );
+      }
+    } catch {
+      console.warn("[config] NEXT_PUBLIC_SITE_URL / NEXT_PUBLIC_API_BASE_URL 不是合法 URL，跳过跨域检查");
+    }
+  }
+}
 
-/** 扫描 messages 目录生成 locale 列表：zh-cn 固定置顶，其余按字典序 */
+/** i18n 语言文件目录（只读扫描，生成由 scripts/generate-locales.mjs 负责） */
+const MESSAGES_DIR = path.join(__dirname, "i18n", "messages");
+
+/** 扫描 messages 目录得到 locale 列表：zh-cn 固定置顶，其余按字典序 */
 function scanLocales(): string[] {
   const ids = fs
     .readdirSync(MESSAGES_DIR)
@@ -30,45 +54,6 @@ function scanLocales(): string[] {
 }
 
 const SCANNED_LOCALES = scanLocales();
-
-/** 由扫描结果生成 lib/i18n/locales.generated.ts（仅内容变化时写入，避免 watch 重建循环） */
-function writeGeneratedLocalesModule(localeIds: string[]): void {
-  const list = localeIds.map((l) => `  ${JSON.stringify(l)},`).join("\n");
-  const loaders = localeIds
-    .map(
-      (l) =>
-        `  ${JSON.stringify(l)}: () => import("@/i18n/messages/${l}.json").then((m) => m.default),`
-    )
-    .join("\n");
-  const content = `/**
- * AUTO-GENERATED FILE — 请勿手改
- * 由 next.config.ts 扫描 i18n/messages/*.json 自动生成；
- * 新增/删除语言文件后重启 dev（或重新 build）自动更新。
- */
-export const locales = [
-${list}
-] as const;
-
-export type Locale = (typeof locales)[number];
-
-/** 字典动态加载器（键与 locales 一一对应；打包器需要字面量 import 路径） */
-export const dictionaryLoaders = {
-${loaders}
-} as const;
-`;
-  try {
-    if (
-      fs.existsSync(GENERATED_I18N_PATH) &&
-      fs.readFileSync(GENERATED_I18N_PATH, "utf8") === content
-    )
-      return;
-    fs.writeFileSync(GENERATED_I18N_PATH, content, "utf8");
-  } catch {
-    /* 只读文件系统（部分部署环境）忽略写入失败：构建期已生成过即可 */
-  }
-}
-
-writeGeneratedLocalesModule(SCANNED_LOCALES);
 
 /**
  * 合法 locale 正则片段（rewrites / redirects 共用，来自上方目录扫描，禁止手改）。
@@ -82,6 +67,9 @@ const nextConfig: NextConfig = {
   // 不暴露 X-Powered-By: Next.js（减少指纹信息）
   poweredByHeader: false,
 
+  // 排障 sourcemap：默认不产出；PRIVATE_SOURCEMAPS=1 时生成，仅可私有上传，禁止公开发布 .map
+  productionBrowserSourceMaps: process.env.PRIVATE_SOURCEMAPS === "1",
+
   // 关闭 next dev 检测到 AI 编程代理时自动生成 AGENTS.md / CLAUDE.md（避免工作区冒出未跟踪文件）
   agentRules: false,
 
@@ -91,14 +79,11 @@ const nextConfig: NextConfig = {
   // dev 服务器跨源白名单（仅 development 生效）：
   // Next 16 默认只允许 localhost 访问 HMR websocket 与跨源资源，
   // 用回环 IP / 局域网 IP / 域名访问时客户端运行时会被阻塞 → 页面停留在 SSR 初始态（白屏无文字）。
-  // 本机网卡 IP 变动时无需改代码：用 DEV_ALLOWED_ORIGINS 环境变量追加（逗号分隔）。
+  // 本机网卡 IP / 隧道地址一律通过 DEV_ALLOWED_ORIGINS 环境变量追加（逗号分隔），
+  // 禁止把开发机内网拓扑提交进仓库。
   allowedDevOrigins: [
     "127.0.0.1",
     "localhost",
-    "10.0.146.41", // 本机局域网（以太网）
-    "100.67.253.101", // 本机 Tailscale 虚拟网卡
-    "www.gdueca.com",
-    "*.gdueca.com",
     ...(process.env.DEV_ALLOWED_ORIGINS?.split(",")
       .map((s) => s.trim())
       .filter(Boolean) ?? []),
@@ -145,13 +130,11 @@ const nextConfig: NextConfig = {
   // 图片优化配置
   images: {
     remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "trae-api-cn.mchost.guru",
-      },
+      // 仅占位图用途：限定路径前缀，避免图片优化端点被当作任意外部资源代理
       {
         protocol: "https",
         hostname: "images.unsplash.com",
+        pathname: "/photo-**",
       },
     ],
     // 允许的图片质量

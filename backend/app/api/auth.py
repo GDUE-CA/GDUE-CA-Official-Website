@@ -44,7 +44,8 @@ from app.core.csrf import (
 from app.core.ip_intel import resolve_location_full
 from app.core.middleware import get_client_ip
 from app.core.password_policy import check_password_strength
-from app.core.permissions import PERMISSION_MODULES, require_permission, resolve_role_permissions
+from app.core.permissions import PERMISSION_MODULES, require_permission
+from app.services.permissions import effective_permission_matrix
 from app.core.rate_limit import rate_limit
 from app.core.responses import fail, ok
 from app.core.security import (
@@ -66,6 +67,7 @@ from app.db.models import (
     PasswordResetRequest,
     PasswordResetStatus,
     CustomRole,
+    UserCustomRole,
     SystemSetting,
     User,
     UserSecurityQuestion,
@@ -556,7 +558,7 @@ async def _create_session_response(
         max_age=int(expires_delta.total_seconds()) if remember_device else None,
         httponly=True,
         secure=cookie_secure(request),
-        samesite="strict",
+        samesite=settings.COOKIE_SAMESITE.strip().lower() or "strict",
         path="/",
     )
     # 登录后轮换 CSRF 令牌，防止会话固定
@@ -644,14 +646,14 @@ async def login(
             await db.commit()
             return fail(BizCode.LOGIN_BLOCKED, params=_LOGIN_DENIED, data={"first_ban": True} if entry else None)
 
-        # 4) 应急开关关闭：密码正确也拒绝（不消耗阶梯——密码尝试本身已通过）
-        if not settings.break_glass_enabled:
+        # 4) 应急开关关闭 / 初始化向导已完成（永久停用）：密码正确也拒绝
+        ss = await db.get(SystemSetting, 1)
+        if not settings.break_glass_enabled or (ss and ss.break_glass_disabled):
             log_action(db, ctx_bg, "bg_login.disabled", None, client_ip)
             await db.commit()
             return fail(BizCode.LOGIN_BLOCKED, params=_LOGIN_DENIED)
 
         # 5) 成功：KV 会话（TTL=全局空闲超时，硬顶不续期，禁止永久会话）+ JWT(bg claim)
-        ss = await db.get(SystemSetting, 1)
         idle_minutes = ss.session_idle_timeout_minutes if ss else 30
         sid = uuid.uuid4().hex
         await bg_session_create(sid, bg_username, client_ip, ua, idle_minutes)
@@ -662,7 +664,7 @@ async def login(
         )
         response.set_cookie(
             SESSION_COOKIE, token,
-            httponly=True, secure=cookie_secure(request), samesite="strict", path="/",
+            httponly=True, secure=cookie_secure(request), samesite=settings.COOKIE_SAMESITE.strip().lower() or "strict", path="/",
         )
         csrf_token = new_csrf_token()
         set_csrf_cookie(response, request, csrf_token)
@@ -926,118 +928,6 @@ async def heartbeat(user: dict = Depends(require_role(Role.MEMBER, allow_pending
     return {"ok": True}
 
 
-# ---------- 登录会话列表（当前用户自己的设备） ----------
-@router.get("/sessions", response_model=list[LoginSessionOut])
-async def list_sessions(
-    user: dict = Depends(require_role(Role.MEMBER, allow_unverified_realname=True)),
-    db: AsyncSession = Depends(get_db, scope="function"),
-):
-    _reject_break_glass(user)
-    result = await db.execute(
-        select(LoginSession)
-        .where(LoginSession.user_id == int(user["user_id"]))
-        .order_by(LoginSession.login_at.desc())
-        .limit(20)
-    )
-    rows = result.scalars().all()
-    jti = user.get("jti")
-    out = []
-    for r in rows:
-        item = LoginSessionOut.model_validate(r)
-        item.is_current = bool(jti) and r.session_id == jti
-        out.append(item)
-    return out
-
-
-# ---------- 踢出登录（撤销指定会话） ----------
-@router.delete("/sessions/{session_row_id}")
-async def revoke_session(
-    session_row_id: int,
-    request: Request,
-    user: dict = Depends(require_role(Role.MEMBER, allow_unverified_realname=True)),
-    db: AsyncSession = Depends(get_db, scope="function"),
-):
-    _reject_break_glass(user)
-    result = await db.execute(
-        select(LoginSession).where(
-            LoginSession.id == session_row_id,
-            LoginSession.user_id == int(user["user_id"]),
-        )
-    )
-    sess = result.scalar_one_or_none()
-    if not sess:
-        raise HTTPException(status_code=404, detail="登录记录不存在")
-    if sess.revoked:
-        raise HTTPException(status_code=400, detail="该会话已退出")
-    sess.revoked = True
-    sess.revoked_at = _now()
-    _log(db, user, "session.revoke",
-         f"session:{sess.session_id[:8]} device:{sess.device_model}",
-         get_client_ip(request))
-    await db.commit()
-    is_current = bool(user.get("jti")) and sess.session_id == user["jti"]
-    return {"ok": True, "current_kicked": is_current}
-
-
-@router.post("/sessions/revoke-others")
-async def revoke_other_sessions(
-    request: Request,
-    user: dict = Depends(require_role(Role.MEMBER, allow_unverified_realname=True)),
-    db: AsyncSession = Depends(get_db, scope="function"),
-):
-    """一键下线全部其他设备：撤销当前会话之外该用户的全部未撤销会话。"""
-    _reject_break_glass(user)
-    jti = user.get("jti")
-    stmt = select(LoginSession).where(
-        LoginSession.user_id == int(user["user_id"]),
-        LoginSession.revoked.is_(False),
-    )
-    if jti:
-        stmt = stmt.where(LoginSession.session_id != jti)
-    rows = (await db.execute(stmt)).scalars().all()
-    now = _now()
-    for r in rows:
-        r.revoked = True
-        r.revoked_at = now
-    _log(db, user, "session.revoke_others",
-         f"count:{len(rows)}", get_client_ip(request))
-    await db.commit()
-    return {"ok": True, "revoked": len(rows)}
-
-
-@router.post("/sessions/revoke-all")
-async def revoke_all_sessions(
-    request: Request,
-    response: Response,
-    user: dict = Depends(require_role(Role.MEMBER, allow_unverified_realname=True)),
-    db: AsyncSession = Depends(get_db, scope="function"),
-):
-    """销毁当前用户的全部会话（含当前会话），并清除登录 Cookie。
-
-    用途：/setting/存储与缓存 →「清除本站 Cookie」，强制全端登出。
-    敏感操作写审计日志（只增不改不删）。
-    """
-    _reject_break_glass(user)
-    uid = int(user["user_id"])
-    rows = (
-        await db.execute(
-            select(LoginSession).where(
-                LoginSession.user_id == uid,
-                LoginSession.revoked.is_(False),
-            )
-        )
-    ).scalars().all()
-    now = _now()
-    for r in rows:
-        r.revoked = True
-        r.revoked_at = now
-    _log(db, user, "session.revoke_all",
-         f"count:{len(rows)}", get_client_ip(request))
-    await db.commit()
-    response.delete_cookie(SESSION_COOKIE, path="/")
-    return {"ok": True, "revoked": len(rows)}
-
-
 # ---------- 当前用户 ----------
 @router.get("/me", response_model=UserOut)
 async def me(
@@ -1064,22 +954,32 @@ async def me(
     if not u:
         raise HTTPException(status_code=404, detail="用户不存在")
     out = UserOut.model_validate(u)
-    # V0.6.3 需求7：回填自定义角色组名称 + 有效角色矩阵（super_admin 为 None，前端恒全通过）
+    # V0.6.3 需求7：回填所有自定义角色组 + 三态合并后的有效权限矩阵
+    group_rows = (await db.execute(
+        select(CustomRole.id, CustomRole.name, CustomRole.permissions)
+        .join(UserCustomRole, UserCustomRole.role_id == CustomRole.id)
+        .where(UserCustomRole.user_id == u.id, CustomRole.builtin_key.is_(None))
+    )).all()
+    out.custom_role_ids = [r[0] for r in group_rows]
+    group_perms = [r[2] for r in group_rows if isinstance(r[2], dict)]
     if u.role != UserRole.SUPER_ADMIN:
+        custom_perms: dict | None = None
+        builtin_perms: dict | None = None
         if u.custom_role_id:
             cr = await db.get(CustomRole, u.custom_role_id)
             if cr is not None:
                 out.custom_role_name = cr.name
-                out.role_permissions = resolve_role_permissions(
-                    u.role.value, custom_perms=cr.permissions or {},
-                )
-        else:
+                custom_perms = cr.permissions or {}
+        if not group_perms and custom_perms is None:
             cr = (await db.execute(
                 select(CustomRole).where(CustomRole.builtin_key == u.role.value)
             )).scalar_one_or_none()
-            out.role_permissions = resolve_role_permissions(
-                u.role.value, builtin_perms=(cr.permissions if cr else None),
-            )
+            builtin_perms = (cr.permissions if cr else None)
+        out.role_permissions = effective_permission_matrix(
+            u.role.value, custom_perms=custom_perms,
+            builtin_perms=builtin_perms, group_perms=group_perms,
+            overrides=u.permission_overrides,
+        )
     return out
 
 
@@ -1631,6 +1531,7 @@ async def update_user(
     if not is_super and (req.role is not None or req.is_active is not None
                          or req.permission_overrides is not None
                          or req.custom_role_id is not None
+                         or req.custom_role_ids is not None
                          or req.club_position is not None):
         raise HTTPException(status_code=403, detail="无权修改角色、账号状态、权限或职务")
 
@@ -1700,6 +1601,28 @@ async def update_user(
                      f"user:{user_id} {u.custom_role_id or '-'}->{new_cr_id or '-'}",
                      get_client_ip(request))
                 u.custom_role_id = new_cr_id
+        # 多用户组（非 None 时整体替换）：三态按 allow > readonly > deny 合并
+        if req.custom_role_ids is not None:
+            target_ids = sorted(set(req.custom_role_ids))
+            if target_ids:
+                found = (await db.execute(
+                    select(CustomRole.id).where(
+                        CustomRole.id.in_(target_ids), CustomRole.builtin_key.is_(None)
+                    )
+                )).scalars().all()
+                if set(found) != set(target_ids):
+                    raise HTTPException(status_code=400, detail="目标用户组不存在或为内置角色")
+            old_ids = sorted((await db.execute(
+                select(UserCustomRole.role_id).where(UserCustomRole.user_id == user_id)
+            )).scalars().all())
+            if old_ids != target_ids:
+                await db.execute(
+                    sa_delete(UserCustomRole).where(UserCustomRole.user_id == user_id)
+                )
+                for role_id in target_ids:
+                    db.add(UserCustomRole(user_id=user_id, role_id=role_id))
+                _log(db, user, "user.custom_role_groups",
+                     f"user:{user_id} {old_ids}->{target_ids}", get_client_ip(request))
 
     _log(db, user, "user.update", f"user:{user_id}", get_client_ip(request))
     await db.commit()

@@ -14,6 +14,7 @@ backend/exports/
 .jwt_secret
 backend/.jwt_secret
 backend/initial_admin_password.txt
+backend/.deploy_version
 
 # Node / frontend (also see frontend/.gitignore)
 node_modules/
@@ -48,9 +49,18 @@ Thumbs.db
 .trae/
 
 # local E2E / diagnostic scratch (never commit)
+_e2e_
 _e2e_/
 _e2e_tmp.db
 backend/scripts/_*.py
+
+# 大体积 IP 地理库：由 backend/scripts/fetch-geo-data.sh 在构建/部署期下载
+backend/app/data/*.mmdb
+backend/app/data/*.xdb
+
+# OpenAPI 导出与前端生成类型（CI 中按需生成）
+backend/openapi.json
+frontend/types/generated.ts
 
 .idea
 .idea/**

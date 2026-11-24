@@ -3,11 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/generate-locales.mjs",
     "dev": "next dev -H 0.0.0.0",
-    "prebuild": "node scripts/check-i18n-keys.mjs",
+    "prebuild": "node scripts/generate-locales.mjs && node scripts/check-i18n-keys.mjs",
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "lint": "eslint",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "codegen:api": "node scripts/generate-api-types.mjs",
+    "codegen:api:check": "node scripts/generate-api-types.mjs --check",
     "obfuscate:chunks": "node scripts/obfuscate-chunks.mjs"
   },
   "dependencies": {
@@ -39,7 +43,6 @@
     "react-markdown": "^9.0.1",
     "recharts": "^2.13.3",
     "rehype-highlight": "^7.0.1",
-    "rehype-raw": "^7.0.0",
     "remark-gfm": "^4.0.0",
     "tailwind-merge": "^2.5.4",
     "zod": "^3.23.8"

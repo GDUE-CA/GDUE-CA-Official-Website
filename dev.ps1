@@ -2,14 +2,14 @@
 # dev.ps1 —— Windows PowerShell 本地开发启动脚本（DEV）
 #
 # DEV 铁律：
-#   无 git pull、无 npm run build、无 alembic 自动迁移（迁移请手动运行 migrate.ps1）
+#   无 git pull、无 pnpm run build、无 alembic 自动迁移（迁移请手动运行 migrate.ps1）
 #   在两个新 PowerShell 窗口中分别启动：
-#     窗口 1（前端）：cd frontend; npm run dev
+#     窗口 1（前端）：cd frontend; pnpm run dev
 #     窗口 2（后端）：cd backend; .\venv\Scripts\Activate.ps1; python -m uvicorn app.main:app --reload
 #
 # 约定：
 #   - 虚拟环境固定为 backend\venv，需预先手动创建，本脚本不负责创建；
-#   - 子窗口统一以 -ExecutionPolicy Bypass 启动，避免 Activate.ps1 / npm.ps1 被本机执行策略拦截；
+#   - 子窗口统一以 -ExecutionPolicy Bypass 启动，避免 Activate.ps1 / pnpm.ps1 被本机执行策略拦截；
 #   - 停止服务：直接关闭两个窗口，或在窗口内按 Ctrl-C。
 # =============================================================================
 $ErrorActionPreference = "Stop"
@@ -34,13 +34,13 @@ try {
         throw "未找到前端目录：$FrontendDir，请确认脚本位于仓库根目录。"
     }
     if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
-        throw "未找到 npm，请先安装 Node.js（含 npm）并重新打开 PowerShell。"
+        throw "未找到 pnpm，请先启用 corepack（corepack enable）或安装 Node.js 后重新打开 PowerShell。"
     }
 
-    # ----------------------------------------------------- 窗口 1：前端 npm dev
+    # ----------------------------------------------------- 窗口 1：前端 pnpm dev
     $feLocation = $FrontendDir.Replace("'", "''")
     $feCommand = @(
-        "`$host.UI.RawUI.WindowTitle = 'GDUE-CA frontend (npm run dev)'"
+        "`$host.UI.RawUI.WindowTitle = 'GDUE-CA frontend (pnpm run dev)'"
         "Set-Location -LiteralPath '$feLocation'"
         "pnpm run dev"
     ) -join "; "

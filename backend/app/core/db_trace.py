@@ -31,7 +31,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import delete, event, inspect
+from sqlalchemy import delete, event, inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import ORMExecuteState, Session
 
@@ -315,6 +315,36 @@ def _after_rollback(session: Session) -> None:
 
 
 # ---------- 保留期清理 ----------
+
+async def export_before_purge(
+    session: AsyncSession, before: datetime, out_dir: str = "exports/audit"
+) -> int:
+    """清理前把过期审计导出成按月分文件的 JSONL，避免删除即永久丢失。"""
+    import json
+    from pathlib import Path
+
+    rows = (await session.execute(
+        select(DbTrace).where(DbTrace.created_at < before).order_by(DbTrace.created_at)
+    )).scalars().all()
+    if not rows:
+        return 0
+    grouped: dict[str, list[str]] = {}
+    for row in rows:
+        month = row.created_at.strftime("%Y-%m") if row.created_at else "unknown"
+        grouped.setdefault(month, []).append(
+            json.dumps(
+                {c.name: getattr(row, c.name) for c in DbTrace.__table__.columns},
+                ensure_ascii=False, default=str,
+            )
+        )
+    base = Path(out_dir)
+    base.mkdir(parents=True, exist_ok=True)
+    for month, lines in grouped.items():
+        target = base / f"db_traces_{month}.jsonl"
+        with target.open("a", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+    return len(rows)
+
 
 async def purge_expired(session: AsyncSession, before: datetime) -> int:
     """删除 before 之前的写操作审计（db_change_logs + db_traces），返回删除的 trace 数；不自行提交。"""

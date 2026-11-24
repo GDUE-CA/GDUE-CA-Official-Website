@@ -320,7 +320,6 @@ export function HeroManager() {
           <div className="flex flex-col sm:flex-row gap-4">
             <div className="relative h-32 w-full sm:w-56 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
               {cfg.background_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={cfg.background_url}
                   alt=""

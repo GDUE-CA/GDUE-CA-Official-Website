@@ -52,17 +52,26 @@ async def admin_gate_middleware(request: Request, call_next):
     # Break-Glass 应急会话：粗门只认 KV 会话条目（无 user_id，不查 users 表）
     if payload.get("bg") is True:
         from app.core.security import bg_session_get
+        from app.db.models import SystemSetting
+        from app.db.session import async_session
 
+        async with async_session() as db:
+            ss = await db.get(SystemSetting, 1)
+            if ss and getattr(ss, "break_glass_disabled", False):
+                return fail(BizCode.UNAUTHORIZED)
         if not await bg_session_get(jti):
             return fail(BizCode.UNAUTHORIZED)
         return await call_next(request)
 
-    # 角色以数据库为准（降权 / 软删 / 停用立即生效，不信任 token 中的 role）
+    # 角色以数据库为准（降权 / 软删 / 停用立即生效，不信任 token 中的 role）。
+    # 会话在门禁与路由之间复用同一个生命周期，避免每个 /api/admin/* 请求双开连接。
     from datetime import datetime, timezone
 
     from sqlalchemy import select
 
-    async with async_session() as db:
+    db = async_session()
+    request.state.__setattr__("shared_db", db)
+    try:
         sess = (await db.execute(
             select(LoginSession).where(LoginSession.session_id == jti)
         )).scalar_one_or_none()
@@ -75,5 +84,8 @@ async def admin_gate_middleware(request: Request, call_next):
         if not is_admin_tier(Role(user.role.value)):
             return fail(BizCode.FORBIDDEN)
 
-    request.state.__setattr__(_SCOPE_KEY, user.id)
-    return await call_next(request)
+        request.state.__setattr__(_SCOPE_KEY, user.id)
+        request.state.__setattr__("admin_gate_user", user)
+        return await call_next(request)
+    finally:
+        await db.close()

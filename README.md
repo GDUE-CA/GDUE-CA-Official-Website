@@ -176,10 +176,11 @@ DATABASE_URL=sqlite+aiosqlite:///./assoc.db
 # JWT 签名密钥（≥32 位随机串；留空自动生成并写入 backend/.jwt_secret）
 JWT_SECRET_KEY=
 
-# Break-Glass 应急账号（凭据仅存环境变量，永不入库）
-SUPER_ADMIN_USERNAME=admin
-SUPER_ADMIN_PASSWORD_HASH=$2b$12$...   # bcrypt 哈希，禁止明文
-SUPER_ADMIN_ENABLED=true
+# Break-Glass 应急账号（无默认值、默认关闭；使用内置默认哈希将拒绝启动）
+# 初始化向导完成后自动永久停用，详见 docs/BREAK_GLASS_OPS.md
+SUPER_ADMIN_USERNAME=
+SUPER_ADMIN_PASSWORD_HASH=              # bcrypt 哈希，禁止明文或默认哈希
+SUPER_ADMIN_ENABLED=false
 
 # 管理员来源 IP 白名单（逗号分隔，支持 IPv4 / IPv6 地址及两者的 CIDR 网段）
 # 例：ADMIN_TRUSTED_IPS=127.0.0.1,192.168.1.0/24,::1,2001:db8::/32
@@ -290,10 +291,10 @@ pip install -r requirements.txt
 
 | 脚本 | 平台 / 模式 | 行为 |
 | --- | --- | --- |
-| `dev.sh` | Linux / WSL / macOS · 开发 | **无** git pull、**无** build、**无**自动迁移；后台并行启动 `npm run dev` 与 venv 内 `uvicorn app.main:app --reload`；Ctrl-C 统一杀死全部子进程 |
-| `dev.ps1`（或双击 `dev.bat`） | Windows · 开发 | 同上；另开两个 PowerShell 窗口（自动以 Bypass 执行策略启动，避免 `Activate.ps1` / `npm.ps1` 被拦截） |
+| `dev.sh` | Linux / WSL / macOS · 开发 | **无** git pull、**无** build、**无**自动迁移；后台并行启动 `pnpm run dev` 与 venv 内 `uvicorn app.main:app --reload`；Ctrl-C 统一杀死全部子进程 |
+| `dev.ps1`（或双击 `dev.bat`） | Windows · 开发 | 同上；另开两个 PowerShell 窗口（自动以 Bypass 执行策略启动，避免 `Activate.ps1` / `pnpm.ps1` 被拦截） |
 | `migrate.sh` / `migrate.ps1` | 手动数据库迁移 | 仅在 venv 内执行 `alembic upgrade head`，开发模式不会自动调用 |
-| `start.sh` | Linux · 生产部署 | 严格顺序：`git pull origin main` → venv 内 `pip install` → `alembic upgrade head` → `npm install` → **`npm run build`（生产必须构建）** → `pm2 restart frontend/backend` → curl 刷新 503 维护快照（健康探测，仍为 503/502/504 即判失败中止）→ `pm2 status`；任一步失败立即终止并打印失败阶段 |
+| `start.sh` | Linux · 生产部署 | 严格顺序：`git pull origin main` → venv 内 `pip install` → `alembic upgrade head` → `pnpm install` → **`pnpm run build`（生产必须构建）** → `pm2 restart frontend/backend` → curl 刷新 503 维护快照（健康探测，仍为 503/502/504 即判失败中止）→ `pm2 status`；任一步失败立即终止并打印失败阶段 |
 
 > 生产脚本第 5 步探测地址可用环境变量覆盖：`SITE_HEALTHCHECK_URL=https://你的域名/ ./start.sh`（默认 `http://127.0.0.1/`）。
 
@@ -319,7 +320,7 @@ FORWARDED_ALLOW_IPS="" pm2 start --name gdueca-api -- gunicorn -k uvicorn.worker
 pm2 save
 ```
 
-> 上述全流程可直接执行仓库根目录的生产脚本 `./start.sh`（自动按序完成 git pull → venv 内 pip install → alembic 迁移 → npm install/build → pm2 重启 → 503 健康探测）；PM2 进程名需与脚本中的 `frontend` / `backend` 一致。
+> 上述全流程可直接执行仓库根目录的生产脚本 `./start.sh`（自动按序完成 git pull → venv 内 pip install → alembic 迁移 → pnpm install/build → pm2 重启 → 503 健康探测）；PM2 进程名需与脚本中的 `frontend` / `backend` 一致。
 
 ### 2. Nginx 配置
 

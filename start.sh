@@ -5,7 +5,7 @@
 # 严格执行顺序（不可调换）：
 #   1. git pull origin main
 #   2. backend：激活 venv -> pip install -r requirements.txt -> alembic upgrade head
-#   3. frontend：npm install -> npm run build（生产必须构建）
+#   3. frontend：pnpm install -> pnpm run build（唯一包管理器，生产必须构建）
 #   4. pm2 restart frontend / pm2 restart backend
 #   5. curl 刷新 503 维护快照（站点健康探测，仍返回 503/502/504 即判定失败）
 #   6. pm2 status
@@ -81,18 +81,21 @@ stage "数据库迁移 alembic upgrade head"
   python -m alembic upgrade head
 )
 
-# ------------------------------------------------ 4. frontend npm i + build
-stage "前端依赖安装 npm install"
+# ------------------------------------------------ 4. frontend pnpm i + build
+stage "前端依赖安装 pnpm install"
 (
   trap - ERR
   cd frontend
-  pnpm install
+  corepack enable
+  pnpm install --frozen-lockfile
 )
 
-stage "前端生产构建 npm run build"
+stage "前端生产构建 pnpm run build"
 (
   trap - ERR
   cd frontend
+  corepack enable
+  pnpm install --frozen-lockfile
   pnpm run build
 )
 

@@ -154,7 +154,7 @@ async def upload_evidence(
     except Exception:
         payload = data  # 解析失败时按原样存储（前端预览已限定图片类型）
     (out_dir / filename).write_bytes(payload)
-    return {"url": f"/uploads/realname/{filename}"}
+    return {"url": f"/api/files/realname/{filename}"}
 
 
 # ==================== 管理接口 ====================

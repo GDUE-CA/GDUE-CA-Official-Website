@@ -144,7 +144,7 @@
 
 | 环境 | 行为 |
 |---|---|
-| 开发环境（`npm run dev`） | 浏览器控制台告警一次：`[i18n] 缺失翻译 key：xxx`（每 key 每会话仅一次，`provider.tsx` 的 `warnMissingKey`） |
+| 开发环境（`pnpm run dev`） | 浏览器控制台告警一次：`[i18n] 缺失翻译 key：xxx`（每 key 每会话仅一次，`provider.tsx` 的 `warnMissingKey`） |
 | 生产环境 | 静默，**原样输出 key 名**（不空白、不报错、不暴露堆栈） |
 
 ### 5.3 key 一致性校验

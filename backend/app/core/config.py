@@ -25,6 +25,10 @@ _WEAK_JWT_SECRETS = {
 # 自动生成的 JWT 密钥持久化文件（权限 0600，已在 .gitignore 中忽略）
 _JWT_SECRET_FILE = Path(".jwt_secret")
 
+# 历史内置默认口令（明文 "admin"）的 bcrypt 哈希。
+# 仅用于启动时 fail-closed 检测，禁止作为配置默认值使用。
+DEFAULT_BREAK_GLASS_HASH = "$2b$12$N.xxjoNZt4mi2Trf4Bmq1e0l46NFNTf9.6CBFZGueUZhlWfFAvnYC"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
@@ -50,6 +54,9 @@ class Settings(BaseSettings):
     # ---- 登录 Cookie ----
     # true / false / auto（auto = 按请求协议判断，HTTPS 下自动加 Secure）
     COOKIE_SECURE: str = "auto"
+    # strict（默认，最安全）/ lax / none。
+    # none 仅在跨站部署时使用，且必须同时保证 COOKIE_SECURE=true（浏览器强制 Secure）。
+    COOKIE_SAMESITE: str = "strict"
 
     # ---- CORS / Host ----
     # 仅在前后端跨域部署时需要；推荐通过前端同源反代 /api，无需 CORS
@@ -78,22 +85,22 @@ class Settings(BaseSettings):
     RATE_LIMIT_BURST: int = 30      # 桶容量（允许的瞬时突发）
 
     # ---- Break-Glass 应急账号 ----
-    # 启动默认凭据 admin / admin（首次登录后系统强制进入初始化向导并改密；
-    # 生产部署应覆盖此默认 —— 留空时自动回落到 admin/admin，显式配置则以 env 为准）。
-    # 注意：默认哈希为 bcrypt rounds=12，明文 "admin" 的哈希值由 hash_password("admin") 预生成。
-    SUPER_ADMIN_USERNAME: str = "admin"
-    SUPER_ADMIN_PASSWORD_HASH: str = (
-        "$2b$12$N.xxjoNZt4mi2Trf4Bmq1e0l46NFNTf9.6CBFZGueUZhlWfFAvnYC"
-    )
-    SUPER_ADMIN_ENABLED: str = "true"
+    # 不提供任何可用默认值：必须通过环境变量显式提供用户名与 bcrypt 哈希，
+    # 且显式设置 SUPER_ADMIN_ENABLED=true 才会启用；默认状态为关闭。
+    # 使用历史默认 hash（明文 admin）时启动直接 fail-closed，见 main._validate_break_glass_env。
+    SUPER_ADMIN_USERNAME: str = ""
+    SUPER_ADMIN_PASSWORD_HASH: str = ""
+    SUPER_ADMIN_ENABLED: str = "false"
 
     # ---- 通用 KV 存储（防爆破计数/封禁/Break-Glass 会话） ----
     # 配置 redis://... 时使用 Redis（多 worker 共享）；留空使用进程内存兜底（仅单进程开发）
     REDIS_URL: str = ""
 
-    # ---- IP 情报（后台访问统计的国家 / ASN；留空则只用本地 GeoLite2） ----
-    # 请求 {IP_INFO_API_URL}/{ip}，返回 ipinfo / iplocate / maxmind 多源结果
-    IP_INFO_API_URL: str = "https://risk.catyuki.com/api/v1/info"
+    # ---- IP 情报（后台访问统计的国家 / ASN） ----
+    # 默认只用本地 GeoLite2/ip2region，不把访问者 IP 发往第三方；
+    # 显式配置后请求 {IP_INFO_API_URL}/{ip}，查询失败自带本地降级（fail-open）。
+    # 启用前必须在隐私政策中披露第三方名称与用途。
+    IP_INFO_API_URL: str = ""
 
     # ---- SMTP 邮件（忘记密码验证码等；底层基础设施，与业务无关） ----
     # SMTP_HOST 留空 = 未配置邮件服务：发送方自行降级（验证码仅记录到服务端日志，仅限开发环境）
@@ -137,6 +144,11 @@ class Settings(BaseSettings):
     @property
     def break_glass_enabled(self) -> bool:
         return self.SUPER_ADMIN_ENABLED.strip().lower() == "true"
+
+    @property
+    def break_glass_uses_default_hash(self) -> bool:
+        """是否仍在使用内置默认口令（明文 admin）的哈希。"""
+        return self.SUPER_ADMIN_PASSWORD_HASH.strip() == DEFAULT_BREAK_GLASS_HASH
 
     @property
     def is_dev(self) -> bool:

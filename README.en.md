@@ -176,10 +176,12 @@ DATABASE_URL=sqlite+aiosqlite:///./assoc.db
 # JWT signing key (≥32-char random string; left blank it is auto-generated and written to backend/.jwt_secret)
 JWT_SECRET_KEY=
 
-# Break-Glass emergency account (credentials only in env vars, never persisted to DB)
-SUPER_ADMIN_USERNAME=admin
-SUPER_ADMIN_PASSWORD_HASH=$2b$12$...   # bcrypt hash, never plaintext
-SUPER_ADMIN_ENABLED=true
+# Break-Glass emergency account (no defaults; disabled unless explicitly enabled)
+# Using the built-in default hash makes startup fail. It is permanently disabled
+# once the setup wizard completes. See docs/BREAK_GLASS_OPS.md
+SUPER_ADMIN_USERNAME=
+SUPER_ADMIN_PASSWORD_HASH=              # bcrypt hash, never plaintext or default hash
+SUPER_ADMIN_ENABLED=false
 
 # Admin source-IP allowlist (comma-separated, supports IPv4 / IPv6 addresses and CIDR ranges)
 # Example: ADMIN_TRUSTED_IPS=127.0.0.1,192.168.1.0/24,::1,2001:db8::/32
@@ -293,10 +295,10 @@ pip install -r requirements.txt
 
 | Script | Platform / Mode | Behavior |
 | --- | --- | --- |
-| `dev.sh` | Linux / WSL / macOS · Dev | **No** git pull, **no** build, **no** auto-migration; starts `npm run dev` and `uvicorn app.main:app --reload` in parallel inside the venv; Ctrl-C kills all child processes |
-| `dev.ps1` (or double-click `dev.bat`) | Windows · Dev | Same as above; opens two extra PowerShell windows (auto-started with Bypass execution policy to avoid `Activate.ps1` / `npm.ps1` being blocked) |
+| `dev.sh` | Linux / WSL / macOS · Dev | **No** git pull, **no** build, **no** auto-migration; starts `pnpm run dev` and `uvicorn app.main:app --reload` in parallel inside the venv; Ctrl-C kills all child processes |
+| `dev.ps1` (or double-click `dev.bat`) | Windows · Dev | Same as above; opens two extra PowerShell windows (auto-started with Bypass execution policy to avoid `Activate.ps1` / `pnpm.ps1` being blocked) |
 | `migrate.sh` / `migrate.ps1` | Manual DB migration | Runs `alembic upgrade head` inside the venv only; dev mode does not call it automatically |
-| `start.sh` | Linux · Production | Strict order: `git pull origin main` → `pip install` in venv → `alembic upgrade head` → `npm install` → **`npm run build` (build is required in production)** → `pm2 restart frontend/backend` → curl refreshes the 503 maintenance snapshot (health probe; still 503/502/504 means failure and aborts) → `pm2 status`; any failed step aborts immediately and prints the failed stage |
+| `start.sh` | Linux · Production | Strict order: `git pull origin main` → `pip install` in venv → `alembic upgrade head` → `pnpm install` → **`pnpm run build` (build is required in production)** → `pm2 restart frontend/backend` → curl refreshes the 503 maintenance snapshot (health probe; still 503/502/504 means failure and aborts) → `pm2 status`; any failed step aborts immediately and prints the failed stage |
 
 > The health-probe URL in production-script step 5 can be overridden via env var: `SITE_HEALTHCHECK_URL=https://your-domain/ ./start.sh` (default `http://127.0.0.1/`).
 
@@ -322,7 +324,7 @@ FORWARDED_ALLOW_IPS="" pm2 start --name gdueca-api -- gunicorn -k uvicorn.worker
 pm2 save
 ```
 
-> The entire flow can be run via the repo-root production script `./start.sh` (auto-completes in order: git pull → pip install in venv → alembic migration → npm install/build → pm2 restart → 503 health probe). PM2 process names must match the script's `frontend` / `backend`.
+> The entire flow can be run via the repo-root production script `./start.sh` (auto-completes in order: git pull → pip install in venv → alembic migration → pnpm install/build → pm2 restart → 503 health probe). PM2 process names must match the script's `frontend` / `backend`.
 
 ### 2. Nginx Configuration
 

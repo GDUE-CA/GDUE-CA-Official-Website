@@ -74,7 +74,6 @@ function Avatar({ name, url, className }: { name: string; url: string | null; cl
   const [broken, setBroken] = useState(false);
   if (url && !broken) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={assetUrl(url)}
         alt=""

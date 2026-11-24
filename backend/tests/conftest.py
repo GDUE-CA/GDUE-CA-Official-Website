@@ -24,6 +24,8 @@ os.environ.update({
     # TEST_DATABASE_URL=postgresql+asyncpg://user@127.0.0.1:5432/gdueca_test pytest
     "DATABASE_URL": os.environ.get("TEST_DATABASE_URL")
     or f"sqlite+aiosqlite:///{Path(_WORK_DIR) / 'test.db'}",
+    # 测试库由 conftest 直接 create_all 引导，不经过 Alembic；显式 dev 允许兼容路径
+    "ENVIRONMENT": "dev",
     "CORS_ORIGINS": "",
     # Break-Glass：凭据仅经环境变量注入（与生产同路径）
     "SUPER_ADMIN_USERNAME": BG_USERNAME,

@@ -21,6 +21,7 @@ import {
   withRequestId,
   type FieldError,
 } from "@/lib/api/errorMessages";
+import { isCsrfFailure, isSessionExpired } from "@/lib/authFlow";
 import { syncServerTime } from "@/lib/serverTime";
 import { locales, isLocale } from "@/lib/i18n";
 
@@ -159,17 +160,6 @@ function httpStatusKey(status: number): string {
   return map[status] ?? (status >= 500 ? "internal" : "bad_request");
 }
 
-function isCsrfFailure(status: number, data: unknown): boolean {
-  // 新壳 code === 1008 或旧壳 code === "csrf_failed" 都识别
-  if (status !== 403) return false;
-  if (isApiResponse(data)) return data.code === BizCode.CsrfFailed;
-  return (
-    !!data &&
-    typeof data === "object" &&
-    (data as { code?: unknown }).code === "csrf_failed"
-  );
-}
-
 /**
  * 从浏览器 URL 路径解析当前 locale（仅客户端可用）。
  *
@@ -217,7 +207,7 @@ export async function secureFetch(path: string, init: RequestInit = {}): Promise
   let res = await send(false);
   if (res.status === 403 && UNSAFE_METHODS.has(method)) {
     const data: unknown = await res.clone().json().catch(() => null);
-    if (isCsrfFailure(res.status, data)) res = await send(true);
+    if (isCsrfFailure(res.status, data, BizCode.CsrfFailed)) res = await send(true);
   }
   // 规范 §9：每次 API 响应读取标准 Date 头（服务器时间），校准本地时钟偏移量
   syncServerTime(res.headers.get("Date"));
@@ -270,6 +260,9 @@ export async function apiFetch<T>(
 
   // 错误响应：双轨处理
   if (!res.ok) {
+    if (isSessionExpired(res.status, body, BizCode.Unauthorized) && typeof window !== "undefined") {
+      window.dispatchEvent(new Event("gdueca:session-expired"));
+    }
     const requestId = res.headers.get("X-Request-Id");
     if (isApiResponse(body)) {
       throw ApiError.fromEnvelope(res.status, body, requestId);

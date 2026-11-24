@@ -2,6 +2,8 @@
 
 Break-Glass（应急账号）是系统最高权限后门账号，凭据**只存在操作系统环境变量**，与业务数据库完全隔离。数据库被清空、回滚、损坏都不影响该账号登录，用于灾难修复。
 
+> **启动前必读（fail-closed）**：仓库**不提供任何默认凭据**，`SUPER_ADMIN_ENABLED` 默认 `false`。启用时必须显式提供 `SUPER_ADMIN_USERNAME` 与唯一生成的 bcrypt 哈希；使用历史内置默认哈希（明文 `admin`）或哈希格式非法时后端直接拒绝启动。初始化向导完成后，后端原子地把 `system_settings.break_glass_disabled` 置为 `true`，应急账号永久失效。
+
 ## 1. 凭据管理
 
 ### 1.1 生成

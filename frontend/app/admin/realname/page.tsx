@@ -326,7 +326,6 @@ export default function RealnamePage() {
                   </div>
                   {evidencePreview && (
                     // 本地预览（上传已换 evidence_url 提交）
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={evidencePreview}
                       alt={t("realname.form.evidence")}

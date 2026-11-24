@@ -231,6 +231,29 @@ ROLE_DEFAULTS: dict[str, dict[Role, set[str]]] = {
 }
 
 
+def merge_group_permissions(groups: list[dict | None]) -> dict[str, list[str]]:
+    """多用户组三态合并：任一 allow 优先 → 其次 readonly → 全部 deny 才 deny。
+
+    三态在存储层保持为 actions 数组：["view","manage"]=allow、["view"]=readonly、
+    []=deny。合并后仍输出同样格式，避免"只读"在运行时退化成"可管理"。
+    """
+    merged: dict[str, list[str]] = {}
+    for module in PERMISSION_MODULES:
+        best = 0
+        for perms in groups:
+            if not isinstance(perms, dict):
+                continue
+            actions = perms.get(module, [])
+            if not isinstance(actions, list):
+                continue
+            if "manage" in actions:
+                best = max(best, 2)
+            elif "view" in actions:
+                best = max(best, 1)
+        merged[module] = ["view", "manage"] if best == 2 else (["view"] if best == 1 else [])
+    return merged
+
+
 def has_permission(
     role_value: str,
     overrides: dict | None,
@@ -239,6 +262,7 @@ def has_permission(
     *,
     custom_perms: dict | None = None,
     builtin_perms: dict | None = None,
+    group_perms: list[dict | None] | None = None,
 ) -> bool:
     """判定有效权限：super_admin 恒通过；override 命中模块则完全替代默认矩阵。
 
@@ -254,9 +278,11 @@ def has_permission(
     if overrides and module in overrides:
         actions = overrides[module]
         return isinstance(actions, list) and action in actions
+    groups = list(group_perms or [])
     if custom_perms is not None:
-        actions = custom_perms.get(module, [])
-        return isinstance(actions, list) and action in actions
+        groups.append(custom_perms)
+    if groups:
+        return action in merge_group_permissions(groups).get(module, [])
     if builtin_perms and module in builtin_perms:
         actions = builtin_perms[module]
         return isinstance(actions, list) and action in actions
@@ -268,6 +294,7 @@ def resolve_role_permissions(
     role_value: str,
     custom_perms: dict | None = None,
     builtin_perms: dict | None = None,
+    group_perms: list[dict | None] | None = None,
 ) -> dict[str, list[str]] | None:
     """有效角色矩阵快照（V0.6.3 需求7，/api/auth/me 返回给前端镜像判定用）。
 
@@ -277,11 +304,11 @@ def resolve_role_permissions(
     """
     if role_value == Role.SUPER_ADMIN.value:
         return None
+    groups = list(group_perms or [])
     if custom_perms is not None:
-        return {
-            m: sorted(set(a)) for m, a in custom_perms.items()
-            if m in PERMISSION_MODULES and isinstance(a, list)
-        }
+        groups.append(custom_perms)
+    if groups:
+        return merge_group_permissions(groups)
     merged: dict[str, list[str]] = {}
     for module, per_role in ROLE_DEFAULTS.items():
         actions = per_role.get(Role(role_value))
@@ -306,7 +333,7 @@ def require_permission(module: str, action: str):
     用户关联自定义角色组时取其 permissions；否则取内置角色行 DB 矩阵（缺失回落代码默认）。
     """
     async def _dep(request: Request, db: AsyncSession = Depends(get_db, scope="function")) -> dict:
-        from app.db.models import CustomRole  # 延迟导入避免模块级循环依赖
+        from app.db.models import CustomRole, UserCustomRole  # 延迟导入避免循环依赖
 
         ctx, user = await _authenticate(request, db)
         # Break-Glass：绕过 RBAC 权限校验（含 must_change_password / 实名门槛）
@@ -314,13 +341,19 @@ def require_permission(module: str, action: str):
             return ctx
         custom_perms: dict | None = None
         builtin_perms: dict | None = None
+        group_perms: list[dict] = []
         if ctx["role"] != Role.SUPER_ADMIN.value:
+            rows = (await db.execute(
+                select(CustomRole.permissions)
+                .join(UserCustomRole, UserCustomRole.role_id == CustomRole.id)
+                .where(UserCustomRole.user_id == user.id, CustomRole.builtin_key.is_(None))
+            )).scalars().all()
+            group_perms = [p for p in rows if isinstance(p, dict)]
             if user.custom_role_id:
                 row = await db.get(CustomRole, user.custom_role_id)
-                # 行缺失（角色组已被删除但关联未清理）按 None 处理 → 回落内置默认
                 if row is not None:
                     custom_perms = row.permissions or {}
-            else:
+            if not group_perms and custom_perms is None:
                 row = (await db.execute(
                     select(CustomRole).where(CustomRole.builtin_key == ctx["role"])
                 )).scalar_one_or_none()
@@ -329,6 +362,7 @@ def require_permission(module: str, action: str):
         if not has_permission(
             ctx["role"], user.permission_overrides, module, action,
             custom_perms=custom_perms, builtin_perms=builtin_perms,
+            group_perms=group_perms,
         ):
             raise HTTPException(status_code=403, detail="权限不足")
         if user.must_change_password:

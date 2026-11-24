@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend · compile + tests + audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r backend/requirements-dev.txt
+
+      - name: Syntax check
+        run: python -m compileall -q backend/app backend/alembic
+
+      - name: Unit tests
+        working-directory: backend
+        env:
+          ENVIRONMENT: dev
+          JWT_SECRET_KEY: ci-only-secret-do-not-use-in-production-0123456789
+          SUPER_ADMIN_ENABLED: 'false'
+        run: python -m pytest -q
+
+      - name: Dependency vulnerability audit
+        run: python -m pip_audit -r backend/requirements.txt --strict
+
+      - name: Export OpenAPI schema
+        working-directory: backend
+        env:
+          ENVIRONMENT: dev
+          JWT_SECRET_KEY: ci-only-secret-do-not-use-in-production-0123456789
+          SUPER_ADMIN_ENABLED: 'false'
+        run: python scripts/export_openapi.py > openapi.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openapi-schema
+          path: backend/openapi.json
+
+  frontend:
+    name: Frontend · lint + types + build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Enable pnpm (packageManager pinned in frontend/package.json)
+        run: corepack enable
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: openapi-schema
+          path: backend
+
+      - name: Generate API types from OpenAPI
+        working-directory: frontend
+        run: pnpm codegen:api
+
+      - name: Verify OpenAPI type contract
+        working-directory: frontend
+        run: pnpm codegen:api:check
+
+      - name: Unit tests
+        working-directory: frontend
+        run: pnpm test
+
+      - name: Lint
+        working-directory: frontend
+        run: pnpm lint
+
+      - name: Type check
+        working-directory: frontend
+        run: pnpm exec tsc --noEmit
+
+      - name: Production build
+        working-directory: frontend
+        run: pnpm build
+
+  guards:
+    name: Static guards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No default Break-Glass hash in deployable config
+        run: |
+          HASH='$2b$12$N.xxjoNZt4mi2Trf4Bmq1e0l46NFNTf9.6CBFZGueUZhlWfFAvnYC'
+          if grep -R -F "$HASH" --exclude=config.py --exclude=ci.yml --exclude-dir=tests --exclude-dir=.git .; then
+            echo "::error::默认 Break-Glass 哈希出现在可部署配置中"
+            exit 1
+          fi
+
+      - name: Package manager single source of truth
+        run: |
+          if grep -R -n -E 'ppnpm|bun install|(^|[^p[:alnum:]])npm (install|run|ci)' \
+              --include='*.sh' --include='*.ps1' --include='*.yml' --include='*.md' \
+              --exclude=ci.yml --exclude-dir=node_modules .; then
+            echo "::error::发现非 pnpm 的包管理器命令或拼写错误"
+            exit 1
+          fi
+
+      - name: Documented commands resolve to real files
+        run: |
+          for f in backend/alembic.ini backend/alembic/env.py backend/alembic/versions/0001_baseline.py \
+                   frontend/package.json frontend/pnpm-lock.yaml backend/requirements-dev.txt; do
+            test -f "$f" || { echo "::error::缺少 $f"; exit 1; }
+          done
+          grep -q 'alembic' backend/requirements.txt || { echo "::error::requirements.txt 缺少 alembic"; exit 1; }
+
+  ci-gate:
+    name: CI gate
+    needs: [backend, frontend, guards]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "All CI gates passed; deployment is allowed."

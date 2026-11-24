@@ -540,7 +540,6 @@ export function MembersManager() {
                         />
                         {/* 头像：有 URL 显示图片，否则回退姓名首字 */}
                         {m.avatar_url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={m.avatar_url}
                             alt={m.name}
@@ -633,7 +632,6 @@ export function MembersManager() {
               <Label htmlFor="member-avatar">{t("admin.members.colAvatar")}</Label>
               <div className="flex items-center gap-3">
                 {avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={avatarUrl}
                     alt={name || "avatar"}

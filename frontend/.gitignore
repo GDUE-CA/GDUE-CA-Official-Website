@@ -50,6 +50,10 @@ temp/
 *.tsbuildinfo
 next-env.d.ts
 
+# generated sources（predev / prebuild 生成，禁止提交）
+lib/i18n/locales.generated.ts
+types/generated.ts
+
 # contentlayer
 .contentlayer
 

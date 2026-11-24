@@ -54,7 +54,6 @@ export function Hero({ hero }: { hero: HeroPublic }) {
           className="pointer-events-none absolute inset-0"
           style={{ opacity: Math.min(Math.max(hero.background_opacity, 0), 100) / 100 }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={bgUrl}
             alt=""

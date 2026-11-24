@@ -1,4 +1,5 @@
 """数据库会话与引擎。"""
+from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core import db_trace  # noqa: F401 —— 注册数据库写操作审计事件
@@ -17,13 +18,22 @@ engine = create_async_engine(
 async_session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
-async def get_db():
+async def get_db(request: Request):
     """FastAPI 依赖注入，提供一个事务内的会话。
 
-    一律以 `Depends(get_db, scope="function")` 注入：接口函数返回后、响应发出前即提交 / 回滚，
-    保证提交失败能反映在响应里，且写操作 trace id（X-Trace-Id）能随响应下发。
-    scope 参与依赖缓存键，混用默认 scope 会在同一请求内创建两个会话，禁止混用。
+    一律以 `Depends(get_db, scope="function")` 注入：接口函数返回后、响应发出前即提交 / 回滚。
+    管理端中间件已创建请求级会话时直接复用（由中间件负责 close），避免双开连接。
     """
+    shared = getattr(request.state, "shared_db", None)
+    if shared is not None:
+        try:
+            yield shared
+            await shared.commit()
+        except Exception:
+            await shared.rollback()
+            raise
+        return
+
     async with async_session() as s:
         try:
             yield s

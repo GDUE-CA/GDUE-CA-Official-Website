@@ -151,7 +151,6 @@ export function BannerUploader({
         {/* 宽幅预览 */}
         <div className="h-28 sm:h-36 w-full overflow-hidden rounded-lg border border-border">
           {fullUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img src={fullUrl} alt="banner" className="h-full w-full object-cover" />
           ) : (
             <div

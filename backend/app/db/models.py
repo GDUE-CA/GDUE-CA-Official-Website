@@ -187,6 +187,24 @@ class User(Base):
 
 
 # ---------- 角色组（V0.6.3 需求7）：内置 4 角色 + 自定义角色组 ----------
+class UserCustomRole(Base):
+    """用户 ↔ 自定义角色组多对多关联（取代单 custom_role_id 的限制）。
+
+    运行时按"任一 allow 优先 → 其次 readonly → 全部 deny 才 deny"合并，
+    保留三态语义；custom_role_id 保留作为兼容的单组快捷入口。
+    """
+    __tablename__ = "user_custom_roles"
+    __table_args__ = (UniqueConstraint("user_id", "role_id", name="uq_user_custom_role"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    role_id: Mapped[int] = mapped_column(
+        ForeignKey("custom_roles.id", ondelete="CASCADE"), index=True
+    )
+
+
 class CustomRole(Base):
     """角色组定义：builtin_key 非空为内置角色行（super_admin/admin/editor/member），
     NULL 为自定义角色组。permissions 为完整模块矩阵 JSON：{module: ["view","manage"]}。
@@ -577,6 +595,9 @@ class SystemSetting(Base):
     # false = 尚未完成初始化：仅 Break-Glass 可登录，普通账号全部拒绝
     # 完成向导后置 true 且永久隐藏向导入口（仅允许手动改库重置）
     system_initialized: Mapped[bool] = mapped_column(Boolean, default=False)
+    # 初始化向导完成后永久停用 Break-Glass，防止默认/应急凭据长期暴露（fail-closed）。
+    # 灾难恢复需要重新启用时必须显式改库并由运维审批，禁止自动恢复。
+    break_glass_disabled: Mapped[bool] = mapped_column(Boolean, default=False)
     # 初始化向导写入的全局基础参数（本地化系统全局默认；用户字段 NULL 时回退此处）
     sys_default_locale: Mapped[str | None] = mapped_column(String(16), nullable=True)   # 如 zh-cn
     sys_default_region: Mapped[str | None] = mapped_column(String(16), nullable=True)   # 如 CN

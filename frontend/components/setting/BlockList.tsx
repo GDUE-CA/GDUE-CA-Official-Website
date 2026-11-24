@@ -32,7 +32,6 @@ import type { BlockCandidate, BlockedUser } from "@/types/api";
 
 function UserAvatar({ url, name }: { url: string | null; name: string }) {
   if (url) {
-    // eslint-disable-next-line @next/next/no-img-element
     return (
       <img
         src={url}

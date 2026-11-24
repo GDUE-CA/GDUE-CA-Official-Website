@@ -248,7 +248,6 @@ export function RealnameReviewManager() {
                   className="inline-block mt-1"
                 >
                   {/* 凭证缩略图：点击原图新窗查看（学生证/校园卡） */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={r.evidence_url}
                     alt={t("admin.realname.evidence")}

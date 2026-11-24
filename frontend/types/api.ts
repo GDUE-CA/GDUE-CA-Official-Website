@@ -283,6 +283,8 @@ export interface AdminUser {
   custom_role_id?: number | null;
   /** 自定义角色组名称（list_users 批量回填；未关联为 null） */
   custom_role_name?: string | null;
+  /** 多用户组（/me 返回全部关联角色 id；合并规则：allow > readonly > deny） */
+  custom_role_ids?: number[];
   /** 服务端解析后的有效角色权限矩阵（仅 /me 返回；super_admin 为 null 表示恒全通过） */
   role_permissions?: Record<string, string[]> | null;
   /** 用户物理位置：国家 */

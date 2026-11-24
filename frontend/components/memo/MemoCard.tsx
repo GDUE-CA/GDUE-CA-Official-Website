@@ -102,7 +102,6 @@ export function MemoCard({
   const avatarInner = (
     <div className="h-7 w-7 rounded-full overflow-hidden bg-muted shrink-0">
       {memo.author?.avatar_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={memo.author.avatar_url}
           alt={authorDisplay}
@@ -209,7 +208,6 @@ export function MemoCard({
       {/* 图片预览缩略图 */}
       {hasImg && firstImg && (
         <Link href={localePath(`/memo/${memo.id}`)} className="block mt-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={firstImg}
             alt=""

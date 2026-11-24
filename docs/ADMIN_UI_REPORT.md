@@ -138,8 +138,8 @@
 | 优先级 | 项目 | 状态 |
 |---|---|---|
 | 立即落地 一.5/一.6 | 旧壳 HTTPException（中文 detail）→ BizException + 统一响应壳 + i18n key（register.py / activities.py 等大量旧模块） | **下一个执行** |
-| 中期 12 | Alembic 数据库版本化迁移 | 待排期 |
-| 中期 14 | GitHub Actions CI 门禁 | 待排期 |
+| 中期 12 | Alembic 数据库版本化迁移 | 已落地基线（0001/0002），后续变更走 revision |
+| 中期 14 | GitHub Actions CI 门禁 | 已落地 `ci.yml`（compileall / pytest / pip-audit / lint / tsc / build） |
 | 中期 15 | Redis 缓存层（本机无 Redis 服务，受环境限制） | 待排期 |
-| 一.4 | OpenAPI → 前端 TS 类型自动生成管道（受 pnpm 不可用阻塞，可先以零依赖脚本过渡） | 待排期 |
+| 一.4 | OpenAPI → 前端 TS 类型自动生成管道 | 已落地零依赖脚本 `frontend/scripts/generate-api-types.mjs`，CI 中执行 |
 | — | gray-matter 死依赖清理（需 `pnpm remove` 同步 lockfile） | 受阻 |

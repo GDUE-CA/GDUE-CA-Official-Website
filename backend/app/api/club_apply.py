@@ -45,7 +45,7 @@ from app.schemas.club_apply import (
 )
 from app.schemas.common import SubmitReceiptOut
 from app.utils.receipt import unique_receipt_code
-from app.api.school_verify import validate_student_id_year
+from app.services.club_apply import fill_school_fields
 
 logger = logging.getLogger("gdueca")
 settings = get_settings()
@@ -100,32 +100,6 @@ async def _fill_users(db: AsyncSession, rows: list[ClubApplyRecord]) -> None:
         u = users.get(r.user_id)
         r.username = u.username if u else None
         r.display_name = (u.display_name or u.username) if u else None
-
-
-async def _fill_school_fields(
-    db: AsyncSession, row: ClubApplyRecord, req: ClubApplySubmit
-) -> None:
-    """学院/专业/学号校验 + 报表文本字段拼接（登录版与访客免注册版共用）。"""
-    # 本校在读学生：学院/专业/入学年份/学号必填，宽松校验（不查 sys_class）
-    college = await db.get(SysCollege, req.college_id)
-    if not college or college.is_disabled:
-        raise HTTPException(status_code=400, detail="所选学院不存在或已停用")
-    major = await db.get(SysMajor, req.major_id)
-    if not major or major.is_disabled or major.college_id != req.college_id:
-        raise HTTPException(status_code=400, detail="所选专业不存在、已停用或不属于该学院")
-    # 学号年份区间校验（后端服务器时间；不解析学院/专业，不覆盖 enroll_year）
-    validate_student_id_year(req.student_id)
-
-    row.student_id = req.student_id
-    row.college_id = req.college_id
-    row.major_id = req.major_id
-    row.enroll_year = req.enroll_year
-    row.class_suffix = req.class_suffix
-    # 报表文本字段
-    row.college = college.college_name
-    row.major = major.major_name
-    # 完整班级由后端拼接：{入学年份后两位}{专业}{班号后缀}（用户不可直接编辑）
-    row.class_ = f"{req.enroll_year % 100:02d}{major.major_name}{req.class_suffix or ''}"
 
 
 # ============================================================
@@ -198,7 +172,7 @@ async def submit_club_apply(
         intro=req.intro,
         status="pending",
     )
-    await _fill_school_fields(db, row, req)
+    await fill_school_fields(db, row, req)
 
     db.add(row)
     await db.flush()
@@ -353,7 +327,7 @@ async def public_submit_club_apply(
         intro=req.intro,
         status="pending",
     )
-    await _fill_school_fields(db, row, req)
+    await fill_school_fields(db, row, req)
 
     db.add(row)
     await db.flush()

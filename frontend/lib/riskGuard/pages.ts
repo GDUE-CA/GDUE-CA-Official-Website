@@ -424,8 +424,10 @@ check();
  * 在模块初始化（服务启动）时完成，首次请求不再承担混淆开销。
  * 开发环境保留明文，便于调试，也避免 debugProtection 卡住开发者的 DevTools。
  */
-// 网关是独立页面（不经站点 layout），全站反调试注入覆盖不到，这里把反调试并入网关脚本一起混淆
-const GATE_SCRIPT = `${ANTI_DEBUG_SOURCE}\n${CLIENT_SCRIPT}`;
+// 网关是独立页面（不经站点 layout）；反调试默认关闭，仅 ENABLE_ANTIDEBUG=1 时并入
+const GATE_SCRIPT = `${
+  process.env.ENABLE_ANTIDEBUG === "1" ? `${ANTI_DEBUG_SOURCE}\n` : ""
+}${CLIENT_SCRIPT}`;
 const CLIENT_SCRIPT_OUT: string =
   process.env.NODE_ENV === "production"
     ? obfuscateClientScript(GATE_SCRIPT)

@@ -3,9 +3,9 @@
 # dev.sh —— Linux / WSL / macOS 本地开发启动脚本（DEV）
 #
 # DEV 铁律：
-#   ❌ 禁止 git pull；❌ 禁止 npm run build；❌ 禁止 alembic 自动迁移
+#   ❌ 禁止 git pull；❌ 禁止 pnpm run build；❌ 禁止 alembic 自动迁移
 #   （数据库迁移由开发者手动执行：./migrate.sh）
-#   ✅ 前端 npm run dev（热重载）；✅ 后端 venv 内 uvicorn --reload
+#   ✅ 前端 pnpm run dev（热重载）；✅ 后端 venv 内 uvicorn --reload
 #
 # 所有 python/uvicorn 操作均在 backend/venv 内执行；venv 需预先手动创建，
 # 本脚本不负责创建虚拟环境。
@@ -39,7 +39,7 @@ fi
 echo -e "${YELLOW}⚠️  DEVELOPMENT MODE, NO git pull, NO build, NO auto migrate${NC}"
 echo -e "${YELLOW}   数据库迁移请手动执行：./migrate.sh${NC}"
 
-# 递归结束整棵进程树（npm 会派生子进程，仅杀 PID 会残留）
+# 递归结束整棵进程树（pnpm 会派生子进程，仅杀 PID 会残留）
 kill_tree() {
   local pid="$1"
   local children

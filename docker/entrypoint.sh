@@ -26,6 +26,10 @@ if [[ -n "${REAL_IP_FROM:-}" ]]; then
 fi
 nginx -e stderr -t -q
 
+# ---- 数据库迁移：由 Alembic 版本化管理，幂等；失败则容器不启动 ----
+log "执行数据库迁移（alembic upgrade head）"
+(cd /data && PYTHONPATH=/app/backend alembic -c /app/backend/alembic.ini upgrade head)
+
 pids=()
 shutdown() {
   log "收到退出信号，正在停止所有进程"

@@ -192,7 +192,6 @@ export function MediaManager() {
                 {/* 缩略图：图片直接预览；其他类型显示 mime 徽章块 */}
                 <div className="h-32 bg-muted flex items-center justify-center">
                   {isImage(m.mime) ? (
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img src={m.storage_path} alt={m.original_name || m.filename} className="h-full w-full object-cover" />
                   ) : (
                     <Badge variant="secondary">{m.mime}</Badge>

@@ -424,7 +424,6 @@ export function ProjectEditor({ projectId }: { projectId?: number }) {
                   <div className="grid grid-cols-3 gap-2">
                     {screenshots.map((url, i) => (
                       <div key={`${url}-${i}`} className="relative group">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={url}
                           alt={`screenshot-${i + 1}`}

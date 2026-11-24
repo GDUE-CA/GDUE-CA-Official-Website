@@ -37,9 +37,9 @@ export default async function RootLayout({
 }) {
   const h = await headers();
   const nonce = h.get("x-nonce") ?? undefined;
-  // 全站反调试脚本：仅生产启用，DISABLE_ANTIDEBUG=1 可一键关闭（无需改前端）
+  // 全站反调试脚本：默认关闭（收益小、长期损害线上排障）；显式 ENABLE_ANTIDEBUG=1 才启用
   const antiDebug =
-    process.env.NODE_ENV === "production" && process.env.DISABLE_ANTIDEBUG !== "1"
+    process.env.NODE_ENV === "production" && process.env.ENABLE_ANTIDEBUG === "1"
       ? antiDebugScript()
       : null;
   // <html lang>：proxy.ts 按 URL 首段注入 x-locale（非 locale 路由如 /admin 回退默认 zh-cn）；

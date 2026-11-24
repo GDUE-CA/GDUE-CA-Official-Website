@@ -13,7 +13,7 @@
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import log_action
@@ -23,10 +23,10 @@ from app.core.permissions import (
     PERMISSION_MODULES,
     ROLE_DEFAULTS,
     require_permission,
-    resolve_role_permissions,
 )
+from app.services.permissions import effective_permission_matrix
 from app.core.security import Role
-from app.db.models import CustomRole, User
+from app.db.models import CustomRole, User, UserCustomRole
 from app.db.session import get_db
 
 router = APIRouter(prefix="/api/admin/roles", tags=["roles"])
@@ -114,7 +114,7 @@ def _default_modules_for(role: Role, db_row: CustomRole | None) -> dict[str, lis
     super_admin 恒全通过（has_permission 短路），展示层直接给全模块 view+manage。"""
     if role == Role.SUPER_ADMIN:
         return {m: ["manage", "view"] for m in PERMISSION_MODULES}
-    return resolve_role_permissions(
+    return effective_permission_matrix(
         role.value, builtin_perms=(db_row.permissions if db_row else None),
     ) or {}
 
@@ -253,7 +253,7 @@ async def delete_custom_role(
     user: dict = Depends(require_permission("roles", "manage")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
-    """删除自定义角色组：关联 users.custom_role_id 置 NULL（账号回落内置角色矩阵）。"""
+    """删除自定义角色组：同时清理单组关联与多组关联。"""
     row = await db.get(CustomRole, role_id)
     if row is None or row.builtin_key is not None:
         raise HTTPException(status_code=404, detail="角色组不存在")
@@ -261,10 +261,33 @@ async def delete_custom_role(
     await db.execute(
         update(User).where(User.custom_role_id == role_id).values(custom_role_id=None)
     )
+    await db.execute(delete(UserCustomRole).where(UserCustomRole.role_id == role_id))
     await db.delete(row)
     log_action(db, user, "roles.custom.delete", target=name, ip=get_client_ip(request))
     await db.commit()
     return {"ok": True}
+
+
+@router.get("/meta")
+async def permissions_meta(
+    user: dict = Depends(require_permission("roles", "view")),
+):
+    """前端权限矩阵元数据：模块清单 + 内置角色默认矩阵（单一真值源）。
+
+    前端不再硬编码 ROLE_DEFAULTS；拿到本元数据后只负责渲染。
+    """
+    return {
+        "modules": list(PERMISSION_MODULES),
+        "role_defaults": {
+            role.value: {
+                module: sorted(actions)
+                for module, per_role in ROLE_DEFAULTS.items()
+                for r, actions in per_role.items()
+                if r == role and module in PERMISSION_MODULES
+            }
+            for role in Role
+        },
+    }
 
 
 # ---------- 三级权限矩阵批量保存 ----------

@@ -209,7 +209,6 @@ export default function UserProfilePage() {
       {/* 1. 顶部全屏宽度 Banner 封面（图 / 自定义纯色 / 系统默认） */}
       <div className="w-full h-40 sm:h-56 overflow-hidden">
         {bannerUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={bannerUrl}
             alt=""
@@ -236,7 +235,6 @@ export default function UserProfilePage() {
         <div className="flex items-end justify-between gap-3">
           <div className="-mt-10 sm:-mt-12 shrink-0">
             {avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={avatarUrl}
                 alt={profile.display_name}

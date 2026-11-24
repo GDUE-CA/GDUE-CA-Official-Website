@@ -272,6 +272,8 @@ class UserUpdate(BaseModel):
     permission_overrides: dict[str, list[str]] | None = None
     # 自定义角色组（仅 super_admin 可写；None = 不修改；0 = 清除关联；>0 = 设置为该自定义角色组）
     custom_role_id: int | None = None
+    # 多用户组：一次性替换全部关联组（None = 不修改；空列表 = 清空）
+    custom_role_ids: list[int] | None = None
     # 社团职务（仅 super_admin 可写；纯展示层与权限解耦）：
     # president / vice_president / member；空字符串 = 清除职务（置 NULL）
     club_position: str | None = None
@@ -335,6 +337,8 @@ class UserOut(BaseModel):
     # 自定义角色组（V0.6.3 需求7）：关联 custom_roles 行 id / 名称；null = 使用内置角色矩阵
     custom_role_id: int | None = None
     custom_role_name: str | None = None
+    # 多用户组关联的角色 id 列表（/api/auth/me 填充）
+    custom_role_ids: list[int] = Field(default_factory=list)
     # 有效角色矩阵（仅 /api/auth/me 填充：自定义角色→其 permissions；
     # 内置角色→DB 合并代码默认；super_admin→None 前端恒全通过）
     role_permissions: dict[str, list[str]] | None = None

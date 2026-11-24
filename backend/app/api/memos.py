@@ -43,6 +43,8 @@ from app.db.models import (
     User,
 )
 from app.db.session import get_db
+from app.services.memo_visibility import visibility_clause as _vis_filter
+from app.services.memos import load_memo as _load_memo_or_404
 from app.schemas.memo import (
     MemoAttachmentOut, MemoCreate, MemoCreateOut, MemoInteractionOut,
     MemoRollback, MemoShareOut, MemoUpdate,
@@ -72,15 +74,6 @@ def _uid(user) -> int:
 
 
 # ---------- 通用输出辅助 ----------
-def _vis_filter(uid: int | None):
-    """可见性过滤：public 全体；member_only 已登录；private 仅自己。"""
-    clauses = [Memo.visibility == "public"]
-    if uid is not None:
-        clauses.append(Memo.visibility == "member_only")
-        clauses.append(and_(Memo.author_id == uid, Memo.visibility == "private"))
-    return or_(*clauses)
-
-
 def _author_dict(user: User | None, badges_map: dict[int, list[dict]] | None = None) -> dict | None:
     if not user:
         return None
@@ -583,22 +576,6 @@ async def create_memo(
     return ok(data=MemoCreateOut(id=m.id, version_no=1, new_tags=new_tag_names).model_dump(mode="json"))
 
 
-async def _load_memo_or_404(
-    db: AsyncSession, memo_id: int,
-    *, include_deleted: bool = False, require_owner: int | None = None,
-) -> Memo:
-    """加载 Memo：默认排除已软删除；require_owner 指定作者 id 时校验归属。"""
-    stmt = select(Memo).where(Memo.id == memo_id)
-    if not include_deleted:
-        stmt = stmt.where(Memo.deleted_at.is_(None))
-    m = (await db.execute(stmt)).scalar_one_or_none()
-    if not m:
-        raise BizException(BizCode.NOT_FOUND, reason="Memo 不存在")
-    if require_owner is not None and m.author_id != require_owner:
-        raise BizException(BizCode.FORBIDDEN, reason="仅作者本人可操作此 Memo")
-    return m
-
-
 @author_router.patch("/{memo_id}")
 async def update_memo(
     memo_id: int,
@@ -930,7 +907,7 @@ async def upload_memo_attachment(
     MEMO_IMAGE_DIR.mkdir(parents=True, exist_ok=True)
     filename = f"memo_{uuid.uuid4().hex}{ext}"
     (MEMO_IMAGE_DIR / filename).write_bytes(compressed)
-    url = f"/uploads/memos/{filename}"
+    url = f"/api/files/memos/{filename}"
 
     att = await create_memo_attachment(
         db, m, url=url, original_name=file.filename, mime=mime,

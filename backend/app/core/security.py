@@ -222,8 +222,15 @@ async def _authenticate(request: Request, db: AsyncSession) -> tuple[dict, objec
     if not jti or not sub:
         raise HTTPException(status_code=401, detail="登录已失效，请重新登录")
 
-    # Break-Glass 应急会话：只认 KV 条目，永不查 users 表；豁免 RBAC，不豁免内网限制
+    # Break-Glass 应急会话：只认 KV 条目，永不查 users 表；豁免 RBAC，不豁免内网限制。
+    # 初始化向导完成后必须连「已签发的旧 BG 会话」一起失效，否则初始化只是表面关门。
     if payload.get("bg") is True:
+        from app.db.models import SystemSetting
+
+        ss = await db.get(SystemSetting, 1)
+        if ss and getattr(ss, "break_glass_disabled", False):
+            await bg_session_revoke(jti)
+            raise HTTPException(status_code=401, detail="应急账号已停用，请重新初始化")
         sess = await bg_session_get(jti)
         if not sess:
             raise HTTPException(status_code=401, detail="登录会话已失效，请重新登录")

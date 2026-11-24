@@ -66,7 +66,6 @@ const COMPONENTS: Components = {
   ),
   hr: () => <hr className="my-4 border-border" />,
   img: ({ src, alt }) => (
-    // eslint-disable-next-line @next/next/no-img-element
     <img
       src={typeof src === "string" ? src : undefined}
       alt={alt ?? ""}

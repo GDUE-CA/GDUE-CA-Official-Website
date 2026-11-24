@@ -36,35 +36,15 @@ from app.schemas.school_verify import (
     SchoolVerifySubmit,
 )
 from app.utils.crud import paginate
+from app.utils.school import validate_student_id_year  # noqa: F401  兼容历史导入路径
 
 router = APIRouter(prefix="/api/setting/school-verify", tags=["school-verify"])
 admin_router = APIRouter(prefix="/api/admin/school-verify", tags=["school-verify-admin"])
-
-# 学号入学年份允许区间：[server_year - 8, server_year]
-STUDENT_ID_YEAR_BACKTRACK = 8
-
 
 def _reject_break_glass(user: dict) -> None:
     """Break-Glass 会话无业务身份，禁止用户端业务操作。"""
     if user.get("break_glass"):
         raise HTTPException(status_code=403, detail="Break-Glass 会话不支持此操作")
-
-
-def _server_year() -> int:
-    """以后端服务器系统时间为准（禁止使用浏览器客户端时间）。"""
-    return datetime.now(timezone.utc).year
-
-
-def validate_student_id_year(student_id: str) -> None:
-    """普通用户表单提交的学号年份合理性校验（11 位格式由 schema 校验）。"""
-    prefix_year = 2000 + int(student_id[:2])
-    server_year = _server_year()
-    lower, upper = server_year - STUDENT_ID_YEAR_BACKTRACK, server_year
-    if prefix_year < lower or prefix_year > upper:
-        raise HTTPException(
-            status_code=400,
-            detail=f"学号开头年份不在允许范围（{lower}-{upper}），如确属特殊情况，请联系管理员人工录入",
-        )
 
 
 async def _validate_combo(

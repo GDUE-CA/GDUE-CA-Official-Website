@@ -1,12 +1,14 @@
 /**
- * 后台模块级权限（前端镜像）— 与后端 app/core/permissions.py 严格一致，改动需两侧同步
+ * 后台模块级权限。
  *
- * - 22 个权限模块（7 现有 + 15 CMS 扩展） × view / manage 两个动作
+ * 默认矩阵由后端 `GET /api/admin/roles/meta` 下发（单一真值源）；
+ * 下方 ROLE_DEFAULTS 仅为请求失败时的兼容快照，禁止新增模块时只改这里。
  * - super_admin 恒全通过
  * - override 键完全替代该模块的默认动作列表（可增可减）
  */
 import { useEffect, useMemo, useState } from "react";
 import { fetchMe } from "@/lib/api/auth";
+import { fetchPermissionsMeta } from "@/lib/api/roles";
 import type { AdminUser } from "@/types/api";
 
 export const PERMISSION_MODULES = [
@@ -153,12 +155,16 @@ export function hasPermission(
   role: string,
   overrides: PermissionOverrides | null | undefined,
   module: PermissionModule,
-  action: PermissionAction
+  action: PermissionAction,
+  defaults?: Record<string, string[]> | null,
+  rolePermissions?: Record<string, string[]> | null
 ): boolean {
   if (role === "super_admin") return true;
   const override = overrides?.[module];
-  // override 值由后端写入时校验，运行时必为 "view"/"manage"
-  const actions = (override ?? ROLE_DEFAULTS[role]?.[module]) as PermissionAction[] | undefined;
+  if (override) return (override as PermissionAction[]).includes(action);
+  // 服务端解析结果（多用户组合并后）优先，模块缺失即拒绝
+  if (rolePermissions) return ((rolePermissions[module] ?? []) as PermissionAction[]).includes(action);
+  const actions = (defaults?.[role]?.[module] ?? ROLE_DEFAULTS[role]?.[module]) as PermissionAction[] | undefined;
   return actions?.includes(action) ?? false;
 }
 
@@ -174,18 +180,23 @@ export function useEffectivePermissions() {
     role: string;
     overrides: PermissionOverrides | null;
     rolePermissions: Record<string, string[]> | null;
+    defaults: Record<string, Record<string, string[]>>;
   } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    fetchMe()
-      .then((me: AdminUser) => {
-        if (!cancelled)
-          setCtx({
-            role: me.role,
-            overrides: me.permission_overrides ?? null,
-            rolePermissions: me.role_permissions ?? null,
-          });
+    Promise.all([
+      fetchMe(),
+      fetchPermissionsMeta().catch(() => null),
+    ])
+      .then(([me, meta]) => {
+        if (cancelled) return;
+        setCtx({
+          role: me.role,
+          overrides: me.permission_overrides ?? null,
+          rolePermissions: me.role_permissions ?? null,
+          defaults: meta?.role_defaults ?? {},
+        });
       })
       .catch(() => {
         // 未登录等场景由布局守卫处理
@@ -199,6 +210,7 @@ export function useEffectivePermissions() {
     () => ({
       ready: ctx !== null,
       role: ctx?.role ?? null,
+      defaults: ctx?.defaults ?? {},
       can(module: PermissionModule, action: PermissionAction) {
         if (!ctx) return false;
         if (ctx.role === "super_admin") return true;
@@ -208,7 +220,7 @@ export function useEffectivePermissions() {
         if (ctx.rolePermissions) {
           return ((ctx.rolePermissions[module] ?? []) as PermissionAction[]).includes(action);
         }
-        const actions = ROLE_DEFAULTS[ctx.role]?.[module];
+        const actions = ctx.defaults[ctx.role]?.[module] ?? ROLE_DEFAULTS[ctx.role]?.[module];
         return actions?.includes(action) ?? false;
       },
     }),

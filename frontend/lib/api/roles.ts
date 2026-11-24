@@ -13,6 +13,14 @@ export function fetchRolesOverview(): Promise<RolesOverview> {
   return apiFetch<RolesOverview>("/api/admin/roles", { withAuth: true });
 }
 
+/** 权限矩阵元数据（模块清单 + 内置角色默认矩阵），后端为单一真值源 */
+export function fetchPermissionsMeta(): Promise<{
+  modules: string[];
+  role_defaults: Record<string, Record<string, string[]>>;
+}> {
+  return apiFetch("/api/admin/roles/meta", { withAuth: true });
+}
+
 /** 列出所有配置了权限覆盖矩阵的账号 */
 export function fetchRoleOverrides(): Promise<OverrideUser[]> {
   return apiFetch<OverrideUser[]>("/api/admin/roles/overrides", { withAuth: true });

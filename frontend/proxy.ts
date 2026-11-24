@@ -67,11 +67,12 @@ const PUBLIC_ADMIN_REST = new Set([
 ]);
 
 /**
- * 后台守卫：未登录访问 /{locale}/admin/** 或裸 /admin/** 时重定向到统一登录页 /{locale}/login；放行返回 null。
- * 仅判断 Cookie 存在性，不解析 JWT / 不做角色判断——
- * HttpOnly Cookie 在 Edge Runtime 无法验签，任何角色决策必须由后端完成。
+ * 后台守卫：未登录访问 /{locale}/admin/** 或裸 /admin/** 时重定向到统一登录页 /{locale}/login。
+ * Cookie 存在性只是粗筛；随后由后端 /api/auth/me 做服务端角色预检，
+ * 未授权用户在渲染后台骨架之前就被挡回登录页。后端 5xx / 网络异常时 fail-open，
+ * 避免后端短暂抖动让整个后台不可用（细粒度权限仍由后端 API 强制校验）。
  */
-function adminGuard(request: NextRequest): URL | null {
+async function adminGuard(request: NextRequest): Promise<URL | null> {
   const { pathname } = request.nextUrl;
   const { rest, locale } = stripLocale(pathname);
 
@@ -88,16 +89,36 @@ function adminGuard(request: NextRequest): URL | null {
   )
     return null;
 
-  if (request.cookies.has(SESSION_COOKIE)) return null;
-
-  // 未登录：重定向到统一登录页 /{locale}/login，并携带原始地址（含 locale 前缀）供登录后回跳
+  const session = request.cookies.get(SESSION_COOKIE);
   const detected = locale ?? detectLocale(request);
   const loginUrl = new URL(`/${localeToUrlLang(detected)}/login`, request.url);
-  // admin 根路径不携带 next（登录后按角色落地首页即可）
   const next = pathname + (request.nextUrl.search || "");
   const isAdminRoot = rest === "/admin" || rest === "/admin/";
   if (next && !isAdminRoot) loginUrl.searchParams.set("next", next);
-  return loginUrl;
+
+  if (!session) return loginUrl;
+
+  // 服务端预检：把会话 Cookie 透传给后端，角色以数据库为准（降权即时生效）
+  try {
+    const backend = (process.env.BACKEND_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
+    const res = await fetch(`${backend}/api/auth/me`, {
+      headers: { Cookie: `${SESSION_COOKIE}=${session.value}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(1500),
+    });
+    if (res.status === 401 || res.status === 403) return loginUrl;
+    if (res.ok) {
+      const body = (await res.json()) as { data?: { role?: string }; role?: string };
+      const role = body?.data?.role ?? body?.role;
+      if (role && !["admin", "super_admin", "editor"].includes(role)) {
+        loginUrl.searchParams.set("error", "forbidden");
+        return loginUrl;
+      }
+    }
+  } catch {
+    // fail-open：后端不可用时保留页面渲染，由 API 层继续强制鉴权
+  }
+  return null;
 }
 
 /**
@@ -143,13 +164,14 @@ function buildCsp(nonce: string, isHttps: boolean): string {
   return [
     "default-src 'self'",
     // strict-dynamic：由带 nonce 的脚本动态加载的脚本同样可信，其余一律拒绝
-    // 'unsafe-inline' https: http: 仅为旧浏览器兜底（Lighthouse 建议的 strict CSP 写法）：
-    //   支持 nonce 的浏览器忽略 'unsafe-inline'，支持 strict-dynamic 的浏览器忽略 'self' 与 https:/http:，
-    //   因此对现代浏览器无任何放宽。注意：风控挑战页的 gateCsp 没有 strict-dynamic，不能照搬 https:
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline' https: http:${isDev ? " 'unsafe-eval'" : ""}`,
+    // 'unsafe-inline' 仅为旧浏览器兜底：支持 nonce 的浏览器会忽略它；
+    // 不再放行 http:/https: 任意远程脚本（旧 UA 上曾可被加载）。
+    // 风控挑战页的 gateCsp 没有 strict-dynamic，不能照搬本行的写法。
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
     // 组件库（Radix / framer-motion）通过 style 属性写动画样式，需允许内联样式
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https:",
+    // 图片来源收敛到自身、data/blob 与已知占位图/自有域名
+    "img-src 'self' data: blob: https://images.unsplash.com https://*.gdueca.com",
     "font-src 'self' data:",
     // nominatim：个人资料页「自动定位」的逆地理编码（用户主动点击触发）
     `connect-src 'self' https://nominatim.openstreetmap.org${extra ? ` ${extra}` : ""}${isDev ? " ws: wss:" : ""}`,
@@ -290,7 +312,7 @@ export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname === VERIFY_PATH) return handleVerify(request, guardCtx);
 
   // 后台守卫优先于 i18n 路由（/admin/** 不再豁免 locale 前缀，guard 在剥离 locale 后判定）
-  const guardRedirect = adminGuard(request);
+  const guardRedirect = await adminGuard(request);
   if (guardRedirect) return NextResponse.redirect(guardRedirect);
 
   // 设置页守卫：/{locale}/setting/** 需登录（回跳地址在登录后由登录页消费）

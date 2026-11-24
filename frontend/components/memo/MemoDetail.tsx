@@ -65,7 +65,6 @@ export function MemoDetail({ memo, onChange, onDelete, onRollback }: MemoDetailP
   const avatarInner = (
     <div className="h-7 w-7 rounded-full overflow-hidden bg-muted">
       {memo.author?.avatar_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={memo.author.avatar_url}
           className="h-full w-full object-cover"
@@ -141,7 +140,6 @@ export function MemoDetail({ memo, onChange, onDelete, onRollback }: MemoDetailP
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {memo.attachments.map((a) =>
               a.kind === "image" ? (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   key={a.id}
                   src={a.url}

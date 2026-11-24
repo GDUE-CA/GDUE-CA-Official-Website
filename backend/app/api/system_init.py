@@ -208,8 +208,9 @@ async def initialize_system(
             is_custom=item.is_custom,
         ))
 
-    # 3) 标记初始化完成
+    # 3) 标记初始化完成，并原子地永久停用 Break-Glass（首任超管已由向导创建）
     ss.system_initialized = True
+    ss.break_glass_disabled = True
 
     # 审计：初始化完成（操作者 = Break-Glass，actor=[BREAK_GLASS_ESCAPE]）
     log_action(

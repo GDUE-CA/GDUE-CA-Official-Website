@@ -59,7 +59,7 @@ def set_csrf_cookie(response: Response, request: Request, token: str) -> None:
         token,
         httponly=True,
         secure=cookie_secure(request),
-        samesite="strict",
+        samesite=get_settings().COOKIE_SAMESITE.strip().lower() or "strict",
         path="/",
     )
 

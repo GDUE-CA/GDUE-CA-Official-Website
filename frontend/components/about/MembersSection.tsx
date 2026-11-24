@@ -17,7 +17,6 @@ function MemberCard({ member }: { member: MemberPublic }) {
     <Card>
       <CardContent className="flex items-start gap-4 p-5">
         {member.avatar_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={member.avatar_url}
             alt={member.name}

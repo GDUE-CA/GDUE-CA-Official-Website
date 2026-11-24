@@ -255,6 +255,19 @@ _BURST = max(1, _settings.RATE_LIMIT_BURST)
 _RATE_EXEMPT_PATHS = ("/health",)
 # 令牌桶：{ip: [tokens, last_refill_ts]}
 _rate_buckets: dict[str, list] = defaultdict(lambda: [_BURST, time.time()])
+# 容量上限 + TTL，防止随机 IP 扫描造成"内存泄漏式 DoS"
+_MAX_RATE_BUCKETS = 10_000
+_RATE_BUCKET_TTL = 3600
+
+
+def _sweep_rate_buckets(now: float) -> None:
+    """仅在执行路径上按需清理，避免额外定时任务与多实例状态耦合。"""
+    if len(_rate_buckets) < _MAX_RATE_BUCKETS:
+        return
+    for key in [k for k, b in _rate_buckets.items() if now - b[1] > _RATE_BUCKET_TTL]:
+        _rate_buckets.pop(key, None)
+    while len(_rate_buckets) > _MAX_RATE_BUCKETS:
+        _rate_buckets.pop(next(iter(_rate_buckets)), None)
 
 
 async def rate_limit_middleware(
@@ -266,6 +279,7 @@ async def rate_limit_middleware(
     if path.startswith(_RATE_EXEMPT_PATHS) or path.startswith("/uploads/"):
         return await call_next(request)
 
+    _sweep_rate_buckets(time.time())
     ip = get_client_ip(request) or "unknown"
     bucket = _rate_buckets[ip]
     now = time.time()
