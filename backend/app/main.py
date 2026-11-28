@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import delete as sa_delete
 from sqlalchemy import func, select
 
-from app.api import account, activities, admin_stats, announcements, audit, auth, auth_sessions, background_tasks, badges, blog, bug_report, club_apply, comments, content, db_maintenance, email_change, geo, hero, i18n_public, health, memos, media, members, notifications, oauth, private_files, projects, query, realname, recovery_codes, recovery_review, recruitment, recycle, register, reports, roles, school_verify, security, security_questions, sso, stats, sys_data, system, system_init, system_reset, tags, themes, translations, users, version
+from app.api import account, activities, activity_categories, admin_stats, announcements, audit, auth, auth_admin, auth_sessions, background_tasks, badges, blog, bug_report, club_apply, comments, content, db_maintenance, email_change, friends, geo, hero, i18n_public, health, memos, media, members, notifications, oauth, private_files, projects, query, realname, recovery_codes, recovery_review, recruitment, recycle, register, reports, roles, school_verify, security, security_questions, site, sso, stats, sys_data, system, system_init, system_reset, tags, themes, translations, users, version
 from app.core.config import PROJECT_VERSION, get_settings
 from app.core.csrf import CSRF_HEADER, csrf_middleware
 from app.core.exceptions import register_exception_handlers
@@ -39,6 +39,7 @@ from app.db.models import (
     HeroConfig,
     IpRule,
     IpRuleType,
+    SiteConfig,
     SystemSetting,
     Theme,
     ThemeLayout,
@@ -61,13 +62,21 @@ from app.utils.receipt import gen_receipt_code
 settings = get_settings()
 # 统一日志格式（含 traceId）：get_settings() 首次加载时已初始化；
 # 以 `uvicorn app.main:app` / gunicorn 启动时 uvicorn 会先套用自己的日志配置，这里再覆盖一次
-setup_logging(settings.LOG_LEVEL, settings.LOG_FORMAT)
+setup_logging(
+    settings.LOG_LEVEL,
+    settings.LOG_FORMAT,
+    color=settings.LOG_COLOR,
+    lang=settings.LOG_LANG,
+    timezone=settings.LOG_TIMEZONE,
+    time_mode=settings.LOG_TIME_MODE,
+    reqid=settings.LOG_REQUEST_ID,
+)
 # V0.6.0 Issue11：段错误/致命信号时把全部线程栈转储到 stderr（低配 VPS 排查卡死/崩溃必备）
 faulthandler.enable()
 logger = logging.getLogger("gdueca")
 
 # Alembic 基线 revision；数据库处于该版本时启动期不再执行任何 DDL。
-SCHEMA_REVISION = "0003"
+SCHEMA_REVISION = "0007"
 
 
 async def _schema_at_head(conn) -> bool:
@@ -162,12 +171,13 @@ async def _init_db():
             logger.info("已将 %d 个既有后台账号标记为已实名", len(unverified))
 
         # 预置内置主题（default / apple）：key 不存在才插入，管理员后续修改不被覆盖
+        # Apple 主题只调整圆角；深色背景统一跟随全局 sky 蓝，不再写死近黑灰。
         builtin_themes = [
             dict(key="default", name="默认主题", layout=ThemeLayout.MICROSOFT,
                  css_vars={}, dark_vars=None, sort_order=0),
             dict(key="apple", name="Apple 主题", layout=ThemeLayout.APPLE,
                  css_vars={"--radius": "1rem"},
-                 dark_vars={"--background": "240 6% 5%"}, sort_order=10),
+                 dark_vars=None, sort_order=10),
         ]
         for spec in builtin_themes:
             exists = (await s.execute(
@@ -175,6 +185,11 @@ async def _init_db():
             )).scalar_one_or_none()
             if not exists:
                 s.add(Theme(**spec))
+            elif spec["key"] == "apple" and exists.dark_vars == {
+                "--background": "240 6% 5%"
+            }:
+                # 一次性迁移旧种子：清掉近黑背景，让 .dark 的 sky 蓝底生效
+                exists.dark_vars = None
         await s.commit()
 
         # V0.5.8 预置安全问题题库：仅当表为空时 seed 10 条内置题（key 幂等，管理员后续修改不被覆盖）
@@ -223,6 +238,31 @@ async def _init_db():
             s.add(HeroConfig(id=1, **DEFAULT_HERO_SEED))
             logger.info("已 seed 默认首页 Hero 主题配置")
         await s.commit()
+
+        # 全站可运营内容：仅当 site_config 为空时写入默认品牌 / 页脚 / 关于页，
+        # 管理员后续在后台修改的内容绝不被重启覆盖。
+        site_count = (await s.execute(
+            select(func.count()).select_from(SiteConfig)
+        )).scalar_one()
+        if site_count == 0:
+            from app.api.site import DEFAULT_SITE_CONFIG
+            s.add(SiteConfig(id=1, data=DEFAULT_SITE_CONFIG))
+            logger.info("已 seed 默认站点内容配置")
+        await s.commit()
+
+        # 一次性清理 legacy about.contacts：联系方式统一由 footer 派生，
+        # 避免同一邮箱 / GitHub / 地址在库里存两份、后台改一处另一处不跟。
+        site_row = await s.get(SiteConfig, 1)
+        if site_row and isinstance(site_row.data, dict):
+            about = site_row.data.get("about")
+            if isinstance(about, dict) and "contacts" in about:
+                clean_about = dict(about)
+                clean_about.pop("contacts", None)
+                clean_data = dict(site_row.data)
+                clean_data["about"] = clean_about
+                site_row.data = clean_data
+                await s.commit()
+                logger.info("已清理 site_config 中重复的 about.contacts")
 
         # V0.6.3 需求7 预置 4 个内置角色行：按 builtin_key 不存在才插入，
         # 管理员后续在角色矩阵中的修改不被覆盖。super_admin 恒全模块 view+manage
@@ -372,13 +412,30 @@ async def lifespan(app: FastAPI):
     from app.core.mailer import is_configured as _mailer_is_configured, current_provider as _mail_provider
     if not _mailer_is_configured():
         logger.warning(
-            "邮件通道未配置（provider=%s）：SMTP_HOST 等环境变量缺失，"
-            "注册验证码 / 报名审核通知 / Bug 反馈回执等邮件将无法投递。"
-            "请在 .env 补齐 SMTP_HOST / SMTP_PORT / SMTP_USERNAME / SMTP_PASSWORD / SMTP_FROM "
-            "（或改用 MAIL_PROVIDER=graph 并配置 GRAPH_* 凭据）后重启服务。",
+            "邮件通道未配置（provider=%s）：注册验证码 / 报名审核通知 / Bug 反馈回执邮件均无法投递",
             _mail_provider(),
         )
+        logger.warning(
+            "  → 请在 backend/.env 补齐 SMTP_HOST / SMTP_PORT / SMTP_USERNAME / SMTP_PASSWORD / SMTP_FROM"
+        )
+        logger.warning(
+            "  → 或改用 MAIL_PROVIDER=graph 并配置 GRAPH_* 凭据；改完重启后端"
+        )
     await _init_db()
+    # 日志上下文：站点默认语言 / 时区 / 后台配置的日志语言（语言只影响日志，不影响前端界面）
+    from app.core.log import set_site_log_context
+
+    try:
+        async with async_session() as _session:
+            _rec = await _session.get(SystemSetting, 1)
+        if _rec is not None:
+            set_site_log_context(
+                locale=_rec.sys_default_locale,
+                timezone=_rec.sys_default_timezone,
+                log_language=_rec.sys_log_language,
+            )
+    except Exception:
+        logger.debug("日志语言 / 时区上下文初始化失败，沿用默认值", exc_info=True)
     # 上次进程遗留的 pending/running 后台任务 → 标记为 failed（中断）
     from app.core.background_tasks import recover_interrupted
     from app.core.background_tasks import shutdown as bg_tasks_shutdown
@@ -552,6 +609,7 @@ app.include_router(version.router)
 app.include_router(geo.router)
 app.include_router(i18n_public.router)
 app.include_router(auth.router)
+app.include_router(auth_admin.router)
 app.include_router(auth_sessions.router)
 app.include_router(email_change.router)
 app.include_router(recovery_codes.router)
@@ -560,11 +618,35 @@ app.include_router(account.router)
 app.include_router(users.router)
 app.include_router(activities.router)
 app.include_router(activities.admin_router)
+app.include_router(activity_categories.public_router)
+app.include_router(activity_categories.admin_router)
+# /api/events 兼容别名（审计项 P2-13）：前台路由叫 events、后端资源叫 activities，
+# 只开放两条只读接口并排除在 OpenAPI 之外，避免出现两套并列契约。
+from app.schemas.activity import ActivityOut  # noqa: E402
+
+app.add_api_route(
+    "/api/events",
+    activities.list_activities,
+    methods=["GET"],
+    response_model=list[ActivityOut],
+    include_in_schema=False,
+)
+app.add_api_route(
+    "/api/events/{activity_id}",
+    activities.get_activity,
+    methods=["GET"],
+    response_model=ActivityOut,
+    include_in_schema=False,
+)
 app.include_router(announcements.public_router)
 app.include_router(announcements.admin_router)
 app.include_router(notifications.router)
 app.include_router(content.public_router)
 app.include_router(content.admin_router)
+app.include_router(friends.public_router)
+app.include_router(friends.admin_router)
+app.include_router(site.public_router)
+app.include_router(site.admin_router)
 app.include_router(hero.public_router)
 app.include_router(hero.admin_router)
 app.include_router(members.public_router)

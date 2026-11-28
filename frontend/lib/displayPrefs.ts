@@ -13,6 +13,9 @@ import type { ColorScheme } from "@/types/api";
 
 const DISPLAY_CACHE_KEY = "gdueca-display";
 
+/** 自定义减弱动画偏好变化事件（MotionConfig Provider 监听） */
+export const MOTION_PREF_EVENT = "gdueca:motion-preference";
+
 export const FONT_SCALE_MIN = 0.85;
 export const FONT_SCALE_MAX = 1.30;
 export const FONT_SCALE_STEP = 0.05;
@@ -23,6 +26,8 @@ export interface DisplayPrefsCache {
   color_scheme: ColorScheme;
   font_scale: number;
   enable_landscape: boolean;
+  /** 减弱动画：抽屉直接出现，页面/主题/入站过渡缩短到几乎不可见 */
+  reduce_motion: boolean;
 }
 
 const DEFAULTS: DisplayPrefsCache = {
@@ -30,6 +35,7 @@ const DEFAULTS: DisplayPrefsCache = {
   color_scheme: "system",
   font_scale: FONT_SCALE_DEFAULT,
   enable_landscape: true,
+  reduce_motion: false,
 };
 
 export function clampFontScale(value: number): number {
@@ -55,6 +61,7 @@ export function readDisplayCache(): DisplayPrefsCache {
         typeof parsed.font_scale === "number" ? parsed.font_scale : FONT_SCALE_DEFAULT
       ),
       enable_landscape: parsed.enable_landscape !== false,
+      reduce_motion: parsed.reduce_motion === true,
     };
   } catch {
     return DEFAULTS;
@@ -106,9 +113,26 @@ export async function applyLandscape(enabled: boolean) {
   }
 }
 
+/** 应用减弱动画偏好：给 <html> 打标记、写 Cookie 供服务端首帧读取，并通知 MotionConfig */
+export function applyReduceMotion(enabled: boolean) {
+  if (typeof document === "undefined") return;
+  document.documentElement.classList.toggle("reduce-motion", enabled);
+  document.documentElement.dataset.reduceMotion = enabled ? "1" : "0";
+  try {
+    // 1 年；Lax 不影响同站导航。服务端根布局据此在首帧输出 data-reduce-motion。
+    document.cookie = `gdueca-reduce-motion=${enabled ? "1" : "0"}; path=/; max-age=31536000; samesite=lax`;
+  } catch {
+    /* Cookie 不可用时仅靠 DOM 标记 */
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(MOTION_PREF_EVENT));
+  }
+}
+
 /** 一次性应用全部显示偏好 */
 export function applyDisplayPrefs(prefs: DisplayPrefsCache) {
   applyColorScheme(prefs.color_scheme);
   applyFontScale(prefs.font_scale);
+  applyReduceMotion(prefs.reduce_motion);
   void applyLandscape(prefs.enable_landscape);
 }

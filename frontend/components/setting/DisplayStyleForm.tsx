@@ -1,30 +1,24 @@
 "use client";
 
 /**
- * DisplayStyleForm —— 界面与显示：深色模式 / 风格主题 / 字体大小 / 横屏
+ * DisplayStyleForm —— 界面与显示：色彩模式 / 风格主题 / 字体大小 / 减弱动画 / 横屏
  *
- * 全部即时生效（无需保存按钮），并持久化到 /api/account/display（跟随账号多端同步），
- * 同时写本地缓存 gdueca-display 供下次进入时即时应用。
+ * 操作逻辑（对齐 /admin）：
+ * - 全部为即时生效项，不设保存按钮；改动先本地应用 + 写缓存，再异步持久化到
+ *   /api/account/display（账号多端同步），失败不回滚本地体验（网络恢复后下次进入会校正）。
+ * - 仅负责内容分组，不再自带页面标题；外层由 /setting/display 的 SettingsPage 统一承载。
  */
 import { useEffect, useState } from "react";
-import Sun from "@/assets/icons/status/sun.svg";
-import Moon from "@/assets/icons/status/moon.svg";
-import Monitor from "@/assets/icons/status/monitor.svg";
-import LayoutGrid from "@/assets/icons/navigation/layout-grid.svg";
-import Apple from "@/assets/icons/brand/apple.svg";
-import Sparkles from "@/assets/icons/status/sparkles.svg";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
 import RotateCcw from "@/assets/icons/action/rotate-ccw.svg";
-import Smartphone from "@/assets/icons/status/smartphone.svg";
-import Type from "@/assets/icons/action/type.svg";
 import { useI18n } from "@/i18n/provider";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  SegmentedControl,
+  SelectControl,
+  SettingsRow,
+  SettingsSection,
+  Switch,
+} from "@/components/ui/hig";
 import { getStoredTheme, onSystemThemeChange } from "@/lib/theme";
 import { useTheme } from "@/components/theme/ThemeProvider";
 import { fetchDisplayPreference, updateDisplayPreference } from "@/lib/api/account";
@@ -37,6 +31,7 @@ import {
   applyColorScheme,
   applyFontScale,
   applyLandscape,
+  applyReduceMotion,
   clampFontScale,
   readDisplayCache,
   writeDisplayCache,
@@ -44,18 +39,7 @@ import {
 } from "@/lib/displayPrefs";
 import { cn } from "@/lib/utils";
 
-const SCHEME_OPTIONS: { mode: ColorScheme; icon: typeof Sun; labelKey: string }[] = [
-  { mode: "light", icon: Sun, labelKey: "common.themeLight" },
-  { mode: "dark", icon: Moon, labelKey: "common.themeDark" },
-  { mode: "system", icon: Monitor, labelKey: "setting.appearance.themeSystem" },
-];
-
-/** 风格主题图标：按布局骨架推断，节日/自定义主题用 Sparkles */
-function styleIcon(layout: string) {
-  if (layout === "microsoft") return LayoutGrid;
-  if (layout === "apple") return Apple;
-  return Sparkles;
-}
+/** 风格主题图标按布局骨架推断，此处只用于选择器文案无需图标 */
 
 export function DisplayStyleForm() {
   const { t } = useI18n();
@@ -65,6 +49,7 @@ export function DisplayStyleForm() {
   const [scheme, setScheme] = useState<ColorScheme>("system");
   const [fontScale, setFontScaleState] = useState(FONT_SCALE_DEFAULT);
   const [landscape, setLandscape] = useState(true);
+  const [reduceMotion, setReduceMotion] = useState(() => readDisplayCache().reduce_motion);
   const [prefs, setPrefs] = useState<DisplayPrefsCache>(readDisplayCache());
 
   // 进入时先按本地缓存即时应用，再拉账号偏好校正（多端同步）
@@ -76,16 +61,17 @@ export function DisplayStyleForm() {
     setLandscape(cache.enable_landscape);
     applyFontScale(cache.font_scale);
     void applyLandscape(cache.enable_landscape);
+    setReduceMotion(cache.reduce_motion);
+    applyReduceMotion(cache.reduce_motion);
 
-    let cancelled = false;
     fetchDisplayPreference()
       .then((p) => {
-        if (cancelled) return;
         const next: DisplayPrefsCache = {
           theme_name: p.theme_name,
           color_scheme: p.color_scheme,
           font_scale: clampFontScale(p.font_scale),
           enable_landscape: p.enable_landscape,
+          reduce_motion: p.reduce_motion === true,
         };
         setPrefs(next);
         writeDisplayCache(next);
@@ -95,6 +81,8 @@ export function DisplayStyleForm() {
         applyFontScale(next.font_scale);
         setLandscape(p.enable_landscape);
         void applyLandscape(p.enable_landscape);
+        setReduceMotion(next.reduce_motion);
+        applyReduceMotion(next.reduce_motion);
         if (p.theme_name) setStyleTheme(p.theme_name);
       })
       .catch(() => {
@@ -141,85 +129,60 @@ export function DisplayStyleForm() {
     persist({ enable_landscape: enabled });
   }
 
+  function handleReduceMotion(enabled: boolean) {
+    setReduceMotion(enabled);
+    applyReduceMotion(enabled);
+    persist({ reduce_motion: enabled });
+  }
+
   return (
-    <div className="space-y-6">
-      {/* 深色模式 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t("setting.display.colorSchemeTitle")}</CardTitle>
-          <CardDescription>{t("setting.display.colorSchemeHint")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid max-w-md grid-cols-3 gap-3">
-            {SCHEME_OPTIONS.map(({ mode, icon: Icon, labelKey }) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => handleScheme(mode)}
-                className={cn(
-                  "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border px-4 py-3 text-sm font-medium transition-colors",
-                  mounted && scheme === mode
-                    ? "border-primary bg-secondary text-primary"
-                    : "border-border text-muted-foreground hover:bg-muted"
-                )}
-              >
-                <Icon className="h-4 w-4" />
-                {t(labelKey)}
-              </button>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+    <>
+      <SettingsSection
+        title={t("setting.display.appearanceTitle")}
+        footer={t("setting.display.colorSchemeHint")}
+      >
+        <div className="px-4 py-3.5">
+          <SegmentedControl
+            ariaLabel={t("setting.display.colorSchemeTitle")}
+            value={mounted ? scheme : "system"}
+            onChange={(v) => handleScheme(v as ColorScheme)}
+            options={[
+              { value: "light", label: t("common.themeLight") },
+              { value: "dark", label: t("common.themeDark") },
+              { value: "system", label: t("setting.appearance.themeSystem") },
+            ]}
+          />
+        </div>
+      </SettingsSection>
 
-      {/* 风格主题 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t("setting.appearance.styleTitle")}</CardTitle>
-          <CardDescription>{t("setting.appearance.styleHint")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {themes.length === 0 ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
-              <Loader2 className="h-4 w-4 animate-spin" />
-            </div>
-          ) : (
-            <div className="grid max-w-md grid-cols-3 gap-3">
-              {themes.map((th) => {
-                const Icon = styleIcon(th.layout);
-                return (
-                  <button
-                    key={th.key}
-                    type="button"
-                    onClick={() => handleStyle(th.key)}
-                    className={cn(
-                      "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border px-4 py-3 text-sm font-medium transition-colors",
-                      mounted && style === th.key
-                        ? "border-primary bg-secondary text-primary"
-                        : "border-border text-muted-foreground hover:bg-muted"
-                    )}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {th.name}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <SettingsSection
+        title={t("setting.appearance.styleTitle")}
+        footer={t("setting.appearance.styleHint")}
+      >
+        <SettingsRow
+          label={t("setting.appearance.currentStyle")}
+          control={
+            themes.length === 0 ? (
+              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+            ) : (
+              <SelectControl
+                value={mounted ? style : ""}
+                onChange={handleStyle}
+                ariaLabel={t("setting.appearance.styleTitle")}
+                options={themes.map((th) => ({ value: th.key, label: th.name }))}
+              />
+            )
+          }
+        />
+      </SettingsSection>
 
-      {/* 字体大小 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Type className="h-4 w-4" />
-            {t("setting.display.fontScaleTitle")}
-          </CardTitle>
-          <CardDescription>{t("setting.display.fontScaleHint")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center gap-4 max-w-md">
-            <span className="text-xs text-muted-foreground">A</span>
+      <SettingsSection
+        title={t("setting.display.fontScaleTitle")}
+        footer={t("setting.display.fontScaleHint")}
+      >
+        <div className="px-4 py-3.5">
+          <div className="flex items-center gap-3">
+            <span className="text-[13px] text-muted-foreground">A</span>
             <input
               type="range"
               min={FONT_SCALE_MIN}
@@ -227,76 +190,70 @@ export function DisplayStyleForm() {
               step={FONT_SCALE_STEP}
               value={fontScale}
               onChange={(e) => handleFontScale(Number(e.target.value))}
-              className="flex-1 accent-primary cursor-pointer"
+              className="h-1.5 flex-1 cursor-pointer accent-sky-500"
               aria-label={t("setting.display.fontScaleTitle")}
             />
-            <span className="text-lg text-muted-foreground">A</span>
-            <span className="w-14 text-right text-sm font-medium tabular-nums">
+            <span className="text-[17px] text-muted-foreground">A</span>
+            <span className="w-12 text-right text-[13px] font-medium tabular-nums text-muted-foreground">
               {Math.round(fontScale * 100)}%
             </span>
-            <ButtonLikeReset
+            <button
+              type="button"
               disabled={fontScale === FONT_SCALE_DEFAULT}
               onClick={() => handleFontScale(FONT_SCALE_DEFAULT)}
-              label={t("setting.display.resetFont")}
-            />
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[13px] text-sky-600 transition-colors",
+                "hover:text-sky-700 disabled:cursor-not-allowed disabled:opacity-40 dark:text-sky-400"
+              )}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {t("setting.display.resetFont")}
+            </button>
           </div>
-          <p className="mt-3 rounded-md bg-muted/50 px-3 py-2 text-sm" style={{ fontSize: "0.95em" }}>
+          <p
+            className="mt-3 rounded-[10px] bg-black/[0.03] px-3 py-2 text-muted-foreground dark:bg-white/[0.04]"
+            style={{ fontSize: "0.95em" }}
+          >
             {t("setting.display.fontPreview")}
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
 
-      {/* 横屏模式（移动端） */}
-      <Card className="md:hidden">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Smartphone className="h-4 w-4" />
-            {t("setting.display.landscapeTitle")}
-          </CardTitle>
-          <CardDescription>{t("setting.display.landscapeHint")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={landscape}
-            onClick={() => handleLandscape(!landscape)}
-            className={cn(
-              "relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer",
-              landscape ? "bg-primary" : "bg-muted-foreground/40"
-            )}
-          >
-            <span
-              className={cn(
-                "inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform",
-                landscape ? "translate-x-5" : "translate-x-0.5"
-              )}
+      <SettingsSection title={t("setting.display.reduceMotionTitle")} footer={t("setting.display.reduceMotionHint")}>
+        <SettingsRow
+          label={t("setting.display.motionRowLabel")}
+          description={
+            reduceMotion
+              ? t("setting.display.reduceMotionStateOn")
+              : t("setting.display.reduceMotionStateOff")
+          }
+          control={
+            <Switch
+              checked={reduceMotion}
+              onChange={handleReduceMotion}
+              label={t("setting.display.motionRowLabel")}
             />
-          </button>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
+          }
+        />
+      </SettingsSection>
 
-function ButtonLikeReset({
-  disabled,
-  onClick,
-  label,
-}: {
-  disabled: boolean;
-  onClick: () => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className="inline-flex items-center gap-1 rounded-md border border-input px-2 py-1 text-xs text-muted-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed"
-    >
-      <RotateCcw className="h-3 w-3" />
-      {label}
-    </button>
+      {/* 横屏模式仅移动端可调（桌面/iPad 横竖屏由系统决定） */}
+      <SettingsSection
+        title={t("setting.display.landscapeTitle")}
+        footer={t("setting.display.landscapeHint")}
+        className="md:hidden"
+      >
+        <SettingsRow
+          label={t("setting.display.landscapeTitle")}
+          control={
+            <Switch
+              checked={landscape}
+              onChange={handleLandscape}
+              label={t("setting.display.landscapeTitle")}
+            />
+          }
+        />
+      </SettingsSection>
+    </>
   );
 }

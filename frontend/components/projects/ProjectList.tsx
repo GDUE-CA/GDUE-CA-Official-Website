@@ -35,14 +35,14 @@ export function ProjectList({ projects, techStacks, years }: ProjectListProps) {
   return (
     <div>
       {/* 筛选栏 */}
-      <div className="flex flex-col sm:flex-row gap-4 mb-8">
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row">
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setSelectedTech("all")}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+            className={`rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-colors ${
               selectedTech === "all"
-                ? "bg-primary text-primary-foreground"
-                : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                ? "border-transparent bg-gradient-to-r from-sky-500 via-sky-600 to-sky-700 text-white shadow-[0_8px_18px_-12px_hsl(199_94%_48%_/_0.6)]"
+                : "border-border/70 bg-card/55 text-muted-foreground hover:bg-card hover:text-foreground"
             }`}
           >
             {t("common.all")}
@@ -51,10 +51,10 @@ export function ProjectList({ projects, techStacks, years }: ProjectListProps) {
             <button
               key={tech}
               onClick={() => setSelectedTech(tech)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-colors ${
                 selectedTech === tech
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                  ? "border-transparent bg-gradient-to-r from-sky-500 via-sky-600 to-sky-700 text-white shadow-[0_8px_18px_-12px_hsl(199_94%_48%_/_0.6)]"
+                  : "border-border/70 bg-card/55 text-muted-foreground hover:bg-card hover:text-foreground"
               }`}
             >
               {tech}
@@ -65,9 +65,9 @@ export function ProjectList({ projects, techStacks, years }: ProjectListProps) {
 
       {/* 项目网格 */}
       {filtered.length === 0 ? (
-        <p className="text-center text-muted-foreground py-12">{t("projects.noResults")}</p>
+        <p className="py-12 text-center text-muted-foreground">{t("projects.noResults")}</p>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3">
           {filtered.map((project, i) => (
             <motion.div
               key={project.slug}
@@ -75,12 +75,16 @@ export function ProjectList({ projects, techStacks, years }: ProjectListProps) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3, delay: i * 0.05 }}
             >
-              <Link href={`/${locale}/projects/${project.slug}`}>
-                <Card className="h-full hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-pointer">
+              <Link href={`/${locale}/projects/${project.slug}`} className="block h-full">
+                <Card className="card-interactive h-full cursor-pointer overflow-hidden">
+                  <span
+                    aria-hidden="true"
+                    className="block h-1 w-full bg-gradient-to-r from-signal/60 via-accent-2/50 to-transparent"
+                  />
                   <CardHeader>
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-semibold text-lg leading-tight">{project.title}</h3>
-                      <span className="text-xs text-muted-foreground shrink-0">{project.year}</span>
+                      <h3 className="text-lg font-semibold leading-tight tracking-[-0.01em]">{project.title}</h3>
+                      <span className="shrink-0 font-mono text-xs text-muted-foreground">{project.year}</span>
                     </div>
                   </CardHeader>
                   <CardContent>

@@ -32,3 +32,9 @@ class BugReportOut(BaseModel):
     created_at: UTCDatetime
 
     model_config = {"from_attributes": True}
+
+
+class BugBatchUpdate(BaseModel):
+    ids: list[int]
+    resolved: bool
+

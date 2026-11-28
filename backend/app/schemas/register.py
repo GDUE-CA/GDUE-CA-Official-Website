@@ -195,3 +195,9 @@ class ManualRegistrationCreate(RegistrationCreate):
         if not self.activity_id:
             raise ValueError("活动报名必须指定活动")
         return self
+
+
+class RegistrationBatchUpdate(BaseModel):
+    ids: list[int]
+    status: RegistrationStatus  # 仅 approved / rejected
+

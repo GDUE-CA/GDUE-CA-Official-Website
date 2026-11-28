@@ -152,6 +152,25 @@ function utcOffsetLabel(timeZone: string, at: Date): string {
   }
 }
 
+/** 时区城市名（Asia/Shanghai → Shanghai）：只做展示，不做持久化 */
+function cityOf(timeZone: string): string {
+  const last = timeZone.split("/").pop() ?? timeZone;
+  return last.replace(/_/g, " ");
+}
+
+/** 时区名的本地化全称（如「中国标准时间」/「China Standard Time」），失败回退空串 */
+function zoneLongName(timeZone: string, locale: string, at: Date): string {
+  try {
+    const parts = new Intl.DateTimeFormat(locale, {
+      timeZone,
+      timeZoneName: "long",
+    }).formatToParts(at);
+    return parts.find((p) => p.type === "timeZoneName")?.value ?? "";
+  } catch {
+    return "";
+  }
+}
+
 export interface TimezoneSelectProps {
   className?: string;
   /** 受控值："auto" 或 IANA 时区字符串。不传则走旧版兼容模式。 */
@@ -170,7 +189,7 @@ export function TimezoneSelect({
   onChange,
   label,
 }: TimezoneSelectProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const tz = useEffectiveTimezone();
 
   const now = new Date();
@@ -204,7 +223,13 @@ export function TimezoneSelect({
         <optgroup key={group.region} label={group.region}>
           {group.zones.map((tzName) => (
             <option key={tzName} value={tzName}>
-              {tzName}（{utcOffsetLabel(tzName, now)}）
+              {[
+                cityOf(tzName),
+                zoneLongName(tzName, locale, now),
+                `(${utcOffsetLabel(tzName, now)})`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </option>
           ))}
         </optgroup>

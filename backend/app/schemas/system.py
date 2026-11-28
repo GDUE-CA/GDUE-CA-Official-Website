@@ -2,9 +2,11 @@
 import ipaddress
 import re
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.schemas.common import MultilineText, PlainText, UTCDatetime
+from app.core.password_policy import MAX_LENGTH as PASSWORD_MAX_LENGTH
+from app.schemas.auth import SecurityQuestionItem
+from app.schemas.common import LooseEmail, MultilineText, PlainText, UTCDatetime
 
 _HOST_RE = re.compile(
     r"^(?:\*\.)?(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?$"
@@ -53,6 +55,8 @@ class SystemSettingOut(BaseModel):
     session_idle_timeout_minutes: int = 30
     # 邮件收发模块就绪开关（V0.5.5 §3.3）
     mail_system_ready: bool = False
+    # 后端日志语言：auto / zh / en（后台可配，保存后即时生效）
+    sys_log_language: str | None = "auto"
     # V0.5.9：SMTP / 邮件通道环境变量是否已配置（服务端计算，非 DB 字段）；
     # false 时后台「系统设置」页展示警告横幅（验证码 / 通知邮件将无法投递）
     mail_channel_configured: bool = False
@@ -81,6 +85,8 @@ class SystemSettingUpdate(BaseModel):
     session_idle_timeout_minutes: int | None = Field(default=None, ge=1, le=120)
     # 邮件收发模块就绪开关（V0.5.5 §3.3）：后台「邮件与推送」菜单门禁
     mail_system_ready: bool | None = None
+    # 后端日志语言：auto（跟随机器系统语言）/ zh / en
+    sys_log_language: str | None = Field(default=None, pattern="^(auto|zh|en)$")
 
     @field_validator("ip_blacklist")
     @classmethod
@@ -186,3 +192,50 @@ class NetworkConfigHistoryOut(BaseModel):
     created_at: UTCDatetime | None = None
 
     model_config = {"from_attributes": True}
+
+class SystemInitStatusOut(BaseModel):
+    system_initialized: bool
+    default_locale: str | None = None
+    default_timezone: str | None = None
+    default_region: str | None = None
+    default_currency: str | None = None
+
+
+class BGPasswordVerifyRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
+    confirm_password: str = Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
+
+
+class BGPasswordHashRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
+
+
+class FirstAdminCreate(BaseModel):
+    username: PlainText = Field(min_length=2, max_length=64)
+    display_name: PlainText = Field(min_length=1, max_length=64)
+    email: LooseEmail
+    password: str = Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
+    # 安全问题（per-user 3 个）：初始化向导强制设 3 个
+    security_questions: list[SecurityQuestionItem]
+
+    @model_validator(mode="after")
+    def _validate_security_questions(self) -> "FirstAdminCreate":
+        from app.core.security_questions import SECURITY_QUESTIONS_COUNT
+        if len(self.security_questions) != SECURITY_QUESTIONS_COUNT:
+            raise ValueError(f"必须设置 {SECURITY_QUESTIONS_COUNT} 个安全问题")
+        positions = [q.position for q in self.security_questions]
+        if len(set(positions)) != len(positions):
+            raise ValueError("安全问题 position 不可重复")
+        return self
+
+
+class SystemInitRequest(BaseModel):
+    default_locale: str = Field(min_length=2, max_length=16)    # e.g. zh-cn
+    default_timezone: str = Field(min_length=2, max_length=64)  # IANA, e.g. Asia/Shanghai
+    default_region: str = Field(min_length=2, max_length=16)    # e.g. CN
+    default_currency: str = Field(min_length=3, max_length=8)   # ISO-4217, e.g. CNY
+    admin: FirstAdminCreate
+
+
+class SystemResetRequest(BaseModel):
+    confirm_text: str = Field(min_length=1, max_length=128)

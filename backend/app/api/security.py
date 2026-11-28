@@ -10,7 +10,6 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +26,8 @@ from app.core.permissions import require_permission
 from app.db.models import AuditLog, IpRule, IpRuleType, NetworkConfigHistory, SystemSetting
 from app.db.session import get_db
 from app.schemas.security import (
+    BanOut,
+    BanResetRequest,
     BanStatusOut,
     IpRuleCreate,
     IpRuleOut,
@@ -240,25 +241,8 @@ admin_router = APIRouter(prefix="/api/admin/security", tags=["security-admin"])
 _BAN_POLICIES = {"break_glass": BREAK_GLASS_POLICY, "normal": NORMAL_POLICY}
 
 
-class BanOut(BaseModel):
-    policy: str
-    account: str
-    account_label: str
-    dim: str
-    dim_value: str
-    stage: int
-    banned_at: str
-    until: str | None
-    permanent: bool
-    last_fail_at: str
-    ip: str | None = None
 
 
-class BanResetRequest(BaseModel):
-    policy: str
-    account: str
-    dim: str
-    dim_value: str
 
 
 @admin_router.get("/bans", response_model=list[BanOut])

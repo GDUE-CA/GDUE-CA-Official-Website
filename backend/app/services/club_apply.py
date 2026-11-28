@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import ClubApplyRecord, SysCollege, SysMajor
 from app.schemas.club_apply import ClubApplySubmit
-from app.utils.school import validate_student_id_year
+from app.services.student_identity import require_student_id
 
 
 async def fill_school_fields(
@@ -19,7 +19,8 @@ async def fill_school_fields(
     major = await db.get(SysMajor, req.major_id)
     if not major or major.is_disabled or major.college_id != req.college_id:
         raise HTTPException(status_code=400, detail="所选专业不存在、已停用或不属于该学院")
-    validate_student_id_year(req.student_id)
+    # 学号：11 位格式已在 schema 规整；此处按服务端时间判定年份区间
+    require_student_id(req.student_id)
 
     row.student_id = req.student_id
     row.college_id = req.college_id

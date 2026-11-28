@@ -17,20 +17,22 @@ export default async function PrivacyPage({
     <>
       <PageHeader title={page.title} subtitle={page.subtitle} />
 
-      <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-12">
+      <div className="page-shell page-section">
+        <div className="prose-shell mx-auto max-w-3xl">
         <p className="text-sm text-muted-foreground mb-8">{page.updatedAt}</p>
 
-        <div className="space-y-6">
+        <div className="space-y-7">
           {page.items.map((item: { title: string; content: string }, i: number) => (
-            <section key={i} className="rounded-lg border border-border bg-card p-6">
-              <h2 className="text-lg font-semibold mb-2">
+            <section key={i} className="border-b border-border/50 pb-7 last:border-0 last:pb-0">
+              <h2 className="mb-2 text-xl font-semibold tracking-[-0.01em]">
                 {i + 1}. {item.title}
               </h2>
-              <p className="text-sm text-muted-foreground leading-relaxed">
+              <p className="text-sm leading-relaxed text-muted-foreground md:text-[15px]">
                 {item.content}
               </p>
             </section>
           ))}
+        </div>
         </div>
       </div>
     </>

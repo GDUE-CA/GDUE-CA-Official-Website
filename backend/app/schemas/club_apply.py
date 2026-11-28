@@ -2,7 +2,8 @@
 
 重要隔离规则：社团报名 ≠ 学校身份验证；报名不自动开启 identity_school_verified。
 校验策略：仅校验学院、专业 ID 合法有效；不校验年级/班级是否存在于 sys_class
-（兼容尚未录入系统的新生）。学号：11 位数字 + 后端年份区间校验（普通用户提交）。
+（兼容尚未录入系统的新生）。学号：11 位格式由 app.utils.student_id 统一规整，
+年份区间由 services/student_identity 按服务端时间判定。
 """
 from datetime import datetime
 
@@ -11,8 +12,8 @@ import re
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.schemas.common import UTCDatetime
+from app.utils.student_id import coerce as coerce_student_id
 
-STUDENT_ID_PATTERN = re.compile(r"^\d{11}$")
 CLASS_SUFFIX_PATTERN = re.compile(r"^[A-Z]$")
 ALLOWED_DEPARTMENT_LEN = 64
 MAX_DEPARTMENTS = 10
@@ -70,10 +71,8 @@ class ClubApplySubmit(BaseModel):
     @field_validator("student_id")
     @classmethod
     def _student_id(cls, v: str) -> str:
-        v = v.strip()
-        if not STUDENT_ID_PATTERN.fullmatch(v):
-            raise ValueError("学号必须是 11 位纯数字")
-        return v
+        # 全角数字 / 分隔符 / Excel 数字型统一规整后再判 11 位
+        return coerce_student_id(v)
 
     @field_validator("enroll_year")
     @classmethod

@@ -15,6 +15,7 @@ from app.db.models import Activity, ActivityStatus, AuditLog, Registration, Regi
 from app.db.session import get_db
 from app.schemas.common import SubmitReceiptOut, clean_multiline_text
 from app.schemas.register import (
+    RegistrationBatchUpdate,
     ManualRegistrationCreate,
     RegistrationCreate,
     RegistrationOut,
@@ -125,11 +126,6 @@ async def list_registrations(
 
 
 # ---------- 管理员：批量审核（只支持 通过 / 拒绝，已签到记录自动跳过） ----------
-class RegistrationBatchUpdate(BaseModel):
-    ids: list[int]
-    status: RegistrationStatus  # 仅 approved / rejected
-
-
 @router.post("/batch")
 async def batch_update_registrations(
     body: RegistrationBatchUpdate,

@@ -47,12 +47,18 @@ def _payload(status: str) -> dict:
     }
 
 
+# 双路径：/health 是进程内直连口径；/api/health 是同源反代口径。
+# 部署探针（deploy.yml）、容器 HEALTHCHECK（docker healthcheck.sh）、前端 /api/health/deep
+# 都走 /api/*，而 nginx / Caddy 反代保留 /api 前缀，因此必须提供带前缀的别名，
+# 否则探针会一直 404（历史上就是这样静默失败的）。
+@router.get("/api/health", include_in_schema=False)
 @router.get("/health")
 async def health():
     """轻量健康检查：返回新壳 + 服务版本信息（不含 DB 探活，避免误判）。"""
     return ok(data=_payload("ok"))
 
 
+@router.get("/api/health/deep", include_in_schema=False)
 @router.get("/health/deep")
 async def health_deep():
     """深度健康检查：任一依赖不可用即 503，供部署探针与容器 HEALTHCHECK 使用。"""

@@ -7,6 +7,7 @@
 import { useParams } from "next/navigation";
 import { useI18n } from "@/i18n/provider";
 import { ProjectEditor } from "@/components/admin/projects/ProjectEditor";
+import { AdminPageHeader } from "@/components/admin/shared/AdminPageHeader";
 
 export default function EditProjectPage() {
   const { t } = useI18n();
@@ -15,12 +16,7 @@ export default function EditProjectPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("admin.projects.editTitle")}</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          {t("admin.projects.desc")}
-        </p>
-      </div>
+      <AdminPageHeader title={t("admin.projects.editTitle")} description={t("admin.projects.desc")} />
       {Number.isFinite(projectId) && projectId > 0 ? (
         <ProjectEditor projectId={projectId} />
       ) : (

@@ -35,7 +35,7 @@ import {
   uploadRealnameEvidence,
 } from "@/lib/api/realname";
 import { getSession, isAdminRole } from "@/lib/auth";
-import { COUNTRY_OPTIONS, PHONE_RULES } from "@/components/join/phoneRules";
+import { countryOptions, PHONE_RULES } from "@/components/join/phoneRules";
 import type { RealnameRequest, RealnameStatusOut } from "@/types/api";
 import { useServerFieldErrors } from "@/lib/hooks/useServerFieldErrors";
 import { FieldError } from "@/components/ui/field-error";
@@ -76,7 +76,7 @@ function StatusBadge({ status }: { status: RealnameRequest["status"] }) {
 }
 
 export default function RealnamePage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const lp = useLocalizedPath();
   const router = useRouter();
   const [status, setStatus] = useState<RealnameStatusOut | null>(null);
@@ -272,7 +272,7 @@ export default function RealnamePage() {
                       onChange={(e) => setPhoneCc(e.target.value)}
                       className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     >
-                      {COUNTRY_OPTIONS.map((opt) => (
+                      {countryOptions(locale).map((opt) => (
                         <option key={opt.value} value={opt.value}>
                           {opt.label}
                         </option>

@@ -92,6 +92,8 @@ async def update_display_preference(
         row.font_scale = body.font_scale
     if body.enable_landscape is not None:
         row.enable_landscape = body.enable_landscape
+    if body.reduce_motion is not None:
+        row.reduce_motion = body.reduce_motion
     await db.commit()
     await db.refresh(row)
     return ok(DisplayPreferenceOut.model_validate(row).model_dump(mode="json"))

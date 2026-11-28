@@ -1,5 +1,6 @@
 import { getDictionary } from "@/i18n/dictionary";
 import { fetchArchivedClubEvents } from "@/lib/api/activities";
+import { listPublicActivityCategories } from "@/lib/api/activity-categories";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { DirectionalTransition } from "@/components/shared/DirectionalTransition";
 import { EventsList } from "@/components/events/EventsList";
@@ -18,7 +19,10 @@ export default async function ArchivedEventsPage({
 }) {
   const { locale } = await params;
   const dict = await getDictionary(locale);
-  const events = await fetchArchivedClubEvents(locale).catch(() => []);
+  const [events, categoryResult] = await Promise.all([
+    fetchArchivedClubEvents(locale).catch(() => []),
+    listPublicActivityCategories().catch(() => ({ total: 0, items: [] })),
+  ]);
 
   return (
     <DirectionalTransition>
@@ -35,7 +39,7 @@ export default async function ArchivedEventsPage({
         </p>
       </PageHeader>
 
-      <EventsList events={events} archived />
+      <EventsList events={events} categories={categoryResult.items} archived />
     </DirectionalTransition>
   );
 }

@@ -53,7 +53,11 @@ async def admin_gate_middleware(request: Request, call_next):
     if payload.get("bg") is True:
         from app.core.security import bg_session_get
         from app.db.models import SystemSetting
-        from app.db.session import async_session
+        # 注意：不要在此处重复 `from app.db.session import async_session`。
+        # 该 import 是对名字的赋值，一旦出现在函数体内（即便在条件分支里），
+        # Python 会把 async_session 视为整个函数的局部变量，导致非 bg 分支
+        # 走到下方 `async_session()` 时抛 UnboundLocalError（全量管理员请求 500）。
+        # 直接复用模块顶部（第 24 行）已导入的 async_session 即可。
 
         async with async_session() as db:
             ss = await db.get(SystemSetting, 1)

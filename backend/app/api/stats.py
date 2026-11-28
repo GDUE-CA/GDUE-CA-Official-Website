@@ -7,42 +7,21 @@
   意向部门 / 学院 / 状态聚合。
 """
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
 from sqlalchemy import Integer, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import require_permission
 from app.db.models import Activity, ActivityStatistics, Registration, RegistrationStatus, RegistrationType
 from app.db.session import get_db
-from app.schemas.common import UTCDatetime
+from app.schemas.stats import ActivityLiveStatOut, ActivityStatOut, RecruitmentGroupStat, RecruitmentStatsOut
 
 router = APIRouter(prefix="/api/admin/stats", tags=["stats"])
 
 
 # ---------- 活动报名统计 ----------
 
-class ActivityStatOut(BaseModel):
-    """单个活动的报名统计快照（含活动名便于展示）。"""
-    activity_id: int
-    activity_name: str
-    total: int
-    pending: int
-    approved: int
-    rejected: int
-    checked_in: int
-    generated_at: UTCDatetime | None = None
 
 
-class ActivityLiveStatOut(BaseModel):
-    """进行中活动的实时报名计数（直接聚合 registrations，非快照）。"""
-    activity_id: int
-    activity_name: str
-    status: str
-    total: int
-    pending: int
-    approved: int
-    rejected: int
-    checked_in: int
 
 
 @router.get("/activities")
@@ -108,21 +87,8 @@ async def activity_live_statistics(
 
 # ---------- 招新统计 ----------
 
-class RecruitmentGroupStat(BaseModel):
-    """一个分组维度（部门 / 学院）的计数。"""
-    key: str
-    total: int
-    pending: int
-    approved: int
-    rejected: int
 
 
-class RecruitmentStatsOut(BaseModel):
-    registration_type: str = "club"
-    total: int
-    by_position: list[RecruitmentGroupStat]
-    by_college: list[RecruitmentGroupStat]
-    by_status: list[RecruitmentGroupStat]
 
 
 async def _grouped(db: AsyncSession, column) -> list[RecruitmentGroupStat]:

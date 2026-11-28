@@ -1,34 +1,37 @@
 "use client";
 
 /**
- * IP 规则管理（黑白名单共用）
+ * IP 规则管理（黑白名单共用）· HIG 形态
  *
- * - 列表：搜索 / 分页 / 状态徽章（永久 vs 临时倒计时）/ 删除
- * - 创建：IP/CIDR + 标签 + 原因 + 到期时间（可空=永久）+ 绑定账号（仅白名单）
+ * - 新增：分组列表内的表单行（IP/CIDR、标签、原因、到期时间、绑定账号）
+ * - 列表：搜索框 + 发丝分隔行 + 状态徽章（永久 vs 临时倒计时）/ 删除
  * - type=blacklist：展示违规原因，到期前显示剩余时间
  * - type=whitelist：展示绑定账号（opt-in 自动登录）
+ *
+ * 业务逻辑（接口、防自锁、分页、服务端字段错误对位）与旧版完全一致，仅替换内容区控件形态。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
-import Plus from "@/assets/icons/action/plus.svg";
 import Trash2 from "@/assets/icons/action/trash-2.svg";
-import ShieldCheck from "@/assets/icons/status/shield-check.svg";
-import ShieldAlert from "@/assets/icons/status/shield-alert.svg";
 import Clock from "@/assets/icons/status/clock.svg";
 import UserCircle from "@/assets/icons/user/user-circle.svg";
+import Search from "@/assets/icons/action/search.svg";
 import { useI18n } from "@/i18n/provider";
 import { serverNowMs } from "@/lib/serverTime";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createIpRule, deleteIpRule, fetchIpRules } from "@/lib/api/security";
 import { fetchMe, listUsers } from "@/lib/api/auth";
 import type { AdminUser, IpRule, IpRuleType } from "@/types/api";
 import { useServerFieldErrors } from "@/lib/hooks/useServerFieldErrors";
-import { FieldError } from "@/components/ui/field-error";
+import {
+  SelectControl,
+  SettingsRow,
+  SettingsSaveBar,
+  SettingsSection,
+  TextAreaRow,
+  TextFieldRow,
+} from "@/components/ui/hig";
 
 /** 后端请求体字段名（data-field 对位，与 1001 data.errors[].field 一致） */
 type IpRuleField =
@@ -157,214 +160,163 @@ export function IpRulesManager({ type }: { type: IpRuleType }) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const pagedRules = rules.slice((page - 1) * pageSize, page * pageSize);
 
+  const boundUserOptions = [
+    { value: "", label: t("admin.security.boundUserNone") },
+    ...users.map((u) => ({ value: String(u.id), label: `${u.username} (${u.real_name})` })),
+  ];
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2">
-        {isBlack ? (
-          <ShieldAlert className="h-6 w-6 text-destructive" />
-        ) : (
-          <ShieldCheck className="h-6 w-6 text-emerald-600" />
-        )}
-        <h1 className="text-2xl font-bold">
-          {isBlack ? t("admin.security.blacklistTitle") : t("admin.security.whitelistTitle")}
-        </h1>
-      </div>
-      <p className="text-sm text-muted-foreground -mt-3">
-        {isBlack ? t("admin.security.blacklistDesc") : t("admin.security.whitelistDesc")}
-      </p>
-
-      {/* 创建表单 */}
+      {/* 新增规则 */}
       {canManage && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Plus className="h-4 w-4" />
-              {isBlack ? t("admin.security.addBlacklist") : t("admin.security.addWhitelist")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent {...fieldErrors.rootProps} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2" data-field="rule">
-                <Label htmlFor="rule">{t("admin.security.colRule")}</Label>
-                <Input
-                  id="rule"
-                  aria-invalid={!!fe.rule}
-                  value={rule}
-                  onChange={(e) => setRule(e.target.value)}
-                  placeholder={t("admin.security.rulePlaceholder")}
-                  className="font-mono text-sm"
+        <SettingsSection
+          title={isBlack ? t("admin.security.addBlacklist") : t("admin.security.addWhitelist")}
+        >
+          <TextFieldRow
+            id="rule"
+            label={t("admin.security.colRule")}
+            value={rule}
+            onChange={setRule}
+            placeholder={t("admin.security.rulePlaceholder")}
+            field="rule"
+            error={fe.rule}
+          />
+          <TextFieldRow
+            id="label"
+            label={t("admin.security.colLabel")}
+            value={label}
+            onChange={setLabel}
+            placeholder={t("admin.security.labelPlaceholder")}
+            field="label"
+            error={fe.label}
+          />
+          <TextAreaRow
+            id="reason"
+            label={isBlack ? t("admin.security.colReason") : t("admin.security.colTrustReason")}
+            value={reason}
+            onChange={setReason}
+            rows={2}
+            placeholder={
+              isBlack
+                ? t("admin.security.reasonPlaceholder")
+                : t("admin.security.trustReasonPlaceholder")
+            }
+            field="reason"
+            error={fe.reason}
+          />
+          <TextFieldRow
+            id="expiresAt"
+            type="datetime-local"
+            label={t("admin.security.colExpiresAt")}
+            description={t("admin.security.expiresHint")}
+            value={expiresAt}
+            onChange={setExpiresAt}
+            field="expires_at"
+            error={fe.expires_at}
+          />
+          {!isBlack && (
+            <SettingsRow
+              label={t("admin.security.colBoundUser")}
+              description={t("admin.security.boundUserHint")}
+              control={
+                <SelectControl
+                  value={boundUserId}
+                  onChange={setBoundUserId}
+                  options={boundUserOptions}
+                  ariaLabel={t("admin.security.colBoundUser")}
                 />
-                <FieldError>{fe.rule}</FieldError>
-              </div>
-              <div className="space-y-2" data-field="label">
-                <Label htmlFor="label">{t("admin.security.colLabel")}</Label>
-                <Input
-                  id="label"
-                  aria-invalid={!!fe.label}
-                  value={label}
-                  onChange={(e) => setLabel(e.target.value)}
-                  placeholder={t("admin.security.labelPlaceholder")}
-                />
-                <FieldError>{fe.label}</FieldError>
-              </div>
-            </div>
-            <div className="space-y-2" data-field="reason">
-              <Label htmlFor="reason">
-                {isBlack ? t("admin.security.colReason") : t("admin.security.colTrustReason")}
-              </Label>
-              <Textarea
-                id="reason"
-                aria-invalid={!!fe.reason}
-                rows={2}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder={
-                  isBlack
-                    ? t("admin.security.reasonPlaceholder")
-                    : t("admin.security.trustReasonPlaceholder")
-                }
-              />
-              <FieldError>{fe.reason}</FieldError>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2" data-field="expires_at">
-                <Label htmlFor="expiresAt">{t("admin.security.colExpiresAt")}</Label>
-                <Input
-                  id="expiresAt"
-                  aria-invalid={!!fe.expires_at}
-                  type="datetime-local"
-                  value={expiresAt}
-                  onChange={(e) => setExpiresAt(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  {t("admin.security.expiresHint")}
-                </p>
-                <FieldError>{fe.expires_at}</FieldError>
-              </div>
-              {!isBlack && (
-                <div className="space-y-2" data-field="bound_user_id">
-                  <Label htmlFor="boundUser">{t("admin.security.colBoundUser")}</Label>
-                  <select
-                    id="boundUser"
-                    aria-invalid={!!fe.bound_user_id}
-                    value={boundUserId}
-                    onChange={(e) => setBoundUserId(e.target.value)}
-                    className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm"
-                  >
-                    <option value="">{t("admin.security.boundUserNone")}</option>
-                    {users.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.username} ({u.real_name})
-                      </option>
-                    ))}
-                  </select>
-                  <p className="text-xs text-muted-foreground">
-                    {t("admin.security.boundUserHint")}
-                  </p>
-                  <FieldError>{fe.bound_user_id}</FieldError>
-                </div>
-              )}
-            </div>
-            {formError && (
-              <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">
-                {formError}
-              </p>
-            )}
-            <Button onClick={handleCreate} disabled={creating}>
-              {creating && <Loader2 className="h-4 w-4 animate-spin mr-1" />}
-              {t("admin.security.addBtn")}
-            </Button>
-          </CardContent>
-        </Card>
+              }
+            />
+          )}
+          <SettingsSaveBar
+            saving={creating}
+            error={formError ?? fe.bound_user_id}
+            onSave={handleCreate}
+            saveLabel={t("admin.security.addBtn")}
+            note={t("admin.security.expiresHint")}
+          />
+        </SettingsSection>
       )}
 
-      {/* 列表 */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between gap-2">
-            <CardTitle className="text-base">
-              {isBlack ? t("admin.security.blacklistList") : t("admin.security.whitelistList")}
-            </CardTitle>
-            <Input
-              placeholder={t("admin.security.searchPlaceholder")}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              className="max-w-xs"
-            />
-          </div>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex items-center gap-2 text-muted-foreground py-8 justify-center">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t("common.loading")}
-            </div>
-          ) : error ? (
-            <p className="text-sm text-destructive py-8 text-center">{error}</p>
-          ) : pagedRules.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-8 text-center">
-              {t("admin.security.empty")}
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {pagedRules.map((r) => (
-                <RuleRow
-                  key={r.id}
-                  rule={r}
-                  isBlack={isBlack}
-                  canManage={canManage}
-                  users={users}
-                  onDelete={() => handleDelete(r.id)}
-                  t={t}
-                />
-              ))}
-            </div>
-          )}
+      {/* 规则列表 */}
+      <SettingsSection
+        title={isBlack ? t("admin.security.blacklistList") : t("admin.security.whitelistList")}
+      >
+        <div className="flex items-center gap-2 border-b border-border/45 px-3 py-2.5">
+          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t("admin.security.searchPlaceholder")}
+            className="h-8 w-full rounded-lg bg-transparent px-1 text-[14px] text-foreground outline-none placeholder:text-muted-foreground/70"
+          />
+        </div>
 
-          {/* 分页 */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between mt-4 pt-4 border-t border-border">
-              <span className="text-xs text-muted-foreground">
-                {t("admin.security.pageInfo")
-                  .replace("{page}", String(page))
-                  .replace("{total}", String(totalPages))}
-              </span>
-              <div className="flex gap-1">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  {t("admin.security.prev")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                >
-                  {t("admin.security.next")}
-                </Button>
-              </div>
+        {loading ? (
+          <div className="flex items-center justify-center gap-2 py-8 text-[13px] text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            {t("common.loading")}
+          </div>
+        ) : error ? (
+          <p className="py-8 text-center text-[13px] text-destructive">{error}</p>
+        ) : pagedRules.length === 0 ? (
+          <p className="py-8 text-center text-[13px] text-muted-foreground">
+            {t("admin.security.empty")}
+          </p>
+        ) : (
+          pagedRules.map((r) => (
+            <RuleRow
+              key={r.id}
+              rule={r}
+              canManage={canManage}
+              users={users}
+              onDelete={() => handleDelete(r.id)}
+              t={t}
+            />
+          ))
+        )}
+
+        {/* 分页 */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between border-t border-border/45 px-4 py-3">
+            <span className="text-[13px] text-muted-foreground">
+              {t("admin.security.pageInfo")
+                .replace("{page}", String(page))
+                .replace("{total}", String(totalPages))}
+            </span>
+            <div className="flex gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                {t("admin.security.prev")}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                {t("admin.security.next")}
+              </Button>
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </div>
+        )}
+      </SettingsSection>
     </div>
   );
 }
 
 function RuleRow({
   rule,
-  isBlack,
   canManage,
   users,
   onDelete,
   t,
 }: {
   rule: IpRule;
-  isBlack: boolean;
   canManage: boolean;
   users: AdminUser[];
   onDelete: () => void;
@@ -381,34 +333,34 @@ function RuleRow({
     : null;
 
   return (
-    <div className="flex items-start gap-3 px-3 py-2.5 rounded-md bg-muted/40 hover:bg-muted/60 transition-colors">
-      <div className="flex-1 min-w-0 space-y-1">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-mono text-sm font-semibold">{rule.rule}</span>
+    <div className="flex items-start gap-3 px-4 py-3 [&:not(:first-child)]:border-t [&:not(:first-child)]:border-border/45">
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[14px] font-semibold text-foreground">{rule.rule}</span>
           {rule.label && (
-            <Badge variant="outline" className="text-xs">
+            <Badge variant="outline" className="text-[11px]">
               {rule.label}
             </Badge>
           )}
           {expired ? (
-            <Badge variant="secondary" className="text-xs">
+            <Badge variant="secondary" className="text-[11px]">
               {t("admin.security.statusExpired")}
             </Badge>
           ) : rule.expires_at ? (
-            <Badge variant="secondary" className="text-xs flex items-center gap-1">
+            <Badge variant="secondary" className="flex items-center gap-1 text-[11px]">
               <Clock className="h-3 w-3" />
               {remainSec !== null && remainSec > 0
                 ? fmtRemain(remainSec)
                 : t("admin.security.statusPermanent")}
             </Badge>
           ) : (
-            <Badge variant="secondary" className="text-xs">
+            <Badge variant="secondary" className="text-[11px]">
               {t("admin.security.statusPermanent")}
             </Badge>
           )}
         </div>
         {(rule.reason || boundUser) && (
-          <div className="text-xs text-muted-foreground space-y-0.5">
+          <div className="space-y-0.5 text-[13px] leading-relaxed text-muted-foreground">
             {rule.reason && <div>{rule.reason}</div>}
             {boundUser && (
               <div className="flex items-center gap-1">

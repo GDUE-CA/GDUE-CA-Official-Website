@@ -28,7 +28,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.auth import _email_hash, _placeholder_email, _reject_break_glass
+from app.api.auth import _reject_break_glass
+from app.services.email_alias import email_hash as _email_hash, is_placeholder_email as _placeholder_email
 from app.core.audit import ctx_uid, log_action
 from app.core.config import get_settings
 from app.core.kv import get_kv

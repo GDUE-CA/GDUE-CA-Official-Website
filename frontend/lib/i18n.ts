@@ -27,8 +27,19 @@ export const supportedLocales = locales;
 
 /**
  * 站点语言固定清单（V0.6.1 需求1：锁定 13 语种，禁止新增其他 locale）。
- * label / subLabel 与排列顺序即语言下拉菜单的渲染文案与顺序（规格定稿，勿改），
- * 是 LanguagePopover / LocaleSelector 的唯一展示来源（不再经 Intl.DisplayNames 派生）。
+ * label / subLabel 与排列顺序即语言下拉菜单的渲染文案与顺序，
+ * 是 LanguagePopover / LocaleSelector / 顶部语言下拉的唯一展示来源
+ * （2026-11-28 起 localeDisplayName 也优先读这里的 label，不再走 Intl.DisplayNames）。
+ *
+ * 文案口径：照 Apple 系统「语言与地区」的写法——
+ * - 语言名用该语言自身文字写；
+ * - 只有该语言存在多个地区变体时才补地区（中文四地、英文 UK/US、
+ *   Deutsch/Español/Français/Italiano/Português 带国名），
+ *   单一变体的 日本語 / 한국어 不带地区；
+ * - 中文地区名按 Apple 写法用简称（香港 / 澳門 / 台灣），不写「特別行政區」；
+ * - 英文地区用 Apple 的短码「English (UK)」「English (US)」；
+ * - 中日韩用全角括号，拉丁语系用半角括号 + 空格。
+ * 禁止再退回 ICU 的「中文（中國香港特別行政區）」那种怪格式。
  *
  * RTL 预留注释（本版本不实现）：当前 13 语种均为 LTR；后续版本若引入
  * ar / he / fa 等 RTL 语种，需在根 layout 同步输出 <html dir="rtl">，
@@ -36,26 +47,28 @@ export const supportedLocales = locales;
  */
 export interface LocaleOption {
   code: Locale;
-  /** 主标签（该语言自身写法） */
+  /** 主标签（该语言自身写法，格式为「语言（地区）」） */
   label: string;
   /** 副标签（英文说明，搜索也按此匹配） */
   subLabel: string;
 }
 
 export const LOCALE_LIST: readonly LocaleOption[] = [
-  { code: "zh-cn", label: "简体中文（中国大陆）", subLabel: "Simplified Chinese (Mainland China)" },
+  // —— 东亚组（中文在大陆 → 香港 → 澳门 → 台湾，再日、韩；规格定死，勿改）——
+  { code: "zh-cn", label: "简体中文（中国）", subLabel: "Simplified Chinese (China)" },
   { code: "zh-hk", label: "繁體中文（香港）", subLabel: "Traditional Chinese (Hong Kong)" },
   { code: "zh-mo", label: "繁體中文（澳門）", subLabel: "Traditional Chinese (Macao)" },
   { code: "zh-tw", label: "繁體中文（台灣）", subLabel: "Traditional Chinese (Taiwan)" },
-  { code: "ja-jp", label: "日本語", subLabel: "Japanese (Japan)" },
-  { code: "ko-kr", label: "한국어", subLabel: "Korean (South Korea)" },
-  { code: "en-gb", label: "British English", subLabel: "British English" },
-  { code: "en-us", label: "American English", subLabel: "American English" },
-  { code: "es-es", label: "Español", subLabel: "European Spanish" },
-  { code: "fr-fr", label: "Français", subLabel: "French (France)" },
-  { code: "de-de", label: "Deutsch", subLabel: "German (Germany)" },
-  { code: "pt-pt", label: "Português", subLabel: "European Portuguese" },
-  { code: "it-it", label: "Italiano", subLabel: "Italian (Italy)" },
+  { code: "ja-jp", label: "日本語", subLabel: "Japanese" },
+  { code: "ko-kr", label: "한국어", subLabel: "Korean" },
+  // —— 欧美组：按语言代码字母序 de → en(GB) → en(US) → es → fr → it → pt ——
+  { code: "de-de", label: "Deutsch (Deutschland)", subLabel: "German (Germany)" },
+  { code: "en-gb", label: "English (UK)", subLabel: "English (UK)" },
+  { code: "en-us", label: "English (US)", subLabel: "English (US)" },
+  { code: "es-es", label: "Español (España)", subLabel: "Spanish (Spain)" },
+  { code: "fr-fr", label: "Français (France)", subLabel: "French (France)" },
+  { code: "it-it", label: "Italiano (Italia)", subLabel: "Italian (Italy)" },
+  { code: "pt-pt", label: "Português (Portugal)", subLabel: "Portuguese (Portugal)" },
 ];
 
 /** 按固定清单顺序取语言展示项；未知 locale 返回 null */
@@ -134,8 +147,24 @@ export function localeGroup(loc: Locale): LocaleGroup {
 
 const displayNameCache = new Map<string, string>();
 
-/** 语言本地名（如 "Deutsch"、"简体中文"）：Intl.DisplayNames 以该语言自身渲染；失败/恒等回退语言码 */
+/** 静态展示名索引：命中即用 LOCALE_LIST 的人工文案，保证 13 语种文案统一、且 SSR/CSR 完全一致 */
+const LOCALE_LABEL_MAP: ReadonlyMap<string, string> = new Map(
+  LOCALE_LIST.map((o) => [o.code as string, o.label]),
+);
+const LOCALE_SUBLABEL_MAP: ReadonlyMap<string, string> = new Map(
+  LOCALE_LIST.map((o) => [o.code as string, o.subLabel]),
+);
+
+/**
+ * 语言展示名（如 "Deutsch (Deutschland)"、"繁體中文（香港特別行政區）"）。
+ * 优先取 LOCALE_LIST 的 label：ICU 直接取 region 会拼出
+ * 「中文（中國香港特別行政區」这类残缺文案，且服务端与浏览器 ICU 版本
+ * 不同还会造成 hydration mismatch，所以 13 个站点语种一律走静态表；
+ * 仅未知 locale 才退回 Intl.DisplayNames。
+ */
 export function localeDisplayName(loc: string): string {
+  const preset = LOCALE_LABEL_MAP.get(loc);
+  if (preset) return preset;
   const key = `native:${loc}`;
   const cached = displayNameCache.get(key);
   if (cached) return cached;
@@ -150,8 +179,10 @@ export function localeDisplayName(loc: string): string {
   return name;
 }
 
-/** 语言英文名（语言选择器搜索用；失败回退语言码） */
+/** 语言英文名（语言选择器搜索用；同样优先取静态 subLabel，失败回退语言码） */
 export function localeEnglishName(loc: string): string {
+  const preset = LOCALE_SUBLABEL_MAP.get(loc);
+  if (preset) return preset;
   const key = `en:${loc}`;
   const cached = displayNameCache.get(key);
   if (cached) return cached;

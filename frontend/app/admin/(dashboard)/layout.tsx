@@ -22,8 +22,10 @@ import { Suspense, useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import LayoutDashboard from "@/assets/icons/navigation/layout-dashboard.svg";
+import LayoutGrid from "@/assets/icons/navigation/layout-grid.svg";
 import Bell from "@/assets/icons/status/bell.svg";
 import CalendarDays from "@/assets/icons/status/calendar-days.svg";
+import Tags from "@/assets/icons/status/tags.svg";
 import UsersIcon from "@/assets/icons/user/users.svg";
 import Settings from "@/assets/icons/navigation/settings.svg";
 import LogOut from "@/assets/icons/navigation/log-out.svg";
@@ -46,6 +48,8 @@ import ShieldAlert from "@/assets/icons/status/shield-alert.svg";
 import ScrollText from "@/assets/icons/status/scroll-text.svg";
 import Trash2 from "@/assets/icons/action/trash-2.svg";
 import FolderOpen from "@/assets/icons/navigation/folder-open.svg";
+import FolderKanban from "@/assets/icons/navigation/folder-kanban.svg";
+import Link2 from "@/assets/icons/navigation/link-2.svg";
 import Mail from "@/assets/icons/status/mail.svg";
 import UserCircle from "@/assets/icons/user/user-circle.svg";
 import ChevronRight from "@/assets/icons/navigation/chevron-right.svg";
@@ -88,6 +92,8 @@ type SecondLevel = {
   icon: typeof LayoutDashboard;
   modules?: PermissionModule[];
   placeholder?: boolean;
+  /** 功能门禁：跟随 SystemSetting 布尔配置；false 时置灰 + tooltip（仍可点击） */
+  gate?: "mail_system_ready";
 };
 
 /** 一级菜单项（V0.5.5 §3.1 起 10 项，顺序不可调换） */
@@ -107,6 +113,15 @@ type FirstLevel = {
   gate?: "mail_system_ready";
 };
 
+/**
+ * 占位菜单是否展示（审计项 P2-10）。
+ *
+ * 未实现的入口（私信 / 跨活动报名汇总 / Break-Glass 状态页 / 专用本地化子页）
+ * 默认隐藏：导航里点不到，管理员才不会误判成权限问题。
+ * 需要用「置灰 + 建设中」预告时把开关打开（或接 feature flag）。
+ */
+const SHOW_PLACEHOLDER_NAV = false;
+
 /** 二级项可见性：按有效权限判定（与既有逻辑一致） */
 function canAccessSecond(
   item: SecondLevel,
@@ -123,124 +138,110 @@ function canAccessSecond(
 }
 
 /**
- * 一级菜单（顺序严格固定，开发时禁止调换）：
- * 概览 → 用户管理 → 审核中心 → 内容管理 → 通知管理 → 活动管理 → 系统安全 → 系统配置 → 日志与审计 → 邮件与推送
- * 标注：⏳占位 = 业务未实现本轮不做；↩归入 = 存量页面就近挂载。
- * V0.5.5 §3.1：审核类子项全部迁出用户管理/活动管理，统一收纳进一级【审核中心】。
+ * 一级菜单（V0.9 合并式重构版，对齐上游 Kirameku 后台的信息架构）：
+ * 概览 → 审核 → 内容 → 站点 → 运营 → 成员 → 系统，共 7 组，取代原先 10 组混排。
+ *
+ * 分组口径（只按「人怎么找东西」分层，不再混用对象/流程/能力三种维度）：
+ * - 审核：所有待办工单与申请（流程）
+ * - 内容：站点上发布的实体内容（文章 / 说说 / 项目 / 媒体 / 回收站）
+ * - 站点：页面结构与文案（首页 / 内容块 / 站点文案 / 学院数据 / 友链）
+ * - 运营：对外发布动作（公告 / 活动 / 分类 / 招新 / 邮件推送）
+ * - 成员：人与权限（成员 / 用户 / 角色）
+ * - 系统：设置、外观、登录集成、安全、日志
+ *
+ * 命名口径：同类同后缀（管理 / 审核 / 设置 / 工单），去掉了「全局」「申请列表」
+ * 这类冗词，也消除了「内容管理 / 内容块」「配置 / 基础站点」这种父子同名。
+ * 说明：路由地址一律保持不变，?tab= 深链、权限模块名、面包屑反查均照旧可用。
  */
 const firstLevelItems: FirstLevel[] = [
   // 1. 概览（无二级，直接仪表盘）
   {
-    key: "admin.nav.dashboard",
+    key: "admin.navLabel.dashboard",
     icon: LayoutDashboard,
     href: "/admin/dashboard",
     modules: ["dashboard"],
   },
-  // 2. 用户管理
+  // 2. 审核：全部待办工单集中在这里，按「报名 → 身份 → 账号 → 反馈」排序
   {
-    key: "admin.nav.users",
-    icon: UsersIcon,
-    modules: ["users"],
-    children: [
-      { key: "admin.nav.users.list", href: "/admin/users", icon: UsersIcon, modules: ["users"] },
-      { key: "admin.nav.users.roles", href: "/admin/roles", icon: KeyRound, modules: ["roles"] }, // V0.5.5 §3.2：角色管理（后端鉴权，前端不硬置灰）
-      { key: "admin.nav.users.members", href: "/admin/members", icon: UsersRound, modules: ["members"] }, // ↩成员花名册
-    ],
-  },
-  // 3. 审核中心（V0.5.5 §3.1：统一收纳全部申请/审核/工单业务，原分散入口全部迁移至此）
-  {
-    key: "admin.nav.reviewCenter",
+    key: "admin.navLabel.review",
     icon: ClipboardList,
     children: [
-      { key: "admin.review.tabs.registrations", href: "/admin/review?tab=registrations", icon: ClipboardList, modules: ["review.registrations"] }, // 报名审核
-      { key: "admin.nav.activities.clubApply", href: "/admin/club-apply", icon: UserPlus, modules: ["recruitment"] }, // ↩社团报名审核（原活动管理子项迁移）
-      { key: "admin.review.tabs.bugs", href: "/admin/review?tab=bugs", icon: Bug, modules: ["review.bugs"] }, // Bug 反馈工单
-      { key: "admin.review.tabs.reports", href: "/admin/audit/report", icon: ShieldAlert, modules: ["review.reports"] }, // V0.6.1 需求5：举报审核
-      { key: "admin.review.tabs.resets", href: "/admin/review?tab=resets", icon: KeyRound, modules: ["review.resets"] }, // 账号重置申请
-      { key: "admin.review.tabs.recovery", href: "/admin/review?tab=recovery", icon: LifeBuoy, modules: ["review.resets"] }, // 找回账号审核（V0.5.8 §5.4 人工审核工单）
-      { key: "admin.nav.users.schoolVerify", href: "/admin/school-verify", icon: GraduationCap, modules: ["review.school"] }, // ↩学校身份核验
-      { key: "admin.nav.users.emailChange", href: "/admin/email-change-requests", icon: MailPlus, modules: ["review.emails"] }, // ↩更换绑定邮箱申请列表
-      { key: "admin.nav.users.realname", href: "/admin/realname-review", icon: BadgeCheck, modules: ["realname"] }, // V0.6.3 需求5：实名审核由用户管理迁入（i18n key 保持原样）
+      { key: "admin.navLabel.registrations", href: "/admin/review?tab=registrations", icon: ClipboardList, modules: ["review.registrations"] },
+      { key: "admin.navLabel.clubApply", href: "/admin/club-apply", icon: UserPlus, modules: ["recruitment"] },
+      { key: "admin.navLabel.schoolVerify", href: "/admin/school-verify", icon: GraduationCap, modules: ["review.school"] },
+      { key: "admin.navLabel.realname", href: "/admin/realname-review", icon: BadgeCheck, modules: ["realname"] },
+      { key: "admin.navLabel.resets", href: "/admin/review?tab=resets", icon: KeyRound, modules: ["review.resets"] },
+      { key: "admin.navLabel.recovery", href: "/admin/review?tab=recovery", icon: LifeBuoy, modules: ["review.resets"] },
+      { key: "admin.navLabel.bugs", href: "/admin/review?tab=bugs", icon: Bug, modules: ["review.bugs"] },
+      { key: "admin.navLabel.reports", href: "/admin/audit/report", icon: ShieldAlert, modules: ["review.reports"] },
     ],
   },
-  // 4. 内容管理
+  // 3. 内容：站点上"发出去的东西"
   {
-    key: "admin.nav.content",
+    key: "admin.navLabel.content",
     icon: Newspaper,
     modules: ["blog"],
     children: [
-      { key: "admin.nav.content.blog", href: "/admin/blog", icon: Newspaper, modules: ["blog"] },
-      { key: "admin.nav.content.memo", href: "/admin/memo", icon: FileText, modules: ["memo"] },
-      { key: "admin.nav.content.blocks", href: "/admin/content/club-intro", icon: FileText, modules: ["content"] }, // ↩内容块
-      { key: "admin.nav.content.hero", href: "/admin/content/hero", icon: Palette, modules: ["content"] }, // V0.6.1 需求3：首页 Hero 区块管理
-      { key: "admin.nav.config.sysdata", href: "/admin/sys-data", icon: Database, modules: ["settings"] }, // V0.6.3 需求4：学院专业数据由系统配置迁入（i18n key 保持原样）
-      { key: "admin.nav.content.media", href: "/admin/media", icon: FolderOpen, modules: ["media"] }, // ↩媒体库
-      { key: "admin.nav.content.recycle", href: "/admin/recycle", icon: Trash2 }, // ↩内容回收站
+      { key: "admin.navLabel.posts", href: "/admin/blog", icon: Newspaper, modules: ["blog"] },
+      { key: "admin.navLabel.moments", href: "/admin/memo", icon: FileText, modules: ["memo"] },
+      { key: "admin.navLabel.projects", href: "/admin/projects", icon: FolderKanban, modules: ["projects"] },
+      { key: "admin.navLabel.media", href: "/admin/media", icon: FolderOpen, modules: ["media"] },
+      { key: "admin.navLabel.recycle", href: "/admin/recycle", icon: Trash2 },
     ],
   },
-  // 5. 通知管理
+  // 4. 站点：页面骨架与文案（不是"内容条目"，所以从内容组拆出来）
   {
-    key: "admin.nav.notifications",
+    key: "admin.navLabel.site",
+    icon: LayoutGrid,
+    children: [
+      { key: "admin.navLabel.hero", href: "/admin/content/hero", icon: Palette, modules: ["content"] },
+      { key: "admin.navLabel.blocks", href: "/admin/content/club-intro", icon: FileText, modules: ["content"] },
+      { key: "admin.navLabel.siteCopy", href: "/admin/site-content", icon: LayoutGrid, modules: ["content"] },
+      { key: "admin.navLabel.collegeData", href: "/admin/sys-data", icon: Database, modules: ["settings"] },
+      { key: "admin.navLabel.friends", href: "/admin/friends", icon: Link2, modules: ["content"] },
+    ],
+  },
+  // 5. 运营：对外发布动作（公告 / 活动 / 招新 / 邮件）
+  {
+    key: "admin.navLabel.operations",
     icon: Megaphone,
-    modules: ["announcements"],
     children: [
-      { key: "admin.nav.notifications.announcements", href: "/admin/announcements", icon: Megaphone, modules: ["announcements"] },
-      { key: "admin.nav.notifications.homeAnnouncements", href: "/admin/announcements/home", icon: Megaphone, modules: ["announcements"] },
-      { key: "admin.nav.notifications.messages", icon: MessageSquare, placeholder: true }, // ⏳私信系统未实现
+      { key: "admin.navLabel.announcements", href: "/admin/announcements", icon: Megaphone, modules: ["announcements"] },
+      { key: "admin.navLabel.homeNotices", href: "/admin/announcements/home", icon: MessageSquare, modules: ["announcements"] },
+      { key: "admin.navLabel.activities", href: "/admin/activities", icon: CalendarDays, modules: ["activities"] },
+      { key: "admin.navLabel.activityCategories", href: "/admin/activity-categories", icon: Tags, modules: ["activities"] },
+      { key: "admin.navLabel.recruitment", href: "/admin/recruitment", icon: UserPlus, modules: ["recruitment"] },
+      { key: "admin.navLabel.mailpush", href: "/admin/mailpush", icon: Mail, gate: "mail_system_ready" },
     ],
   },
-  // 6. 活动管理（V0.5.5 §3.1：社团报名审核子项已迁入审核中心）
+  // 6. 成员：人与权限（由原「用户管理」改名，避免和「用户列表」父子同名）
   {
-    key: "admin.nav.activities",
-    icon: CalendarDays,
-    modules: ["activities"],
+    key: "admin.navLabel.people",
+    icon: UsersRound,
     children: [
-      { key: "admin.nav.activities.list", href: "/admin/activities", icon: CalendarDays, modules: ["activities"] },
-      { key: "admin.nav.activities.registrations", icon: ClipboardList, placeholder: true }, // ⏳跨活动报名汇总未实现
-      { key: "admin.nav.activities.recruitment", href: "/admin/recruitment", icon: UserPlus, modules: ["recruitment"] }, // ↩招新管理
+      { key: "admin.navLabel.members", href: "/admin/members", icon: UsersRound, modules: ["members"] },
+      { key: "admin.navLabel.users", href: "/admin/users", icon: UsersIcon, modules: ["users"] },
+      { key: "admin.navLabel.roles", href: "/admin/roles", icon: KeyRound, modules: ["roles"] },
+      { key: "admin.navLabel.emailChange", href: "/admin/email-change-requests", icon: MailPlus, modules: ["review.emails"] },
     ],
   },
-  // 7. 系统安全（admin 角色）
+  // 7. 系统：设置 / 外观 / 集成 / 安全 / 日志（admin 角色）
   {
-    key: "admin.nav.security",
-    icon: ShieldCheck,
-    roleGuard: "admin",
-    modules: ["security"],
-    children: [
-      { key: "admin.nav.security.breakglass", icon: KeyRound, placeholder: true }, // ⏳常驻状态页未实现
-      { key: "admin.nav.content.securityQuestions", href: "/admin/security-questions", icon: ShieldCheck, modules: ["security_questions"] }, // V0.6.3 需求3：安全问题库由内容管理迁入（i18n key 保持原样）
-      { key: "admin.nav.security.login", href: "/admin/security/bans", icon: ShieldBan, modules: ["security"] }, // 封禁列表+解封
-      { key: "admin.nav.security.access", href: "/admin/security/access-control", icon: Globe, modules: ["security"] }, // 访问控制 Tab
-      { key: "admin.nav.security.systemReset", href: "/admin/system-reset", icon: ShieldAlert, modules: ["system_reset"] }, // V0.5.7 高危：仅超管/Break-Glass
-    ],
-  },
-  // 8. 系统配置（admin 角色）
-  {
-    key: "admin.nav.config",
+    key: "admin.navLabel.system",
     icon: Settings,
     roleGuard: "admin",
     modules: ["settings"],
     children: [
-      { key: "admin.nav.config.site", href: "/admin/settings", icon: Settings, modules: ["settings"] },
-      { key: "admin.nav.config.themes", href: "/admin/themes", icon: Palette, modules: ["themes"] }, // 界面主题 CRUD/上传
-      { key: "admin.nav.config.locale", icon: Globe, placeholder: true }, // ⏳专用本地化子页未实现
-      { key: "admin.nav.config.oauth", href: "/admin/oauth", icon: KeyRound, modules: ["oauth"] }, // ↩OAuth 渠道
-      { key: "admin.nav.config.sso", href: "/admin/sso", icon: Fingerprint, modules: ["sso"] }, // ↩SSO 受信应用
+      { key: "admin.navLabel.siteSettings", href: "/admin/settings", icon: Settings, modules: ["settings"] },
+      { key: "admin.navLabel.appearance", href: "/admin/themes", icon: Palette, modules: ["themes"] },
+      { key: "admin.navLabel.oauth", href: "/admin/oauth", icon: KeyRound, modules: ["oauth"] },
+      { key: "admin.navLabel.sso", href: "/admin/sso", icon: Fingerprint, modules: ["sso"] },
+      { key: "admin.navLabel.bans", href: "/admin/security/bans", icon: ShieldBan, modules: ["security"] },
+      { key: "admin.navLabel.accessControl", href: "/admin/security/access-control", icon: Globe, modules: ["security"] },
+      { key: "admin.navLabel.securityQuestions", href: "/admin/security-questions", icon: ShieldCheck, modules: ["security_questions"] },
+      { key: "admin.navLabel.systemReset", href: "/admin/system-reset", icon: ShieldAlert, modules: ["system_reset"] },
+      { key: "admin.navLabel.auditLogs", href: "/admin/audit-logs", icon: ScrollText, modules: ["audit_logs"] },
     ],
-  },
-  // 9. 日志与审计（无二级，单页）
-  {
-    key: "admin.nav.audit",
-    icon: ScrollText,
-    href: "/admin/audit-logs",
-    modules: ["audit_logs"],
-  },
-  // 10. 邮件与推送（无二级；V0.5.5 §3.3：功能门禁跟随后端 mail_system_ready，false 时置灰+tooltip，仍可点击）
-  {
-    key: "admin.nav.mailpush",
-    icon: Mail,
-    href: "/admin/mailpush",
-    gate: "mail_system_ready",
   },
 ];
 
@@ -257,6 +258,8 @@ export default function AdminDashboardLayout({
   const [permCtx, setPermCtx] = useState<{
     role: string;
     overrides: PermissionOverrides | null;
+    rolePermissions: Record<string, string[]> | null;
+    defaults: Record<string, Record<string, string[]>>;
   } | null>(null);
   const [checked, setChecked] = useState(false);
   const [forbidden, setForbidden] = useState(false);
@@ -550,7 +553,7 @@ export default function AdminDashboardLayout({
               permCtx={permCtx}
             />
           </div>
-          <main className="flex-1 overflow-y-auto overscroll-contain p-6">{children}</main>
+          <main className="admin-surface flex-1 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-6">{children}</main>
         </div>
       </div>
     </div>
@@ -762,11 +765,12 @@ function SidebarContent({
       if (fl.placeholder || !fl.children) return { ...fl, visibleChildren: [] };
       const visibleChildren = fl.children
         .filter((c) => canAccessSecond(c, permCtx))
+        .filter((c) => SHOW_PLACEHOLDER_NAV || !c.placeholder)
         .map((c) => (c.href ? { ...c, href: lp(c.href) } : c));
       return { ...fl, visibleChildren };
     })
     .filter((fl) => {
-      if (fl.placeholder) return true;
+      if (fl.placeholder) return SHOW_PLACEHOLDER_NAV;
       if (fl.visibleChildren.length > 0) return true;
       if (fl.href) {
         if (!fl.modules || fl.modules.length === 0) return true;
@@ -805,6 +809,8 @@ function SidebarContent({
 
   /** 渲染单个二级项 */
   function renderSecondItem(item: SecondLevel & { href?: string }) {
+    // 二级项同样支持功能门禁（如「邮件推送」跟随后端 mail_system_ready）
+    const gated = item.gate === "mail_system_ready" && !mailSystemReady;
     if (item.placeholder || !item.href) {
       return (
         <span
@@ -823,14 +829,16 @@ function SidebarContent({
         key={item.href}
         href={item.href}
         onClick={onNavigate}
-        title={t(item.key)}
+        title={gated ? t("admin.nav.mailpush.tooltip") : t(item.key)}
         className={cn(
           "inline-flex items-center justify-start gap-3 whitespace-nowrap rounded-sm text-[15px] leading-[1.2] font-medium transition-all duration-[180ms] ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 cursor-pointer [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
           "hover:bg-sidebar-accent hover:text-accent-foreground",
           "w-full px-[14px] py-[10px]",
-          isItemActive(item.href)
-            ? "bg-primary text-primary-foreground font-semibold hover:bg-primary/90 hover:text-primary-foreground"
-            : "text-muted-foreground"
+          gated
+            ? "text-muted-foreground/50"
+            : isItemActive(item.href)
+              ? "bg-primary text-primary-foreground font-semibold hover:bg-primary/90 hover:text-primary-foreground"
+              : "text-muted-foreground"
         )}
       >
         <item.icon className="h-4 w-4" />
@@ -973,7 +981,18 @@ function SidebarContent({
         collapsed ? "px-2" : "px-3 overflow-y-auto overscroll-contain"
       )}
     >
-      <div className="space-y-0.5">{visibleFirstLevel.map(renderFirstItem)}</div>
+      <div className="space-y-0.5">
+        {visibleFirstLevel.map((fl, i) => (
+          <div
+            key={fl.key}
+            className={cn(
+              i > 0 && !collapsed && "mt-2 pt-2 border-t border-border/60"
+            )}
+          >
+            {renderFirstItem(fl)}
+          </div>
+        ))}
+      </div>
     </nav>
   );
 }

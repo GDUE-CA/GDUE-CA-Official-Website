@@ -35,7 +35,7 @@ function SubmitContent() {
   // 入口选择界面
   if (!mode) {
     return (
-      <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-16">
+      <div className="page-shell-md page-section">
         <div className="text-center mb-12">
           <h1 className="text-3xl md:text-4xl font-bold mb-3">{t("submit.title")}</h1>
           <p className="text-muted-foreground">{t("submit.subtitle")}</p>
@@ -82,7 +82,7 @@ function SubmitContent() {
 
   // 表单界面
   return (
-    <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-12 space-y-6">
+    <div className="page-shell-md page-section space-y-6">
       <div className="flex items-center justify-between">
         <Button variant="ghost" onClick={() => setMode(null)} size="sm">
           ← {t("common.back")}

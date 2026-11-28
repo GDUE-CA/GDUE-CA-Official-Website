@@ -33,15 +33,23 @@ jobs:
             cd /home/ubuntu/GDUE-CA-Official-Website
             PREVIOUS_COMMIT="$(git rev-parse HEAD)"
             echo "==> Previous commit: ${PREVIOUS_COMMIT}"
+            # N4: 部署前记录当前 alembic revision；回滚时据此 downgrade，否则
+            # 启动守卫（main.py 只读校验 alembic_version）会因代码/schema 不一致 SystemExit。
+            PREVIOUS_REVISION=""
 
             rollback() {
               echo "==> Deployment failed, rolling back to ${PREVIOUS_COMMIT}" >&2
               git reset --hard "${PREVIOUS_COMMIT}" || true
               git rev-parse --short HEAD > backend/.deploy_version || true
+              # N4: 代码回退后同步回退 schema 到部署前 revision，避免"回滚=停摆"。
+              if [ -n "${PREVIOUS_REVISION}" ]; then
+                echo "==> Rolling back schema to ${PREVIOUS_REVISION}" >&2
+                ( cd backend && source ./venv/bin/activate && python -m alembic downgrade "${PREVIOUS_REVISION}" ) || true
+              fi
               cd frontend && corepack enable && pnpm install --frozen-lockfile && pnpm run build || true
               cd ..
               sudo -n systemctl restart gdueca-frontend gdueca-backend || true
-              if curl -fsS --max-time 10 http://127.0.0.1/api/health/deep >/dev/null; then
+              if curl -fsS --max-time 10 http://127.0.0.1:8000/health/deep >/dev/null; then
                 echo "==> Rollback healthy" >&2
               else
                 echo "==> ROLLBACK FAILED: manual intervention required" >&2
@@ -61,10 +69,22 @@ jobs:
             pnpm run build
             cd ..
 
-            echo "==> Database migration"
+            # N5: 维护窗口 —— 停后端 → 记录 revision + 备份 → 迁移 → 启后端 → 探针。
+            # 避免旧进程在迁移期间继续读写同库（在线 DDL / 双版本并存 / 长事务持锁）。
+            echo "==> Stop backend for maintenance window"
+            sudo -n systemctl stop gdueca-backend
+
+            echo "==> Record pre-migration revision + backup database"
             cd backend
             source ./venv/bin/activate
+            PREVIOUS_REVISION="$(python -m alembic current 2>/dev/null | awk '{print $1}' | tail -n1)"
+            echo "==> Pre-migration revision: ${PREVIOUS_REVISION:-<none>}"
+            # 迁移前必须有备份；备份失败即中止（触发 rollback），不裸迁。
+            python scripts/backup_db.py
+
+            echo "==> Database migration"
             python -m alembic upgrade head
+            deactivate 2>/dev/null || true
             cd ..
 
             echo "==> Reload systemd"
@@ -80,7 +100,7 @@ jobs:
             echo "==> Deep health probe (30s)"
             HEALTHY=0
             for i in $(seq 1 15); do
-              if curl -fsS --max-time 5 http://127.0.0.1/api/health/deep >/dev/null; then
+              if curl -fsS --max-time 5 http://127.0.0.1:8000/health/deep >/dev/null; then
                 HEALTHY=1
                 break
               fi
@@ -88,6 +108,9 @@ jobs:
             done
             if [ "$HEALTHY" -ne 1 ]; then
               echo "==> Deep health check failed" >&2
+              # N4: bash 的 exit 1 不会触发 ERR trap，必须显式调用 rollback，
+              # 否则探针失败时新版本会被留下、回滚机制形同虚设。
+              rollback
               exit 1
             fi
 

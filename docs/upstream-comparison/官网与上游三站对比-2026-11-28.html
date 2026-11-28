@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GDUE-CA 官网 × 三个上游个人站：技术、架构与视觉对比</title>
+<style>
+  :root {
+    --bg: #f7f6f3;
+    --panel: #ffffff;
+    --ink: #141416;
+    --ink-2: #4b4b50;
+    --ink-3: #77777d;
+    --line: #e4e3de;
+    --green: #15803d;
+    --green-soft: #e8f5ec;
+    --indigo: #4f46e5;
+    --amber: #b45309;
+    --red: #b91c1c;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(16,16,18,.04), 0 8px 24px -16px rgba(16,16,18,.18);
+    --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    --serif: "Songti SC", "Noto Serif SC", Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--sans); line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px 80px; }
+  header.hero {
+    border-bottom: 1px solid var(--line);
+    background:
+      radial-gradient(900px 320px at 12% -10%, rgba(22,163,74,.10), transparent 70%),
+      radial-gradient(700px 300px at 88% -20%, rgba(79,70,229,.10), transparent 70%),
+      var(--bg);
+    padding: 64px 0 40px;
+  }
+  .kicker { font: 600 12px/1.4 var(--mono); letter-spacing: .14em; color: var(--green); text-transform: uppercase; }
+  h1 { font-family: var(--serif); font-size: clamp(30px, 4.6vw, 52px); line-height: 1.15; letter-spacing: -.01em; margin: 14px 0 16px; font-weight: 700; }
+  .lede { color: var(--ink-2); max-width: 780px; font-size: 17px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 22px; color: var(--ink-3); font-size: 13px; }
+  .meta b { color: var(--ink-2); font-weight: 600; }
+  nav.toc {
+    position: sticky; top: 0; z-index: 20; backdrop-filter: blur(12px);
+    background: rgba(247,246,243,.86); border-bottom: 1px solid var(--line);
+  }
+  nav.toc .inner { max-width: 1120px; margin: 0 auto; padding: 10px 24px; display: flex; gap: 6px; overflow-x: auto; }
+  nav.toc a { flex: 0 0 auto; font-size: 13px; color: var(--ink-2); text-decoration: none; padding: 6px 10px; border-radius: 999px; }
+  nav.toc a:hover { background: #fff; color: var(--ink); }
+  section { margin-top: 56px; }
+  h2 { font-family: var(--serif); font-size: 28px; line-height: 1.3; margin: 0 0 8px; letter-spacing: -.01em; }
+  .sub { color: var(--ink-3); font-size: 14px; margin: 0 0 20px; }
+  h3 { font-size: 18px; margin: 28px 0 10px; }
+  p { margin: 10px 0; color: var(--ink-2); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px 24px; }
+  .grid { display: grid; gap: 16px; }
+  .g2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .g4 { grid-template-columns: repeat(4, minmax(0,1fr)); }
+  @media (max-width: 900px) { .g3, .g4 { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  @media (max-width: 620px) { .g2, .g3, .g4 { grid-template-columns: 1fr; } }
+  .note { border-left: 3px solid var(--green); background: var(--green-soft); padding: 14px 18px; border-radius: 0 10px 10px 0; color: #14532d; font-size: 14px; }
+  .warn { border-left: 3px solid var(--amber); background: #fff7ed; padding: 14px 18px; border-radius: 0 10px 10px 0; color: #7c2d12; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .scroll { overflow-x: auto; border-radius: 10px; }
+  th, td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  th { background: #fbfaf7; font-weight: 600; color: var(--ink); white-space: nowrap; }
+  td { color: var(--ink-2); }
+  tr:last-child td { border-bottom: 0; }
+  code { font-family: var(--mono); font-size: 12.5px; background: #f2f1ec; padding: 1px 6px; border-radius: 5px; color: #333; }
+  .pill { display: inline-block; font: 600 11px/1.8 var(--mono); padding: 0 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); background: #fff; }
+  .pill.green { color: var(--green); border-color: #bfe5cb; background: var(--green-soft); }
+  .pill.indigo { color: var(--indigo); border-color: #d7d3fb; background: #f0efff; }
+  .pill.amber { color: var(--amber); border-color: #f0d3b4; background: #fff7ed; }
+  .stack { display: flex; flex-direction: column; gap: 10px; }
+  .stack .box { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; font-size: 13px; }
+  .stack .box b { display: block; font-size: 12px; color: var(--ink-3); font-family: var(--mono); letter-spacing: .06em; font-weight: 600; margin-bottom: 4px; }
+  .arrow { text-align: center; color: var(--ink-3); font-size: 12px; font-family: var(--mono); }
+  .score-row { display: grid; grid-template-columns: 132px 1fr 46px; gap: 12px; align-items: center; margin: 9px 0; font-size: 13px; }
+  .score-row .label { color: var(--ink-2); }
+  .bar { height: 8px; background: #ecebe6; border-radius: 999px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--green); border-radius: 999px; }
+  .bar i.indigo { background: var(--indigo); }
+  .bar i.amber { background: #d97706; }
+  .score-row .num { text-align: right; font-family: var(--mono); color: var(--ink-3); font-size: 12px; }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .sw { width: 54px; height: 44px; border-radius: 9px; border: 1px solid rgba(0,0,0,.08); position: relative; }
+  .sw span { position: absolute; left: 6px; bottom: 4px; font: 600 9px/1 var(--mono); color: rgba(0,0,0,.55); }
+  .site-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 12px; }
+  .site-head h3 { margin: 0; font-size: 20px; }
+  .site-head .role { font-size: 12px; color: var(--ink-3); }
+  ul { margin: 10px 0 10px 18px; color: var(--ink-2); }
+  li { margin: 5px 0; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 14px; font-size: 13.5px; }
+  .kv dt { color: var(--ink-3); }
+  .kv dd { margin: 0; color: var(--ink-2); }
+  .callout { font-size: 14px; background: #fff; border: 1px dashed var(--line); border-radius: 12px; padding: 14px 16px; color: var(--ink-2); }
+  footer { margin-top: 60px; border-top: 1px solid var(--line); padding-top: 18px; color: var(--ink-3); font-size: 12.5px; }
+  .anchor { scroll-margin-top: 70px; }
+  .tag { font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; color: var(--ink-3); }
+  @media print { nav.toc { display: none; } body { background: #fff; } .card { box-shadow: none; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">GDUE-CA · Upstream Benchmark</div>
+    <h1>社团官网与三个上游个人站<br />到底差在哪</h1>
+    <p class="lede">
+      一份只读代码、不动代码的对比报告：把「广东第二师范学院计算机协会官网」和
+      Kirameku、XinghuisamaBlogs、RyuChan 三个上游仓库放在同一张表上，比较技术栈、
+      架构骨架、功能完整度、耦合度，以及最直观的——主题样式与易用性。
+    </p>
+    <div class="meta">
+      <span><b>日期</b> 2026-11-28</span>
+      <span><b>对象</b> 本仓 + <code>legacy/</code> 三个上游</span>
+      <span><b>方法</b> 静态清点 + 目录/LOC/依赖审读</span>
+      <span><b>结论</b> 我们不差在功能，差在「视觉表达」与「操作密度」</span>
+    </div>
+  </div>
+</header>
+
+<nav class="toc">
+  <div class="inner">
+    <a href="#tldr">结论速览</a>
+    <a href="#stack">技术栈</a>
+    <a href="#arch">架构骨架</a>
+    <a href="#feature">功能矩阵</a>
+    <a href="#score">耦合与完整度</a>
+    <a href="#visual">主题样式</a>
+    <a href="#why">为什么难看/难用</a>
+    <a href="#learn">可借鉴清单</a>
+    <a href="#appendix">数据口径</a>
+  </div>
+</nav>
+
+<div class="wrap">
+
+<section id="tldr" class="anchor">
+  <h2>0. 结论速览</h2>
+  <p class="sub">先给结论，后面是证据。</p>
+  <div class="grid g2">
+    <div class="card">
+      <h3 style="margin-top:0">我们强在哪</h3>
+      <ul>
+        <li><b>功能广度</b>：100 个页面、51 个后台页、52 个 API 模块、91 个数据模型，覆盖活动、报名、成员、招聘、审核、权限、安全、邮件、回收站。三个上游都只是「个人内容站」。</li>
+        <li><b>工程约束</b>：13 个语言包、30 个后端测试 + 11 个前端测试、CI 门禁（内联模型、响应壳、错误文案、OpenAPI）。上游基本没有测试与门禁。</li>
+        <li><b>安全与运维</b>：CSRF、限流、管理员来源限制、审计日志、软删除回收站、备份/恢复。上游多为单管理员或本地控制台。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">我们弱在哪</h3>
+      <ul>
+        <li><b>视觉表达</b>：全站只有「黑白灰 + 信号绿」，所有卡片同一重量，缺少主视觉、图片与层级；上游都有明确的材质（毛玻璃/新拟态）与展示型字体。</li>
+        <li><b>首屏与内容质感</b>：首页是 Hero + 三个列表预览，信息正确但缺少「社团生活感」——没有相册、说说、时间线、成员墙。</li>
+        <li><b>易用性</b>：后台 51 页、多个 600–900 行的单体管理组件，表格在手机上靠横滑；表单长、缺渐进披露。</li>
+        <li><b>架构耦合</b>：52 个 router 只有约 489 行 service（路由 15.6k 行），前端 49 个 API 模块与后端 1:1 镜像；双路由树（<code>app/[locale]</code> 与 <code>app/admin</code>）增加理解成本。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="note" style="margin-top:16px">
+    一句话：<b>上游是「一个人写给一个人看的作品」，我们是「一群人写给一群人用的系统」。</b>
+    系统不该照抄个人站的玻璃与粒子，但必须补上个人站最擅长的三件事：<b>主视觉、节奏感、内容温度</b>。
+  </div>
+</section>
+
+<section id="stack" class="anchor">
+  <h2>1. 技术栈与「厂商/语言」</h2>
+  <p class="sub">同一代前端框架，完全不同的后端与部署哲学。</p>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr><th>维度</th><th>本仓（社团官网）</th><th>Kirameku</th><th>XinghuisamaBlogs</th><th>RyuChan</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>定位</td>
+          <td>协会官网 + 业务后台（多用户、多角色）</td>
+          <td>个人内容站 + 独立后台（Vue 模板）</td>
+          <td>个人博客 + 本地控制台</td>
+          <td>静态博客模板 + 独立内容仓/CMS</td>
+        </tr>
+        <tr>
+          <td>前端框架</td>
+          <td>Next.js <b>16.3.5</b>（App Router）+ React <b>19.2.8</b> + TS 5</td>
+          <td>Next.js <b>16.2.4</b> + React 19.2.4 + TS</td>
+          <td>Next.js <b>16.2.1</b> + React 19.2.4 + TS</td>
+          <td>Astro 5 + React 19（群岛架构）</td>
+        </tr>
+        <tr>
+          <td>样式体系</td>
+          <td>Tailwind <b>v4</b>（<code>@theme inline</code>）+ shadcn/Radix + CVA</td>
+          <td>Tailwind v4 + 自定义 <code>.glass-*</code> 材质类</td>
+          <td>Tailwind v4 + Typography + 毛玻璃工具类</td>
+          <td>Tailwind + <b>daisyUI</b> 主题 + 新拟态阴影变量</td>
+        </tr>
+        <tr>
+          <td>动效 / 可视化</td>
+          <td>framer-motion 11、recharts、CountUp</td>
+          <td>framer-motion 12、three.js、Leaflet、CodeMirror、function-plot</td>
+          <td>framer-motion 12、three.js、Tiptap、KaTeX</td>
+          <td>Astro transitions、Apple Music 歌词、Pagefind</td>
+        </tr>
+        <tr>
+          <td>后端</td>
+          <td>FastAPI <b>0.130</b> + SQLAlchemy 2 async + Alembic；SQLite(dev)/PostgreSQL(prod)</td>
+          <td>FastAPI <b>0.115.6</b> + <b>SQLModel</b> + PostgreSQL（14 张表）</td>
+          <td>无服务端数据库；Next Route Handlers + 本地文件（Markdown/TS/JSON）</td>
+          <td>无运行时后端；静态构建 + Cloudflare Worker / CMS 走 GitHub</td>
+        </tr>
+        <tr>
+          <td>鉴权</td>
+          <td>Cookie 会话 + CSRF + 角色/权限矩阵 + 2FA + SSO/OAuth</td>
+          <td>JWT + GitHub OAuth + 单管理员</td>
+          <td>本地控制台，无多用户权限体系</td>
+          <td>基本无鉴权（评论用第三方）</td>
+        </tr>
+        <tr>
+          <td>部署</td>
+          <td>前端 Next + 后端 Uvicorn/Nginx，需数据库、Redis 可选</td>
+          <td>前端 Next + 后端 FastAPI，需 PostgreSQL、OSS</td>
+          <td>整站可静态/Node 部署，内容随仓库走</td>
+          <td>Cloudflare Pages/Worker，纯静态 CDN</td>
+        </tr>
+        <tr>
+          <td>国际化</td>
+          <td><b>13 个语言包</b>（zh-cn/tw/hk/mo、en-gb/us、ja、ko、de、fr、es、it、pt）</td>
+          <td>无 i18n（单语言）</td>
+          <td>无 i18n（中文为主，README 双语）</td>
+          <td>配置级语言/主题，内容单语</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="margin-top:14px;font-size:13px;color:var(--ink-3)">
+    观察：四套前端都在 Next/Astro + Tailwind 生态内，真正的分叉在「有没有数据库与多用户」。上游把复杂度留给内容与视觉，我们把复杂度留给了权限与流程。
+  </p>
+</section>
+
+<section id="arch" class="anchor">
+  <h2>2. 架构骨架</h2>
+  <p class="sub">同样叫「前后端分离」，骨架的层数与职责完全不同。</p>
+  <div class="grid g4">
+    <div class="card">
+      <div class="site-head"><h3>本仓</h3><span class="role">分层但偏薄</span></div>
+      <div class="stack">
+        <div class="box"><b>BROWSER</b>Next App Router（100 页 / 51 后台）</div>
+        <div class="arrow">↓ 49 个 API 模块 · secureFetch</div>
+        <div class="box"><b>API</b>52 个 router（15.6k 行）</div>
+        <div class="arrow">↓ 仅 11 个 service（约 489 行）</div>
+        <div class="box"><b>DOMAIN</b>少量领域函数，多数 SQL 仍在 router</div>
+        <div class="arrow">↓ SQLAlchemy async</div>
+        <div class="box"><b>DATA</b>91 个模型 · SQLite / PostgreSQL</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="site-head"><h3>Kirameku</h3><span class="role">服务层完整</span></div>
+      <div class="stack">
+        <div class="box"><b>BROWSER</b>Next 前台 36 页 + Vue 后台</div>
+        <div class="arrow">↓ REST</div>
+        <div class="box"><b>API</b>18 个 API 模块</div>
+        <div class="arrow">↓</div>
+        <div class="box"><b>DOMAIN</b><b>12 个 service</b>（相册/文章/评论/友链…）</div>
+        <div class="arrow">↓ SQLModel</div>
+        <div class="box"><b>DATA</b>PostgreSQL · 14 张表</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="site-head"><h3>XinghuisamaBlogs</h3><span class="role">文件即数据库</span></div>
+      <div class="stack">
+        <div class="box"><b>BROWSER</b>Next 前台 12 页 + 控制台 17 页</div>
+        <div class="arrow">↓ 5 个 Route Handler</div>
+        <div class="box"><b>API</b>读写本地文件（posts / data / public）</div>
+        <div class="arrow">↓</div>
+        <div class="box"><b>DOMAIN</b>无 service 层，逻辑在路由与组件</div>
+        <div class="arrow">↓ fs</div>
+        <div class="box"><b>DATA</b>Markdown + TS/JSON，无数据库</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="site-head"><h3>RyuChan</h3><span class="role">构建期解耦</span></div>
+      <div class="stack">
+        <div class="box"><b>CONTENT</b>独立内容仓（Markdown/YAML）</div>
+        <div class="arrow">↓ prebuild 拉取</div>
+        <div class="box"><b>BUILD</b>Astro 静态生成（36+ 路由）</div>
+        <div class="arrow">↓</div>
+        <div class="box"><b>RUNTIME</b>CDN + Worker + Pagefind 静态搜索</div>
+        <div class="arrow">↓ 可选</div>
+        <div class="box"><b>CMS</b>独立 React 管理端写 GitHub</div>
+      </div>
+    </div>
+  </div>
+  <div class="callout" style="margin-top:16px">
+    <b>骨架差异的本质</b>：我们是「单体分层」，但服务层没有真正长出来；Kirameku 是「前后端分离 + 服务层」的标准样板；XHBlogs 与 RyuChan 把「内容」当唯一真源，用构建/文件系统替代数据库。
+    这决定了三件事：<b>改需求的成本</b>、<b>能承载多少用户</b>、<b>能不能被第二个人接手</b>。
+  </div>
+</section>
+
+<section id="feature" class="anchor">
+  <h2>3. 功能矩阵</h2>
+  <p class="sub">● 完整实现　◐ 部分/依赖第三方　○ 没有</p>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr><th style="min-width:150px">能力</th><th>本仓</th><th>Kirameku</th><th>XHBlogs</th><th>RyuChan</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>文章 / 博客 CMS</td><td>● 文章、标签、评论、点赞、收藏、定时发布、图片上传</td><td>● 文章、分类、标签、评论、定时</td><td>● Markdown 文章 + Tiptap 编辑器</td><td>● MDX/Markdown + 独立内容仓</td></tr>
+        <tr><td>活动 / 报名</td><td>● 活动、报名、候补、签到、统计</td><td>○</td><td>○</td><td>○</td></tr>
+        <tr><td>成员 / 通讯录</td><td>● 现任/往届、归档、分组、导入导出、头像</td><td>○</td><td>○</td><td>○</td></tr>
+        <tr><td>入社 / 招聘</td><td>● 入社申请、招聘批次、审核</td><td>○</td><td>○</td><td>○</td></tr>
+        <tr><td>权限 / 角色</td><td>● 内置角色 + 自定义角色 + 权限矩阵 + 覆盖</td><td>◐ 单管理员</td><td>○ 本地控制台</td><td>○</td></tr>
+        <tr><td>审核中心</td><td>● 举报、实名、校园认证、邮箱变更、密码重置</td><td>◐ 评论/留言审核</td><td>○</td><td>○</td></tr>
+        <tr><td>安全 / 审计</td><td>● 封禁、IP 黑白名单、访问统计、审计日志、回收站</td><td>◐ 登录/访客</td><td>○</td><td>○</td></tr>
+        <tr><td>相册 / 照片墙</td><td>○（有媒体库，无前台相册）</td><td>● 相册、照片墙</td><td>● 相册、照片墙</td><td>● Polaroid 相册</td></tr>
+        <tr><td>说说 / 时间线</td><td>◐ 备忘录（偏团队协作，不是前台动态）</td><td>● 说说、时间线、花园</td><td>● 说说、时间线、树</td><td>◐ 时间线/归档</td></tr>
+        <tr><td>音乐播放器</td><td>○</td><td>● Meting / 全屏歌词</td><td>● 音乐页</td><td>● Apple Music 风格</td></tr>
+        <tr><td>友链 / 项目展示</td><td>● 项目；友链无</td><td>● 友链、项目</td><td>● 友链、项目卡</td><td>● 友链、项目卡</td></tr>
+        <tr><td>搜索</td><td>◐ 站内查询页</td><td>◐ 后端查询</td><td>◐ 文章搜索</td><td>● Pagefind 全文搜索</td></tr>
+        <tr><td>多语言</td><td>● 13 个语言包</td><td>○</td><td>○</td><td>◐ 配置级</td></tr>
+        <tr><td>评论</td><td>● 自建评论</td><td>● 自建评论</td><td>● Gitalk</td><td>● Giscus / Twikoo / Waline 三选一</td></tr>
+        <tr><td>后台</td><td>● 51 页自研后台</td><td>● Vue-pure-admin 模板</td><td>● 17 页本地控制台</td><td>● 独立 CMS（另一仓库）</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="margin-top:14px;font-size:13px;color:var(--ink-3)">
+    读法：上半张表（活动/成员/招聘/权限/审核）是我们独有的「组织能力」；下半张表（相册/说说/音乐/友链/搜索）是上游独有的「内容气质」。两边几乎没有重叠，所以「像不像」从来不取决于功能数量。
+  </p>
+</section>
+
+<section id="score" class="anchor">
+  <h2>4. 耦合度与完整度</h2>
+  <p class="sub">评分是工程判断，不是精确指标；分数越高越好，耦合度一栏已按「越低越好」换算。</p>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3 style="margin-top:0">本仓</h3>
+      <div class="score-row"><span class="label">功能广度</span><div class="bar"><i style="width:92%"></i></div><span class="num">9.2</span></div>
+      <div class="score-row"><span class="label">视觉表现</span><div class="bar"><i class="amber" style="width:48%"></i></div><span class="num">4.8</span></div>
+      <div class="score-row"><span class="label">易用性</span><div class="bar"><i class="amber" style="width:52%"></i></div><span class="num">5.2</span></div>
+      <div class="score-row"><span class="label">架构清晰</span><div class="bar"><i style="width:62%"></i></div><span class="num">6.2</span></div>
+      <div class="score-row"><span class="label">低耦合</span><div class="bar"><i style="width:40%"></i></div><span class="num">4.0</span></div>
+      <div class="score-row"><span class="label">完整度</span><div class="bar"><i style="width:86%"></i></div><span class="num">8.6</span></div>
+      <div class="score-row"><span class="label">可维护</span><div class="bar"><i style="width:58%"></i></div><span class="num">5.8</span></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">三个上游平均</h3>
+      <div class="score-row"><span class="label">功能广度</span><div class="bar"><i class="indigo" style="width:58%"></i></div><span class="num">5.8</span></div>
+      <div class="score-row"><span class="label">视觉表现</span><div class="bar"><i class="indigo" style="width:86%"></i></div><span class="num">8.6</span></div>
+      <div class="score-row"><span class="label">易用性</span><div class="bar"><i class="indigo" style="width:74%"></i></div><span class="num">7.4</span></div>
+      <div class="score-row"><span class="label">架构清晰</span><div class="bar"><i class="indigo" style="width:66%"></i></div><span class="num">6.6</span></div>
+      <div class="score-row"><span class="label">低耦合</span><div class="bar"><i class="indigo" style="width:74%"></i></div><span class="num">7.4</span></div>
+      <div class="score-row"><span class="label">完整度</span><div class="bar"><i class="indigo" style="width:56%"></i></div><span class="num">5.6</span></div>
+      <div class="score-row"><span class="label">可维护</span><div class="bar"><i class="indigo" style="width:70%"></i></div><span class="num">7.0</span></div>
+    </div>
+  </div>
+
+  <h3>耦合点拆开看</h3>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>耦合维度</th><th>本仓现状</th><th>上游做法</th><th>影响</th></tr></thead>
+      <tbody>
+        <tr><td>前端 ↔ 后端</td><td>49 个手写 API 模块，与 52 个 router 近似 1:1；类型另有 codegen 脚本兜底</td><td>Kirameku 用统一 fetch 封装；XHB/Ryu 几乎无后端</td><td>接口一改要动两处；新人要靠命名猜路径</td></tr>
+        <tr><td>Router ↔ 业务</td><td>52 router / 15.6k 行 vs 11 service / 489 行，SQL 大多留在路由</td><td>Kirameku 12 service，路由只做参数与响应</td><td>逻辑不可复用、测试只能打 HTTP</td></tr>
+        <tr><td>路由 ↔ URL</td><td><code>app/[locale]</code> 与 <code>app/admin</code> 双物理树 + rewrites + 301/307 归一</td><td>单一树或无 i18n</td><td>排查一个 404 要看三层配置</td></tr>
+        <tr><td>文案 ↔ 代码</td><td>13 个 JSON，key 全靠脚本守卫；en-us 仍有重复</td><td>单语言硬编码或 config</td><td>加一句话要同步 13 个文件</td></tr>
+        <tr><td>组件 ↔ 页面</td><td>20 个 &gt;500 行组件，最大 1132 行；<code>components/admin</code> 27 个镜像目录</td><td>上游单文件普遍 &lt;200 行，按领域分目录</td><td>改一个交互要在长文件里跳转，回归面大</td></tr>
+        <tr><td>部署 ↔ 运行时</td><td>Next + FastAPI + DB + 可选 Redis，多进程/多域名/CSP</td><td>XHB 整站可拷贝；Ryu 纯 CDN</td><td>本地能跑≠线上能跑，排障成本高</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="visual" class="anchor">
+  <h2>5. 主题样式：四种「好看」的路子</h2>
+  <p class="sub">这不是审美投票，而是把每个站的材质、字体、圆角、阴影、动效拆成可比较的参数。</p>
+
+  <div class="grid g2">
+    <div class="card">
+      <div class="site-head"><h3>本仓 · 克制科技风</h3><span class="role">Next + Tailwind v4</span></div>
+      <div class="swatches">
+        <div class="sw" style="background:#FAFAF9"><span>#FAFAF9</span></div>
+        <div class="sw" style="background:#0F0F10"><span style="color:#fff">#0F0F10</span></div>
+        <div class="sw" style="background:#E5E5E2"><span>#E5E5E2</span></div>
+        <div class="sw" style="background:#16A34A"><span style="color:#fff">#16A34A</span></div>
+        <div class="sw" style="background:#111113"><span style="color:#fff">#111113</span></div>
+      </div>
+      <dl class="kv" style="margin-top:14px">
+        <dt>材质</dt><dd>实底面板 + 1px 细边框，无模糊、无渐变</dd>
+        <dt>圆角</dt><dd>卡片 12px；Apple 主题 16px</dd>
+        <dt>阴影</dt><dd>基本不用，靠边框与底色分层</dd>
+        <dt>字体</dt><dd>纯系统字体栈，无 Web 字体、无展示字</dd>
+        <dt>动效</dt><dd>统一 180ms ease-in-out；仅入场 fadeUp</dd>
+        <dt>色彩</dt><dd>黑白灰 90% + 信号绿；绿色主要表达「成功/在线」</dd>
+        <dt>密度</dt><dd>高：后台表格、表单、筛选项密集</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <div class="site-head"><h3>Kirameku · 毛玻璃内容站</h3><span class="role">Next + Tailwind v4</span></div>
+      <div class="swatches">
+        <div class="sw" style="background:rgba(255,255,255,.55);backdrop-filter:blur(8px)"><span>white/40</span></div>
+        <div class="sw" style="background:rgba(30,41,59,.55)"><span style="color:#fff">slate/50</span></div>
+        <div class="sw" style="background:#0ea5e9"><span style="color:#fff">sky</span></div>
+        <div class="sw" style="background:#8b5cf6"><span style="color:#fff">violet</span></div>
+      </div>
+      <dl class="kv" style="margin-top:14px">
+        <dt>材质</dt><dd><code>.glass-card</code>：白 40% + blur 12px + 白边 40% + 大阴影</dd>
+        <dt>圆角</dt><dd>卡片 16px，按钮 12px</dd>
+        <dt>阴影</dt><dd>0 8px 32px rgba(0,0,0,.10)；暗色加深</dd>
+        <dt>字体</dt><dd>内容型排版，标题偏展示</dd>
+        <dt>动效</dt><dd>hover 抬升 1px + 背景变亮，300ms</dd>
+        <dt>色彩</dt><dd>背景图/封面图承担情绪，玻璃层压在其上</dd>
+        <dt>密度</dt><dd>中低：阅读优先，卡片留白大</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <div class="site-head"><h3>XinghuisamaBlogs · 玻璃 + 靛紫</h3><span class="role">Next + Tailwind v4</span></div>
+      <div class="swatches">
+        <div class="sw" style="background:#6366F1"><span style="color:#fff">#6366F1</span></div>
+        <div class="sw" style="background:linear-gradient(45deg,#6366f1,#a855f7)"><span style="color:#fff">grad</span></div>
+        <div class="sw" style="background:rgba(255,255,255,.45)"><span>white/40</span></div>
+        <div class="sw" style="background:#0f172a"><span style="color:#fff">slate-950</span></div>
+      </div>
+      <dl class="kv" style="margin-top:14px">
+        <dt>材质</dt><dd><code>bg-white/40 + backdrop-blur-md + border-white/40 + shadow-xl</code></dd>
+        <dt>圆角</dt><dd><code>rounded-3xl</code>（24px）为主，头像 <code>rounded-2xl</code></dd>
+        <dt>阴影</dt><dd>大而柔，配合 hover <code>scale-[1.01]</code></dd>
+        <dt>字体</dt><dd>正文衬线（Source Han Serif / Noto Serif），标题 900 字重</dd>
+        <dt>动效</dt><dd>主题切换 1000ms；卡片 500–700ms；导航下滑隐藏</dd>
+        <dt>色彩</dt><dd>靛紫渐变作为品牌色，头像/按钮/圆点统一</dd>
+        <dt>密度</dt><dd>低：12 列便当格，卡片大、文字少</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <div class="site-head"><h3>RyuChan · 新拟态 + daisyUI</h3><span class="role">Astro + daisyUI</span></div>
+      <div class="swatches">
+        <div class="sw" style="background:#eef1f5;box-shadow:6px 6px 12px #c9ccd1,-6px -6px 12px #fff"><span>neu-base</span></div>
+        <div class="sw" style="background:#dfe4ec"><span>neu-btn</span></div>
+        <div class="sw" style="background:#7c3aed"><span style="color:#fff">accent</span></div>
+        <div class="sw" style="background:#111827"><span style="color:#fff">dark</span></div>
+      </div>
+      <dl class="kv" style="margin-top:14px">
+        <dt>材质</dt><dd>新拟态：双向阴影（外凸/内凹）+ daisyUI 多主题</dd>
+        <dt>圆角</dt><dd>偏大、偏软，配合圆体字</dd>
+        <dt>阴影</dt><dd><code>--shadow-neu-out / --shadow-neu-in</code></dd>
+        <dt>字体</dt><dd>M PLUS Rounded 1c / Nunito / ZCOOL KuaiLe（展示字）</dd>
+        <dt>动效</dt><dd>页面转场（astro-vtbot）、卡片悬浮、音乐播放器</dd>
+        <dt>色彩</dt><dd>主题可切换（daisyUI themes），个人化强</dd>
+        <dt>密度</dt><dd>低：大量插画、拍立得、留白</dd>
+      </dl>
+    </div>
+  </div>
+
+  <h3>参数对照</h3>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>参数</th><th>本仓</th><th>Kirameku</th><th>XHBlogs</th><th>RyuChan</th></tr></thead>
+      <tbody>
+        <tr><td>主色策略</td><td>黑白 + 单点信号绿</td><td>玻璃 + 封面图色彩</td><td>靛紫渐变品牌色</td><td>daisyUI 主题色</td></tr>
+        <tr><td>卡片圆角</td><td>12 / 16px</td><td>16px</td><td>24px（3xl）</td><td>大圆角 + 软阴影</td></tr>
+        <tr><td>卡片阴影</td><td>几乎无</td><td>0 8 32 / 10%</td><td>shadow-xl</td><td>新拟态双向阴影</td></tr>
+        <tr><td>背景处理</td><td>纯色；Hero 可选图</td><td>封面图 + 玻璃叠层</td><td>纯色 + 玻璃卡片 + 渐变头像</td><td>插画/拍立得/主题背景</td></tr>
+        <tr><td>字体</td><td>系统栈</td><td>系统/内容排版</td><td>衬线正文 + 900 标题</td><td>圆体 + 展示字</td></tr>
+        <tr><td>动效时长</td><td>180ms</td><td>300ms</td><td>300–1000ms</td><td>转场 + 悬浮</td></tr>
+        <tr><td>移动端策略</td><td>响应式栅格，表格横滑</td><td>卡片流</td><td>双布局（移动竖排/桌面横排）</td><td>移动目录折叠</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="why" class="anchor">
+  <h2>6. 为什么你会觉得「难看、难用」</h2>
+  <p class="sub">把主观感受翻译成可验证的设计症状。</p>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3 style="margin-top:0">难看：视觉没有「焦点」</h3>
+      <ol>
+        <li><b>所有卡片同一重量</b>：白底、1px 边、12px 圆角，没有「主卡/次卡」之分。眼睛找不到第一落点，页面就读成一张表格。</li>
+        <li><b>缺少图像与人物</b>：上游的质感 70% 来自封面图、头像、拍立得、背景图；我们的首页只有可选 Hero 背景，活动/项目/成员卡片基本是文字。</li>
+        <li><b>字体没有表情</b>：全站系统字体、标题与正文只差字号/字重。XHB 用衬线正文 + 900 标题，Ryu 用圆体 + 展示字，Kirameku 用大标题压封面图。</li>
+        <li><b>颜色只做「状态」不做「品牌」</b>：绿色只出现在成功/在线，页面整体是灰的；没有第二个记忆点色。</li>
+        <li><b>动效太轻且统一</b>：180ms 全站一个节奏，hover 只有边框/底色变化，缺少「抬升、缩放、遮罩、箭头」这类可感知反馈。</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">难用：操作密度与路径</h3>
+      <ol>
+        <li><b>后台 51 页、单体组件 600–900 行</b>：筛选、表格、弹窗、批量操作挤在一个文件里，改一处要读全屏。</li>
+        <li><b>移动端靠横滑</b>：审计报告已点名筛选 chips 与自绘表格；手机上要横向找列，找不到「我现在在哪」。</li>
+        <li><b>表单太长</b>：初始化 732 行、入社 673 行，字段一次全出，没有分步/折叠/默认值。</li>
+        <li><b>13 语言把标签拉长</b>：中文四字按钮在德语/葡语下会撑破布局，导航与操作栏首当其冲。</li>
+        <li><b>空状态与引导弱</b>：上游用插画/文案填满空列表；我们更多是「暂无数据」+ 一个按钮，第一次用的人不知道该先点哪。</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="warn" style="margin-top:16px">
+    重要区分：<b>「个人站好看」不等于「官网该做成个人站」。</b> 玻璃拟态、粒子、樱花、歌词播放器对社团官网是噪声；
+    但「主视觉、图片叙事、强标题、节奏动效、移动优先」是通用的，可以迁移。
+  </div>
+</section>
+
+<section id="learn" class="anchor">
+  <h2>7. 可借鉴清单（只学思路，不抄代码）</h2>
+  <p class="sub">按「收益 / 成本」排序；全部是设计或结构层面的动作，不涉及直接复制上游源码。</p>
+  <div class="scroll">
+    <table>
+      <thead><tr><th style="width:52px">优先级</th><th>动作</th><th>学谁</th><th>具体做法（不复刻源码）</th><th>成本</th></tr></thead>
+      <tbody>
+        <tr><td><span class="pill green">P0</span></td><td>建立「两层视觉重量」</td><td>XHB / Ryu</td><td>主卡（带图/带色块/大标题）与次卡（纯文字/细边）分开；主卡阴影 0 12 32、次卡仅边框；一屏最多 2 个主卡</td><td>低</td></tr>
+        <tr><td><span class="pill green">P0</span></td><td>补一套展示型字号</td><td>XHB / Ryu</td><td>标题用 <code>clamp(28px,4vw,56px)</code> + 更紧字距；数字用等宽；正文保持系统字体，避免 Web 字体</td><td>低</td></tr>
+        <tr><td><span class="pill green">P0</span></td><td>首页加入「图像叙事」</td><td>Kirameku / XHB</td><td>活动封面、成员/部门照片、项目截图进入卡片；没有图时用几何色块+大编号，不要空白</td><td>中</td></tr>
+        <tr><td><span class="pill amber">P1</span></td><td>移动端后台改卡片列表</td><td>Ryu / XHB 双布局</td><td>表格在 <code>md</code> 以下切成「标题 + 2 列元信息 + 操作」卡片；筛选 chips 横向滚动并加渐隐遮罩</td><td>中</td></tr>
+        <tr><td><span class="pill amber">P1</span></td><td>长表单分步/折叠</td><td>XHB 控制台</td><td>初始化、入社、成员编辑拆成 2–3 步；高级字段放「更多设置」折叠；每步只校验当前字段</td><td>中</td></tr>
+        <tr><td><span class="pill amber">P1</span></td><td>补「社团生活」内容模块</td><td>Kirameku / XHB</td><td>相册/照片墙、说说/时间线、成员墙三选二；复用现有媒体库与成员数据，不新建复杂权限</td><td>中高</td></tr>
+        <tr><td><span class="pill amber">P1</span></td><td>主题动效升级</td><td>XHB / Ryu</td><td>卡片 hover 抬升 2px + 阴影加深，240–320ms；图片 hover 轻微 scale；尊重 <code>prefers-reduced-motion</code></td><td>低</td></tr>
+        <tr><td><span class="pill indigo">P2</span></td><td>文章目录移动端变体</td><td>Ryu MobileTOC</td><td>正文上方 <code>&lt;details&gt;</code> 折叠目录，复用现有 h2/h3 扫描；桌面仍用侧栏</td><td>低</td></tr>
+        <tr><td><span class="pill indigo">P2</span></td><td>统一 API 客户端</td><td>Kirameku</td><td>由 OpenAPI 生成请求函数，替代 49 个手写模块；保留现有 <code>secureFetch</code> 的 CSRF/错误处理</td><td>中高</td></tr>
+        <tr><td><span class="pill indigo">P2</span></td><td>Router 下沉 service</td><td>Kirameku 12 services</td><td>按域抽 service（活动、成员、博客已起步），路由只留参数校验与响应；目标 router:service 行数比 ≤ 3:1</td><td>高</td></tr>
+        <tr><td><span class="pill indigo">P2</span></td><td>合并双路由树</td><td>Ryu 单一树</td><td>把 <code>app/admin</code> 迁进 <code>app/[locale]/admin</code>，保留现有 301/307 语义；一次性大改，需专项回归</td><td>高</td></tr>
+        <tr><td><span class="pill indigo">P2</span></td><td>搜索能力</td><td>Ryu Pagefind</td><td>构建期生成静态索引，替代数据库模糊查询；文章/公告/活动先接入</td><td>中</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note" style="margin-top:16px">
+    如果只做三件事：<b>①主卡/次卡分层　②首页放真实图片　③后台移动端卡片化</b>。
+    这三件做完，观感与可用性的提升会超过再修 10 个 P2 代码问题。
+  </div>
+</section>
+
+<section id="appendix" class="anchor">
+  <h2>8. 数据口径与局限</h2>
+  <div class="grid g2">
+    <div class="card">
+      <h3 style="margin-top:0">清点口径</h3>
+      <dl class="kv">
+        <dt>本仓前端</dt><dd>375 个 TS/TSX 文件，约 57.8k 行；100 个 <code>page.tsx</code>（后台 51）；13 个语言包；Tailwind v4，无 <code>tailwind.config</code></dd>
+        <dt>本仓后端</dt><dd>162 个 Python 文件，约 30.5k 行；52 个 router（15.6k 行）、11 个 service（约 489 行）、91 个模型类；30 个测试文件</dd>
+        <dt>Kirameku</dt><dd>前台 36 页 / 30.5k 行；后端 62 个 py / 3.8k 行 / 12 service / 14 张表；无测试、无 i18n</dd>
+        <dt>XHBlogs</dt><dd>前台 12 页 + 控制台 17 页；44 个组件 / 约 10k 行；无数据库，数据在 <code>posts/</code> 与 <code>data/</code></dd>
+        <dt>RyuChan</dt><dd>Astro 静态输出；<code>src</code> 约 21.7k 行 / 95 个组件；内容仓与 CMS 独立</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">这份对比不覆盖什么</h3>
+      <ul>
+        <li>没有运行三套上游站点做真实交互录屏，视觉判断来自源码中的 class/token 与组件结构。</li>
+        <li>评分是工程判断，用于排序优先级，不是行业基准。</li>
+        <li>上游的“好看”很大程度依赖图片素材与作者审美，代码只提供容器；我们缺图时不能靠加 blur 解决。</li>
+        <li>本报告只读，不改任何产品代码；<code>legacy/</code> 已 gitignore，不参与构建、不入库。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div>生成于 2026-11-28 · 对比对象：本仓 <code>GDUE-CA-Official-Website</code> 与 <code>legacy/{Kirameku, XinghuisamaBlogs, RyuChan}</code></div>
+  <div style="margin-top:6px">原则：只学习结构、配色、排版与交互思路；不复制上游源码、文案与依赖。</div>
+</footer>
+
+</div>
+</body>
+</html>
+

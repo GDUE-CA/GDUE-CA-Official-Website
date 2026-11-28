@@ -31,6 +31,17 @@ def _lookup(messages: dict, key: str):
     return node
 
 
+def _merge(base: dict, override: dict) -> dict:
+    """浅递归合并：override 的非空值覆盖 base（en-us 依赖 en-gb 回退链）。"""
+    out = dict(base)
+    for k, v in override.items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _merge(out[k], v)
+        elif v not in ("", None):
+            out[k] = v
+    return out
+
+
 def _frontend_bizcodes() -> dict[str, int]:
     src = RESPONSE_TS.read_text(encoding="utf-8")
     block = re.search(r"export const BizCode = \{(.*?)\} as const", src, re.S)
@@ -64,6 +75,10 @@ def test_frontend_code_message_keys_match_backend():
 @pytest.mark.parametrize("locale", ["zh-cn", "en-us"])
 def test_error_i18n_keys_exist(locale):
     messages = json.loads((MESSAGES / f"{locale}.json").read_text(encoding="utf-8"))
+    if locale == "en-us":
+        # en-us 只保留区域差异词条，其余沿回退链继承 en-gb（审计项 P2-16）
+        gb = json.loads((MESSAGES / "en-gb.json").read_text(encoding="utf-8"))
+        messages = _merge(gb, messages)
     keys = [meta.i18n_key for meta in _BIZCODE_REGISTRY.values()]
     keys += [f"error.validation.reason.{r.value}" for r in FieldReason]
     keys += ["error.validation.withField", "error.validation.generic"]

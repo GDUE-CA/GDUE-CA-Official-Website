@@ -8,10 +8,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.schemas.common import UTCDatetime
-
-import re
-
-STUDENT_ID_PATTERN = re.compile(r"^\d{11}$")
+from app.utils.student_id import coerce as coerce_student_id
 
 
 class SchoolVerifySubmit(BaseModel):
@@ -26,10 +23,8 @@ class SchoolVerifySubmit(BaseModel):
     @field_validator("student_id")
     @classmethod
     def _student_id(cls, v: str) -> str:
-        v = v.strip()
-        if not STUDENT_ID_PATTERN.fullmatch(v):
-            raise ValueError("学号必须是 11 位纯数字")
-        return v
+        # 全角数字 / 分隔符统一规整后再判 11 位；年份区间由服务层按服务端时间判定
+        return coerce_student_id(v)
 
     @field_validator("remark")
     @classmethod

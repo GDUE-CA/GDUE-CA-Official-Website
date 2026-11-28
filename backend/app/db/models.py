@@ -19,6 +19,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from app.core.log import current_request_id, current_trace_id
+from app.core.uid import generate_uid
 
 
 def utcnow() -> datetime:
@@ -57,6 +58,9 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # 对外稳定账号 ID（SSO / OIDC 绑定用）：与 username 解耦，创建后永不修改。
+    # 格式见 app/core/uid.py（9 位纯数字，首位 1–9，随机非连续）。
+    uid: Mapped[str] = mapped_column(String(16), unique=True, index=True, default=generate_uid)
     username: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     email: Mapped[str] = mapped_column(String(128), unique=True, index=True)
     # bcrypt 加盐哈希（不存储原始密码）
@@ -337,7 +341,7 @@ class ColorScheme(str, Enum):
 
 
 class UserDisplayPreference(Base):
-    """界面显示偏好：风格主题 / 深浅色 / 字体缩放 / 横屏。每用户至多一行。"""
+    """界面显示偏好：风格主题 / 深浅色 / 字体缩放 / 横屏 / 减弱动画。每用户至多一行。"""
     __tablename__ = "user_display_preferences"
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
@@ -351,6 +355,8 @@ class UserDisplayPreference(Base):
     font_scale: Mapped[float] = mapped_column(Float, default=1.0)
     # 是否允许横屏（移动端偏好；前端视能力应用）
     enable_landscape: Mapped[bool] = mapped_column(Boolean, default=True)
+    # 减弱动画：抽屉直接出现，页面/主题/入站过渡降级（前端视能力应用）
+    reduce_motion: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
@@ -408,6 +414,25 @@ class ActivityStatus(str, Enum):
     REGISTRATION_OPEN = "registration_open"
     ENDED = "ended"
     ARCHIVED = "archived"
+
+
+class ActivityCategory(Base):
+    """活动分类标签（前台筛选 + 后台可增删改）。
+
+    - slug 是活动 category 字段保存的稳定键，创建后不建议频繁改名；
+    - name_zh / name_en 双语展示，其他语言回落英文；
+    - enabled=false 时前台筛选与标签下拉不再展示，历史活动数据不受影响。
+    """
+    __tablename__ = "activity_categories"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    slug: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    name_zh: Mapped[str] = mapped_column(String(64))
+    name_en: Mapped[str] = mapped_column(String(64))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
 
 class Activity(Base):
@@ -607,6 +632,9 @@ class SystemSetting(Base):
     mail_system_ready: Mapped[bool] = mapped_column(Boolean, default=False)
     # V0.6.1 需求5：举报审核通知开关（true = 审核完成通知举报人 / 处罚时通知被举报人）
     report_notify_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # 后端日志语言：auto（跟随机器系统语言）/ zh（强制中文）/ en（强制英文）
+    # 后台保存后即时生效，无需重启；前端界面语言由各自的语言包决定，二者独立
+    sys_log_language: Mapped[str | None] = mapped_column(String(8), nullable=True, default="auto")
 
 
 # ---------- 操作日志 ----------
@@ -1012,6 +1040,21 @@ class HeroConfig(Base):
     buttons: Mapped[list] = mapped_column(JSON, default=list)
     # 统计卡片（最多 4 张）：[{"value":{locale:text},"from":int|null,"label":{locale:text},"enabled"}]
     stats: Mapped[list] = mapped_column(JSON, default=list)
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+# ---------- 全站可运营内容配置（单例表，id 固定为 1） ----------
+class SiteConfig(Base):
+    """品牌、页脚、联系方式、关于页等可运营内容统一存 JSON。
+
+    前端不再硬编码邮箱、地址、社交链接和社团介绍；管理员在后台「站点内容」
+    修改后立即生效。所有内容随同一个数据库迁移，便于备份与灾备恢复。
+    """
+    __tablename__ = "site_config"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
     updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
@@ -1854,6 +1897,33 @@ class ClubDepartment(Base):
     name_en: Mapped[str] = mapped_column(String(64))
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+class FriendLink(Base):
+    """友链（/friends 页面数据源，后台可增删改与启停）。
+
+    - category：campus（校内部门/组织）/ community（技术社区/开源伙伴）；
+    - 中英双语字段：中文 locale 用 name_zh/description_zh，其他语言回落英文；
+    - url 唯一，避免同一站点重复占位；logo_url 可选，为空时前端用首字字块；
+    - enabled=false 时前台不展示，后台仍保留记录。
+    """
+    __tablename__ = "friend_links"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name_zh: Mapped[str] = mapped_column(String(64))
+    name_en: Mapped[str] = mapped_column(String(64))
+    description_zh: Mapped[str] = mapped_column(String(300), default="")
+    description_en: Mapped[str] = mapped_column(String(300), default="")
+    url: Mapped[str] = mapped_column(String(512), unique=True, index=True)
+    logo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    category: Mapped[str] = mapped_column(String(16), default="campus", index=True)
+    tag: Mapped[str] = mapped_column(String(16), default="")
+    # 0-4，前端字块渐变配色索引
+    accent: Mapped[int] = mapped_column(Integer, default=0)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 

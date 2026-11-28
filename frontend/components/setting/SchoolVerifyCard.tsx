@@ -41,10 +41,9 @@ import XCircle from "@/assets/icons/status/x-circle.svg";
 import { cn } from "@/lib/utils";
 import { useServerFieldErrors } from "@/lib/hooks/useServerFieldErrors";
 import { FieldError } from "@/components/ui/field-error";
+import { isStudentIdFormat, normalizeStudentId } from "@/lib/studentId";
 
 const PAGE_KEY = "school-verify";
-
-const STUDENT_ID_RE = /^\d{11}$/;
 
 function fmtDate(s: string | null | undefined): string {
   if (!s) return "-";
@@ -123,7 +122,7 @@ export function SchoolVerifyCard() {
     e.preventDefault();
     setError(null);
     // 前端预校验（仅体验提示；后端为最终校验）
-    if (!STUDENT_ID_RE.test(studentId.trim())) {
+    if (!isStudentIdFormat(studentId)) {
       setError(t("setting.school.studentIdInvalid"));
       return;
     }
@@ -137,7 +136,7 @@ export function SchoolVerifyCard() {
     setSaving(true);
     try {
       await submitSchoolVerify({
-        student_id: studentId.trim(),
+        student_id: normalizeStudentId(studentId),
         college_id: cascade.college_id,
         major_id: cascade.major_id,
         grade_id: cascade.grade_id,

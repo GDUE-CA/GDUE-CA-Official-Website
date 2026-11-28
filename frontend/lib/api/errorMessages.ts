@@ -2,7 +2,9 @@
  * API 错误 → 用户可读文案（与后端 core/exceptions.py + core/validation_errors.py 对齐）
  *
  * 展示优先级：
- *   1. message.params.detail —— 后端写好的具体原因（BizException reason / HTTPException detail）
+ *   1. message.params.detail —— 后端写好的具体原因（BizException reason / HTTPException detail），
+ *      **仅当文案不含中文，或当前界面语言为中文时**展示；非中文界面看到中文 detail 时
+ *      改用 message.key 的本地化文案（审计项 P1-06：错误详情不得跨语言直出）
  *   2. 1001 校验失败 —— data.errors[0]：自定义 message > 「字段名 + 原因」翻译
  *   3. message.key —— 通用错误码文案（error.not_found 等）
  *   4. 兜底「请求失败，请稍后重试」——**永远不把 i18n key 或原始报错裸露给用户**
@@ -40,6 +42,8 @@ export interface FieldError {
 type Dict = Record<string, unknown>;
 
 let activeMessages: Dict | null = null;
+/** 当前界面语言（由 I18nProvider / ErrorView 注入），用于判断 detail 是否可直接展示 */
+let activeLocale: string | null = null;
 
 /** 当前是否已注入字典（错误页据此决定是否自行加载） */
 export function hasErrorMessages(): boolean {
@@ -49,6 +53,17 @@ export function hasErrorMessages(): boolean {
 /** I18nProvider 注入当前语言字典（多 Provider 时以最后挂载者为准，同页 locale 一致） */
 export function setErrorMessages(messages: unknown): void {
   activeMessages = messages && typeof messages === "object" ? (messages as Dict) : null;
+}
+
+/** I18nProvider 注入当前界面语言：决定中文 detail 是否可展示 */
+export function setErrorLocale(locale: string | null | undefined): void {
+  activeLocale = locale ? locale.toLowerCase() : null;
+}
+
+/** 中文 detail 只在中文界面展示；未注入 locale 时保持旧行为（中文兜底文案） */
+function canShowRawDetail(detail: string): boolean {
+  if (!/[\u4e00-\u9fff]/.test(detail)) return true;
+  return activeLocale === null ? true : activeLocale.startsWith("zh");
 }
 
 /** SSR / Provider 未挂载时的最小兜底（与 zh-cn.json error.validation.* 同义） */
@@ -148,7 +163,7 @@ export function formatEnvelopeError(
 ): string {
   if (typeof message === "string" && message) return message;
   const detail = getI18nParams(message)?.detail;
-  if (typeof detail === "string" && detail) return detail;
+  if (typeof detail === "string" && detail && canShowRawDetail(detail)) return detail;
   if (code === BizCode.ValidationFailed && fieldErrors.length > 0) {
     return formatFieldError(fieldErrors[0]);
   }

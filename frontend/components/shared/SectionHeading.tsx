@@ -17,7 +17,7 @@ interface SectionHeadingProps {
 export function SectionHeading({
   title,
   subtitle,
-  centered = true,
+  centered = false,
   className,
 }: SectionHeadingProps) {
   return (
@@ -27,19 +27,13 @@ export function SectionHeading({
       viewport={{ once: true, margin: "-50px" }}
       transition={{ duration: 0.4 }}
       className={cn(
-        "space-y-2 mb-10",
-        centered && "text-center",
+        "section-head",
+        centered && "items-center text-center",
         className
       )}
     >
-      <h2 className="text-2xl md:text-3xl font-bold tracking-tight">
-        {title}
-      </h2>
-      {subtitle && (
-        <p className="text-muted-foreground text-sm md:text-base">
-          {subtitle}
-        </p>
-      )}
+      <h2 className="section-title">{title}</h2>
+      {subtitle && <p className="section-sub">{subtitle}</p>}
     </motion.div>
   );
 }

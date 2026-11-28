@@ -41,8 +41,13 @@ async def download_private_file(
     role = str(viewer.get("role") or "") if viewer else ""
 
     if category == "memos":
+        # N8：精确匹配完整 url，而非按文件名后缀 LIKE 全表扫描。
+        # 附件上传端点登记的 url 形如 /api/files/memos/<filename>（见 memos.py），
+        # 含分类前缀可避免跨目录同名文件误命中，也消除全表 LIKE 扫描。
         att = (await db.execute(
-            select(MemoAttachment).where(MemoAttachment.url.like(f"%/{filename}"))
+            select(MemoAttachment).where(
+                MemoAttachment.url == f"/api/files/{category}/{filename}"
+            )
         )).scalar_one_or_none()
         if att is None:
             raise HTTPException(status_code=404, detail="文件不存在")

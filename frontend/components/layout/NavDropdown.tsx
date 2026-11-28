@@ -32,7 +32,7 @@ import { useI18n } from "@/i18n/provider";
 import { useSwitchLocale } from "@/lib/navigation";
 import { useTheme, type Theme } from "@/lib/hooks/useTheme";
 import {
-  locales,
+  LOCALE_LIST,
   localeDisplayName,
   localeEnglishName,
   localeGroup,
@@ -211,10 +211,13 @@ function LanguageNavDropdown({ open, onOpenChange }: LanguageNavDropdownProps) {
         loc.includes(q)
       );
     };
+    // 顺序一律取 LOCALE_LIST（东亚：简中→港→澳→台→日→韩；欧美：按语言代码字母序），
+    // 不再依赖 locales（自动生成，字母序）以免菜单顺序与规格不一致。
+    const ordered = LOCALE_LIST.map((o) => o.code);
     return localeGroupOrder
       .map((group) => ({
         group,
-        items: locales.filter(
+        items: ordered.filter(
           (loc) => localeGroup(loc) === group && matched(loc)
         ),
       }))
@@ -283,9 +286,12 @@ function LanguageNavDropdown({ open, onOpenChange }: LanguageNavDropdownProps) {
                     <span className="truncate leading-tight">
                       {localeDisplayName(loc)}
                     </span>
-                    <span className="truncate text-[11px] leading-tight text-muted-foreground">
-                      {localeEnglishName(loc)}
-                    </span>
+                    {/* 英文名与主标签完全相同（如 English (UK)）时不重复渲染第二行 */}
+                    {localeEnglishName(loc) !== localeDisplayName(loc) && (
+                      <span className="truncate text-[11px] leading-tight text-muted-foreground">
+                        {localeEnglishName(loc)}
+                      </span>
+                    )}
                   </span>
                   {active && (
                     <Check className="h-4 w-4 shrink-0 text-primary" />

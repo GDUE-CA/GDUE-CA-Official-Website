@@ -7,18 +7,18 @@
  * - CORS Origins / Allowed Hosts 每行一条，随文本原样提交，
  *   后端逐行校验，非法行整体 400；
  * - PUT /api/system/settings 为部分更新，本面板仅提交这两个字段。
+ *
+ * 外观改为 HIG 分组列表：两行 monospace 多行输入 + 字段级错误 + 底部保存条。
  */
 import { useEffect, useState } from "react";
-import Loader2 from "@/assets/icons/status/loader-2.svg";
-import Check from "@/assets/icons/action/check.svg";
 import { useI18n } from "@/i18n/provider";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fetchSystemSettings, updateSystemSettings } from "@/lib/api/system";
 import { useServerFieldErrors } from "@/lib/hooks/useServerFieldErrors";
-import { FieldError } from "@/components/ui/field-error";
+import {
+  SettingsSaveBar,
+  SettingsSection,
+  TextAreaRow,
+} from "@/components/ui/hig";
 
 /** 后端请求体字段名（data-field 对位，与 1001 data.errors[].field 一致） */
 type DomainField =
@@ -75,54 +75,46 @@ export function DomainWhitelistPanel() {
   }
 
   if (loading) {
-    return <div className="text-muted-foreground">{t("common.loading")}</div>;
+    return <div className="text-[13px] text-muted-foreground">{t("common.loading")}</div>;
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{t("admin.settings.domainWhitelist")}</CardTitle>
-        <p className="text-sm text-muted-foreground">{t("admin.settings.domainWhitelistDesc")}</p>
-      </CardHeader>
-      <CardContent {...fieldErrors.rootProps} className="space-y-3">
-        <div className="space-y-2" data-field="cors_origins">
-          <Label htmlFor="corsOrigins">CORS Origins</Label>
-          <Textarea
-            id="corsOrigins"
-            aria-invalid={!!fe.cors_origins}
-            rows={3}
-            placeholder={t("admin.settings.domainWhitelistPlaceholder")}
-            value={corsOrigins}
-            onChange={(e) => setCorsOrigins(e.target.value)}
-            className="font-mono text-sm"
-          />
-          <FieldError>{fe.cors_origins}</FieldError>
-        </div>
-        <div className="space-y-2" data-field="allowed_hosts">
-          <Label htmlFor="allowedHosts">Allowed Hosts</Label>
-          <Textarea
-            id="allowedHosts"
-            aria-invalid={!!fe.allowed_hosts}
-            rows={3}
-            placeholder="如：www.gdueca.com"
-            value={allowedHosts}
-            onChange={(e) => setAllowedHosts(e.target.value)}
-            className="font-mono text-sm"
-          />
-          <FieldError>{fe.allowed_hosts}</FieldError>
-        </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {saved && (
-          <p className="text-sm text-emerald-600 flex items-center gap-1">
-            <Check className="h-4 w-4" />
-            {t("admin.settings.saved")}
-          </p>
-        )}
-        <Button onClick={saveSettings} disabled={saving}>
-          {saving && <Loader2 className="h-4 w-4 animate-spin mr-1" />}
-          {t("admin.activities.save")}
-        </Button>
-      </CardContent>
-    </Card>
+    <SettingsSection
+      title={t("admin.settings.domainWhitelist")}
+      footer={t("admin.settings.domainWhitelistDesc")}
+    >
+      <div {...fieldErrors.rootProps}>
+        <TextAreaRow
+          id="corsOrigins"
+          label="CORS Origins"
+          description={t("admin.settings.domainWhitelistPlaceholder")}
+          value={corsOrigins}
+          onChange={setCorsOrigins}
+          rows={3}
+          mono
+          field="cors_origins"
+          error={fe.cors_origins}
+        />
+        <TextAreaRow
+          id="allowedHosts"
+          label="Allowed Hosts"
+          description="如：www.gdueca.com"
+          value={allowedHosts}
+          onChange={setAllowedHosts}
+          rows={3}
+          mono
+          field="allowed_hosts"
+          error={fe.allowed_hosts}
+        />
+      </div>
+      <SettingsSaveBar
+        saving={saving}
+        saved={saved}
+        savedLabel={t("admin.settings.saved")}
+        error={error}
+        onSave={saveSettings}
+        saveLabel={t("admin.activities.save")}
+      />
+    </SettingsSection>
   );
 }

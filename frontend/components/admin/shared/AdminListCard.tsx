@@ -79,7 +79,7 @@ export function AdminListCard({
 }: AdminListCardProps) {
   return (
     <Card className={cn(selected && "border-primary/50", className)}>
-      <CardContent className={cn("p-4 space-y-2", contentClassName)}>
+      <CardContent className={cn("p-4 space-y-2.5", contentClassName)}>
         {/* header：复选框 + 标题 + 状态徽标 */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2 min-w-0">
@@ -94,7 +94,7 @@ export function AdminListCard({
                 />
               ))}
             <div className="min-w-0">
-              <h3 className={cn("font-semibold break-words", titleClassName)}>{title}</h3>
+              <h3 className={cn("text-[15px] font-semibold leading-snug break-words", titleClassName)}>{title}</h3>
               {meta && (
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   {meta}
@@ -131,7 +131,7 @@ export function AdminListCard({
         {actions && (
           <div
             className={cn(
-              "flex flex-wrap items-center gap-2 border-t border-border pt-2",
+              "flex flex-wrap items-center gap-2 border-t border-border pt-2.5",
               headerActions && "md:hidden",
               footerClassName
             )}
@@ -143,3 +143,4 @@ export function AdminListCard({
     </Card>
   );
 }
+

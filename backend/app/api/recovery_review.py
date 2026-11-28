@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.auth import _placeholder_email
+from app.services.email_alias import is_placeholder_email as _placeholder_email
 from app.api.recovery_codes import _digest, _gen_code
 from app.core.audit import ctx_uid, log_action
 from app.core.crypto import decrypt_secret, encrypt_secret

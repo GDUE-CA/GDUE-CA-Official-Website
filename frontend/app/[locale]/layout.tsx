@@ -18,33 +18,38 @@ import { getSiteUrl } from "@/lib/site";
 import { BanModal } from "@/components/shared/BanModal";
 import { NavDesktop } from "@/components/layout/NavDesktop";
 import { Footer } from "@/components/layout/Footer";
+import { AmbientBackground } from "@/components/shared/AmbientBackground";
 import { BackgroundTaskFloat } from "@/components/notifications/BackgroundTaskFloat";
+import { SiteConfigProvider } from "@/components/shared/SiteConfigProvider";
+import { SiteEntryOverlay } from "@/components/shared/SiteEntryOverlay";
+import { pickI18n } from "@/lib/i18n-text";
+import { EMPTY_SITE_CONFIG, fetchSiteConfig } from "@/lib/api/site";
 
 /** 为每个语言生成静态参数 */
 export async function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
 }
 
-/** schema.org EducationalOrganization JSON-LD（与 locale 无关，全站统一；url 运行时注入） */
-const orgJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "EducationalOrganization",
-  name: "广东第二师范学院计算机协会",
-  alternateName: "GDUE Computer Association",
-  address: {
-    "@type": "PostalAddress",
-    addressRegion: "广东省",
-    addressLocality: "广州市花都区",
-    streetAddress: "工业大道11号",
-    addressCountry: "CN",
-  },
-  parentOrganization: {
-    "@type": "CollegeOrUniversity",
-    name: "广东第二师范学院",
-  },
-  description:
-    "广东第二师范学院（花都校区）计算机协会 - 学生计算机社团",
-};
+/** schema.org EducationalOrganization JSON-LD（名称、地址来自 site_config） */
+function buildOrgJsonLd(siteConfig: Awaited<ReturnType<typeof fetchSiteConfig>>, locale: Locale, url: string) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "EducationalOrganization",
+    name: pickI18n(siteConfig.brand.name, locale),
+    alternateName: siteConfig.brand.short_name,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: pickI18n(siteConfig.footer.address, locale),
+      addressCountry: "CN",
+    },
+    parentOrganization: {
+      "@type": "CollegeOrUniversity",
+      name: pickI18n(siteConfig.brand.parent_organization, locale),
+    },
+    description: pickI18n(siteConfig.brand.description, locale),
+    url,
+  };
+}
 
 /**
  * 从 proxy.ts 注入的 x-pathname（浏览器源 URL，含 locale 前缀）剥掉 locale 段，
@@ -115,6 +120,8 @@ export default async function LocaleLayout({
   const locale: Locale = localeStr;
   const messages = await getDictionaryByLocale(locale);
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const siteConfig = await fetchSiteConfig().catch(() => EMPTY_SITE_CONFIG);
+  const siteUrl = await getSiteUrl();
 
   return (
     <>
@@ -134,7 +141,7 @@ export default async function LocaleLayout({
         strategy="afterInteractive"
         nonce={nonce}
       >
-        {JSON.stringify({ ...orgJsonLd, url: await getSiteUrl() })}
+        {JSON.stringify(buildOrgJsonLd(siteConfig, locale, siteUrl))}
       </Script>
 
       {/* Umami 网站统计脚本（非 Google Analytics）—— next/script 自动挂到 head */}
@@ -151,12 +158,19 @@ export default async function LocaleLayout({
         )}
 
       <I18nProvider locale={locale} messages={messages}>
-        <SessionHeartbeat />
-        <BanModal />
-        <BackgroundTaskFloat />
-        <NavDesktop />
-        <main className="flex-1 pt-16">{children}</main>
-        <Footer />
+        <SiteConfigProvider value={siteConfig}>
+          <SessionHeartbeat />
+          <BanModal />
+          <BackgroundTaskFloat />
+          <AmbientBackground />
+          <SiteEntryOverlay />
+          {/* 内容层：环境光 z-0，页面内容 z-10；导航自身仍 fixed z-50 */}
+          <div className="relative z-10 flex min-h-screen flex-col">
+            <NavDesktop />
+            <main className="flex-1 pt-24 md:pt-28">{children}</main>
+            <Footer />
+          </div>
+        </SiteConfigProvider>
       </I18nProvider>
     </>
   );

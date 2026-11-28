@@ -26,6 +26,7 @@ import {
   formatEnvelopeError,
   hasErrorMessages,
   messageForCode,
+  setErrorLocale,
   setErrorMessages,
   tr,
 } from "@/lib/api/errorMessages";
@@ -97,10 +98,12 @@ export function ErrorView({ error, reset }: { error: NextError; reset: () => voi
   useEffect(() => {
     if (hasErrorMessages()) return;
     let alive = true;
-    loadMessages(currentLocale())
+    const loc = currentLocale();
+    loadMessages(loc)
       .then((messages) => {
         if (!alive) return;
         setErrorMessages(messages);
+        setErrorLocale(loc);
         setDictVersion((v) => v + 1);
       })
       .catch(() => {

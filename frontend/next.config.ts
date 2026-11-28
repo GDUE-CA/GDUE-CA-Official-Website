@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 /**
@@ -15,29 +16,54 @@ import path from "node:path";
 /** 后端地址（仅服务端使用，不暴露给浏览器） */
 const BACKEND_URL = (process.env.BACKEND_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
 
+/** 本机非回环网卡地址（IPv4 + IPv6）：dev 跨源白名单用，避免写死内网拓扑 */
+function localInterfaceHosts(): string[] {
+  try {
+    const hosts: string[] = [];
+    for (const list of Object.values(os.networkInterfaces())) {
+      for (const net of list ?? []) {
+        if (!net.internal) hosts.push(net.address);
+      }
+    }
+    return hosts;
+  } catch {
+    return [];
+  }
+}
+
 /**
  * 跨域直连后端（NEXT_PUBLIC_API_BASE_URL）且 Cookie 为 SameSite=Strict 时，
- * 只有同一注册域的子域能携带会话。构建期给出显式警告，避免"登录成功但立刻 401"。
+ * 只有同一注册域的子域能携带会话。生产构建直接失败（审计项 P2-07），
+ * 避免运维误配后"登录成功但立刻 401"；dev 仅告警。
  */
+function assertSameSiteApiBase(apiBase: string, siteUrl: string): void {
+  let api: URL;
+  let site: URL;
+  try {
+    api = new URL(apiBase);
+    site = new URL(siteUrl);
+  } catch {
+    console.warn("[config] NEXT_PUBLIC_SITE_URL / NEXT_PUBLIC_API_BASE_URL 不是合法 URL，跳过跨域检查");
+    return;
+  }
+  const registrable = (h: string) => h.split(".").slice(-2).join(".");
+  if (api.hostname === site.hostname) return;
+  if (registrable(api.hostname) === registrable(site.hostname)) return;
+
+  const msg =
+    `NEXT_PUBLIC_API_BASE_URL (${api.hostname}) 与站点 (${site.hostname}) 跨注册域：` +
+    "SameSite=Strict 会让浏览器不发送会话 Cookie（表现为登录后立刻 401），" +
+    "且绕过同源反代的限流与审计。请改用同源 /api 反代，或部署在同一注册域。";
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(`[config] ${msg}`);
+  }
+  console.warn(`[config] ${msg}`);
+}
+
 {
   const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "";
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "";
-  if (apiBase && siteUrl) {
-    try {
-      const a = new URL(apiBase).hostname;
-      const s = new URL(siteUrl).hostname;
-      const registrable = (h: string) => h.split(".").slice(-2).join(".");
-      if (a !== s && registrable(a) !== registrable(s)) {
-        console.warn(
-          `[config] NEXT_PUBLIC_API_BASE_URL (${a}) 与站点 (${s}) 不同站；` +
-            "SameSite=Strict 会导致浏览器不发送会话 Cookie。" +
-            "请使用同源 /api 反代，或在同一注册域下部署并评估 COOKIE_SAMESITE=none。"
-        );
-      }
-    } catch {
-      console.warn("[config] NEXT_PUBLIC_SITE_URL / NEXT_PUBLIC_API_BASE_URL 不是合法 URL，跳过跨域检查");
-    }
-  }
+  if (apiBase && siteUrl) assertSameSiteApiBase(apiBase, siteUrl);
 }
 
 /** i18n 语言文件目录（只读扫描，生成由 scripts/generate-locales.mjs 负责） */
@@ -79,11 +105,12 @@ const nextConfig: NextConfig = {
   // dev 服务器跨源白名单（仅 development 生效）：
   // Next 16 默认只允许 localhost 访问 HMR websocket 与跨源资源，
   // 用回环 IP / 局域网 IP / 域名访问时客户端运行时会被阻塞 → 页面停留在 SSR 初始态（白屏无文字）。
-  // 本机网卡 IP / 隧道地址一律通过 DEV_ALLOWED_ORIGINS 环境变量追加（逗号分隔），
-  // 禁止把开发机内网拓扑提交进仓库。
+  // 本机网卡地址在运行时枚举（IPv4 + IPv6），不把开发机内网拓扑写死进仓库；
+  // 隧道域名 / 额外来源用 DEV_ALLOWED_ORIGINS 追加（逗号分隔）。
   allowedDevOrigins: [
     "127.0.0.1",
     "localhost",
+    ...localInterfaceHosts(),
     ...(process.env.DEV_ALLOWED_ORIGINS?.split(",")
       .map((s) => s.trim())
       .filter(Boolean) ?? []),
@@ -129,14 +156,8 @@ const nextConfig: NextConfig = {
 
   // 图片优化配置
   images: {
-    remotePatterns: [
-      // 仅占位图用途：限定路径前缀，避免图片优化端点被当作任意外部资源代理
-      {
-        protocol: "https",
-        hostname: "images.unsplash.com",
-        pathname: "/photo-**",
-      },
-    ],
+    // 外链一律不代理（审计项 P2-06）：需要外部图片时先下载到 /api/media 再同源引用
+    remotePatterns: [],
     // 允许的图片质量
     qualities: [50, 75, 100],
   },

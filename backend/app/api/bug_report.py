@@ -16,7 +16,7 @@ from app.core.permissions import require_permission
 from app.core.rate_limit import rate_limit
 from app.db.models import AuditLog, BugReport
 from app.db.session import get_db
-from app.schemas.bug import BugReportCreate, BugReportOut
+from app.schemas.bug import BugBatchUpdate, BugReportCreate, BugReportOut
 from app.schemas.common import SubmitReceiptOut
 from app.utils.translator import detect_lang
 
@@ -48,11 +48,6 @@ async def _unique_bug_receipt_code(db: AsyncSession) -> str:
         if not exists.scalar_one_or_none():
             return code
     return _bug_receipt_code("".join(secrets.choice(_SAFE_ALPHABET) for _ in range(4)))
-
-
-class BugBatchUpdate(BaseModel):
-    ids: list[int]
-    resolved: bool
 
 
 def _launch_bug_receipt_email(to: str, receipt_code: str) -> None:

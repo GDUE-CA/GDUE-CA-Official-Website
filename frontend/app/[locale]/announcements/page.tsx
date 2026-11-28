@@ -47,31 +47,39 @@ export default async function AnnouncementsListPage({
         </p>
       </PageHeader>
 
-      <section className="container mx-auto max-w-5xl px-5 sm:px-6 lg:px-8 py-12 md:py-[72px]">
+      <section className="page-shell page-section">
         {items.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 py-16 text-center text-muted-foreground">
+          <div className="glass-soft flex flex-col items-center gap-3 rounded-2xl py-16 text-center text-muted-foreground">
             <FileText className="h-10 w-10 opacity-40" aria-hidden="true" />
             <p className="text-sm">{dict.announcements.empty}</p>
           </div>
         ) : (
           <ul className="flex flex-col gap-3">
-            {items.map((a) => (
+            {items.map((a, i) => (
               <li key={a.id}>
                 <Link
                   href={`/${locale}/announcements/${a.id}`}
-                  className="group block rounded-xl border border-border bg-card p-5 md:p-6 transition-colors hover:border-primary/50 hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="glass-panel card-interactive group flex items-start gap-4 p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:gap-6 md:p-6"
                 >
-                  <time className="font-mono text-xs text-muted-foreground">
-                    <FormattedUserActionTime utcIso={a.start_at ?? a.created_at} />
-                  </time>
-                  <h2 className="mt-2 text-lg md:text-xl font-semibold leading-snug group-hover:text-primary transition-colors">
-                    {a.title}
-                  </h2>
-                  {markdownExcerpt(a.content) && (
-                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground line-clamp-2">
-                      {markdownExcerpt(a.content)}
-                    </p>
-                  )}
+                  <span className="hidden w-8 shrink-0 pt-1 font-mono text-xs text-muted-foreground sm:block">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <time className="font-mono text-xs text-muted-foreground">
+                      <FormattedUserActionTime utcIso={a.start_at ?? a.created_at} />
+                    </time>
+                    <h2 className="mt-2 text-lg font-semibold leading-snug tracking-[-0.01em] transition-colors group-hover:text-signal-text md:text-xl">
+                      {a.title}
+                    </h2>
+                    {markdownExcerpt(a.content) && (
+                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground line-clamp-2">
+                        {markdownExcerpt(a.content)}
+                      </p>
+                    )}
+                  </div>
+                  <span className="hidden pt-1 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 md:block">
+                    →
+                  </span>
                 </Link>
               </li>
             ))}

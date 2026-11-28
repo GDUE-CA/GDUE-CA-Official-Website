@@ -93,7 +93,7 @@ export function register(payload: RegisterRequest) {
 
 /** 注册第一步：向待注册邮箱发送 6 位验证码（邮箱占用时后端显式 400） */
 export function sendRegisterCode(email: string) {
-  return apiFetch<{ ok: boolean; message: string }>("/api/auth/register/send-code", {
+  return apiFetch<{ ok: boolean; message: string; dev_bypass?: boolean }>("/api/auth/register/send-code", {
     method: "POST",
     body: JSON.stringify({ email }),
   });

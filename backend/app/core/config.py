@@ -34,7 +34,12 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     # ---- 服务监听（python run.py 使用） ----
-    HOST: str = "127.0.0.1"
+    # 留空 = 按环境自动选择（推荐）：
+    #   dev  → "::"，IPv4 + IPv6 双栈全接口，手机 / 局域网其他机器可直接联调
+    #   prod → "127.0.0.1"，只监听回环：公网 IPv4 / IPv6 在 TCP 层不可达，
+    #          对外入口只能是 Nginx / Caddy 反代 + 域名
+    # 显式赋值可覆盖；prod 下绑定非回环地址会被 run.py 拒绝（见 ALLOW_NONLOOPBACK_BIND）
+    HOST: str = ""
     PORT: int = 8000
 
     # ---- 运行环境（仅 dev / prod 两个值） ----
@@ -76,6 +81,18 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
     # text：人读友好的单行文本；json：一行一个 JSON，便于日志系统采集
     LOG_FORMAT: str = "text"
+    # ANSI 配色：auto（终端才上色，遵守 NO_COLOR）/ always / never；JSON 格式恒为无色
+    LOG_COLOR: str = "auto"
+    # 日志语言：auto（跟随机器系统语言，识别不到时用站点默认语言）/ zh / en；
+    # 后台「系统设置 · 日志语言」优先级更高，可在不改环境变量的情况下切到中文 / English
+    LOG_LANG: str = "auto"
+    # 日志时间戳时区（IANA，如 Asia/Shanghai）；留空 = 站点默认时区 → Asia/Shanghai
+    LOG_TIMEZONE: str = ""
+    # 时间戳展示模式：local（默认，按站点时区显示并标注偏移，如 +08:00 CST）/ utc（显示 UTC-Z）
+    # JSON 格式恒以 UTC-Z 归档，另附 ts_local 供本地阅读
+    LOG_TIME_MODE: str = "local"
+    # 文本模式 request id 展示：short（前 8 位，省宽度）/ full（完整 32 位，便于全链路 grep）
+    LOG_REQUEST_ID: str = "short"
 
     # ---- API 文档（生产环境建议关闭，减少暴露面） ----
     ENABLE_API_DOCS: bool = False
@@ -156,6 +173,14 @@ class Settings(BaseSettings):
         return self.ENVIRONMENT.strip().lower() == "dev"
 
     @property
+    def bind_host(self) -> str:
+        """实际监听地址：显式 HOST 优先，否则 dev 双栈全接口 / prod 仅回环。"""
+        explicit = self.HOST.strip()
+        if explicit:
+            return explicit
+        return "::" if self.is_dev else "127.0.0.1"
+
+    @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip() and o.strip() != "*"]
 
@@ -191,6 +216,14 @@ def get_settings() -> Settings:
     settings = Settings()
     # 首次加载配置时即初始化统一日志，保证启动阶段（含下面的密钥告警）也是统一格式
     from app.core.log import setup_logging
-    setup_logging(settings.LOG_LEVEL, settings.LOG_FORMAT)
+    setup_logging(
+        settings.LOG_LEVEL,
+        settings.LOG_FORMAT,
+        color=settings.LOG_COLOR,
+        lang=settings.LOG_LANG,
+        timezone=settings.LOG_TIMEZONE,
+        time_mode=settings.LOG_TIME_MODE,
+        reqid=settings.LOG_REQUEST_ID,
+    )
     _ensure_jwt_secret(settings)
     return settings

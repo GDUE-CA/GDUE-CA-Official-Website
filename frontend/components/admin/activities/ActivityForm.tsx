@@ -5,7 +5,7 @@
  *
  * 规范校验：名称/描述/分类/报名起止必填，人数上限为 ≥0 整数，截止须晚于开始。
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
 import { useI18n } from "@/i18n/provider";
 import { utcToLocalInput } from "@/lib/utils";
@@ -17,7 +17,8 @@ import {
   createActivity,
   updateActivity,
 } from "@/lib/api/activities";
-import type { Activity, ActivityStatus } from "@/types/api";
+import { adminListActivityCategories } from "@/lib/api/activity-categories";
+import type { Activity, ActivityCategory, ActivityStatus } from "@/types/api";
 import { useServerFieldErrors } from "@/lib/hooks/useServerFieldErrors";
 import { FieldError } from "@/components/ui/field-error";
 
@@ -48,6 +49,24 @@ export function ActivityForm({
   const [description, setDescription] = useState(initial?.description ?? "");
   const [content, setContent] = useState(initial?.content ?? "");
   const [category, setCategory] = useState(initial?.category ?? "");
+  const [categories, setCategories] = useState<ActivityCategory[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    adminListActivityCategories()
+      .then((result) => {
+        if (alive) setCategories(result.items);
+      })
+      .catch(() => {
+        if (alive) setCategories([]);
+      })
+      .finally(() => {
+        if (alive) setCategoriesLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [registerStart, setRegisterStart] = useState(
     initial?.register_start ? utcToLocalInput(initial.register_start) : ""
   );
@@ -148,6 +167,23 @@ export function ActivityForm({
     }
   }
 
+  // 已保存的历史分类即使未登记为新标签，也要在下拉里保留，避免编辑旧活动时丢失原值。
+  const categoryOptions = categories.some((item) => item.slug === category) || !category
+    ? categories
+    : [
+        {
+          id: -1,
+          slug: category,
+          name_zh: category,
+          name_en: category,
+          sort_order: -1,
+          enabled: false,
+          created_at: "",
+          updated_at: "",
+        },
+        ...categories,
+      ];
+
   return (
     <form onSubmit={handleSubmit} className="space-y-4" {...fieldErrors.rootProps}>
       <div className="space-y-2" data-field="title">
@@ -175,13 +211,22 @@ export function ActivityForm({
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2" data-field="category">
           <Label htmlFor="category">{t("admin.activities.category")}</Label>
-          <Input
+          <select
             id="category"
             aria-invalid={!!fe.category}
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            placeholder={t("admin.activities.categoryPlaceholder")}
-          />
+            disabled={categoriesLoading}
+            className="flex h-10 w-full rounded-xl border border-border/70 bg-card/70 px-3 text-sm backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+          >
+            <option value="">{t("admin.activities.categorySelect")}</option>
+            {categoryOptions.map((item) => (
+              <option key={item.slug} value={item.slug}>
+                {item.name_zh} / {item.name_en}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-muted-foreground">{t("admin.activities.categoryHint")}</p>
           <FieldError>{fe.category}</FieldError>
         </div>
         <div className="space-y-2" data-field="max_participants">

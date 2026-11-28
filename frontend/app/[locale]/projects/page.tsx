@@ -34,7 +34,7 @@ export default async function ProjectsPage({
         subtitle={dict.projects.subtitle}
         transitionName="page-title-projects"
       />
-      <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16">
+      <div className="page-shell page-section">
         <ProjectList projects={projects} techStacks={techStacks} years={years} />
       </div>
     </DirectionalTransition>

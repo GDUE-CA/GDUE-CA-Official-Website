@@ -114,7 +114,7 @@ export function UserMenu() {
     return (
       <HoverCard openDelay={250} closeDelay={200}>
         <HoverCardTrigger asChild>
-          <Button asChild size="sm" variant="outline">
+          <Button asChild variant="outline" className="h-11 px-5 text-sm">
             <Link href={lp("/login")}>{t("nav.login")}</Link>
           </Button>
         </HoverCardTrigger>

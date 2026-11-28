@@ -38,10 +38,10 @@ import { submitRegistration } from "@/lib/api/register";
 import { applyServerErrors } from "@/lib/api/formErrors";
 import { ReceiptPanel } from "@/components/shared/ReceiptPanel";
 import type { Activity } from "@/types/api";
-import { COUNTRY_OPTIONS, PHONE_RULES } from "./phoneRules";
+import { countryOptions, PHONE_RULES } from "./phoneRules";
 
 export function EventJoinForm() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [submitted, setSubmitted] = useState(false);
   const [receiptCode, setReceiptCode] = useState<string | null>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -261,7 +261,7 @@ export function EventJoinForm() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {COUNTRY_OPTIONS.map((opt) => (
+                      {countryOptions(locale).map((opt) => (
                         <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
                       ))}
                     </SelectContent>

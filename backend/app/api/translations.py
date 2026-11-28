@@ -1,27 +1,13 @@
 """表单内容自动翻译接口：管理员批量翻译报名/Bug 文本到自己的显示语言。"""
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import Role, require_role
 from app.db.session import get_db
+from app.schemas.translation import MAX_ITEMS, MAX_TEXT_LEN, BatchRequest
 from app.utils.translator import detect_lang, translate_text
 
 router = APIRouter(prefix="/api/translations", tags=["translations"])
-
-MAX_ITEMS = 40
-MAX_TEXT_LEN = 2000
-
-
-class BatchItem(BaseModel):
-    key: str = Field(min_length=1, max_length=128)
-    text: str = Field(min_length=1, max_length=MAX_TEXT_LEN)
-    source_lang: str | None = None
-
-
-class BatchRequest(BaseModel):
-    items: list[BatchItem] = Field(max_length=MAX_ITEMS)
-    target_lang: str
 
 
 @router.post("/batch")

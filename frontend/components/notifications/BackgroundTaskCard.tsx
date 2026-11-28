@@ -4,9 +4,10 @@
  * BackgroundTaskCard —— 后台异步任务通知卡片（悬浮弹窗与通知中心共用，数据同源）
  *
  * 展示规则（规范硬性约束）：
- * - 进行中：蓝色进度条 + 「当前：{message} ({progress}%)」；
+ * - 进行中：黄色警示语义 + 黄色进度条 + 「当前：{message} ({progress}%)」；
  * - 成功：绿色，展示输出路径 + 「跳转到备份文件列表」按钮（数据库维护卡片锚点）；
  * - 失败：红色，完整错误文本 + 「复制错误日志」按钮；
+ * - 状态统一为绿 / 黄 / 红三色，不再引入第四种蓝色；
  * - 完成/失败后不自动消失，用户手动点 X 关闭（dismiss）。
  */
 import { useState } from "react";
@@ -68,6 +69,7 @@ export function BackgroundTaskCard({
     <div
       className={cn(
         "rounded-lg border bg-background p-3 shadow-sm",
+        running && "border-amber-500/40",
         success && "border-green-500/40",
         failed && "border-destructive/40"
       )}
@@ -75,7 +77,7 @@ export function BackgroundTaskCard({
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           {running && (
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" aria-hidden />
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-amber-600 dark:text-amber-400" aria-hidden />
           )}
           {success && (
             <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" aria-hidden />
@@ -89,7 +91,7 @@ export function BackgroundTaskCard({
           <span
             className={cn(
               "rounded-full px-1.5 py-0.5 text-[10px] font-medium",
-              running && "bg-primary/10 text-primary",
+              running && "bg-amber-500/10 text-amber-600 dark:text-amber-400",
               success && "bg-green-500/10 text-green-600",
               failed && "bg-destructive/10 text-destructive"
             )}
@@ -108,12 +110,12 @@ export function BackgroundTaskCard({
         </div>
       </div>
 
-      {/* 进度条：进行中蓝色 / 成功绿色 / 失败红色（失败保持当前进度） */}
+      {/* 进度条：进行中黄色 / 成功绿色 / 失败红色（失败保持当前进度） */}
       <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
           className={cn(
             "h-full rounded-full transition-[width] duration-300",
-            running && "bg-primary",
+            running && "bg-amber-500",
             success && "bg-green-500",
             failed && "bg-destructive"
           )}

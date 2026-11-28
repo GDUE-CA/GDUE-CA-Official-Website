@@ -5,8 +5,8 @@ import { cn } from "@/lib/utils";
  * Card 组件 - shadcn/ui 风格
  * 包含 Card、CardHeader、CardTitle、CardDescription、CardContent、CardFooter
  *
- * UI 规范（§7-1/§7-3）：圆角 12px（rounded-xl）；内部 padding 20px（p-5）；
- * 禁止实体硬 border 实线——层级依靠阴影；暗色模式仅允许极淡半透明边框。
+ * V0.7：全站统一玻璃材质（.glass-panel）。圆角 18px、内部 padding 20px；
+ * 层级依靠阴影与半透明，不再使用实线硬边框；暗色自动切换深灰玻璃。
  */
 const Card = React.forwardRef<
   HTMLDivElement,
@@ -14,10 +14,7 @@ const Card = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn(
-      "rounded-xl bg-card text-card-foreground shadow-sm dark:border dark:border-border/50",
-      className
-    )}
+    className={cn("glass-panel text-card-foreground", className)}
     {...props}
   />
 ));

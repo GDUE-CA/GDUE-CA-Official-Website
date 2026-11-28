@@ -156,7 +156,7 @@ export function hasPermission(
   overrides: PermissionOverrides | null | undefined,
   module: PermissionModule,
   action: PermissionAction,
-  defaults?: Record<string, string[]> | null,
+  defaults?: Record<string, Record<string, string[]>> | null,
   rolePermissions?: Record<string, string[]> | null
 ): boolean {
   if (role === "super_admin") return true;

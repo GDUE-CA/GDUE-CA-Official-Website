@@ -11,6 +11,7 @@
  * 现统一收敛到本 Hook。
  */
 import { useCallback, useEffect, useState } from "react";
+import { applyThemeMode } from "@/lib/theme";
 
 export type Theme = "light" | "dark";
 
@@ -54,8 +55,8 @@ export function useTheme() {
 
   const setTheme = useCallback((next: Theme) => {
     setThemeState(next);
-    applyThemeToDocument(next);
-    window.localStorage.setItem(THEME_KEY, next);
+    // 统一走 applyThemeMode：写入存储 + View Transition 交叉淡入，避免硬切
+    applyThemeMode(next);
   }, []);
 
   return { theme, mounted, setTheme };

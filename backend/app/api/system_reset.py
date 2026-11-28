@@ -9,7 +9,7 @@ POST /api/admin/system/reset：提交系统重置异步任务。
   会话全失效、进度与结果写入 background_tasks（通知中心同源可见）。
 """
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, Field
+from app.schemas.system import SystemResetRequest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,8 +29,6 @@ router = APIRouter(prefix="/api/admin/system", tags=["system-reset"])
 CONFIRM_TEXT = "I confirm system reset"
 
 
-class SystemResetRequest(BaseModel):
-    confirm_text: str = Field(min_length=1, max_length=128)
 
 
 @router.post("/reset")

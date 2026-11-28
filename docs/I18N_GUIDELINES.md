@@ -8,26 +8,31 @@
 
 ## 1. 语种白名单（锁定，禁止新增）
 
-全站 UI 界面语言严格锁定以下 **13 门**（前后端一致，新增语言需先修订本规范）：
+全站 UI 界面语言严格锁定以下 **13 门**（前后端一致，新增/删除语言必须同时修订本规范与前后端白名单，否则构建与启动会直接失败）：
 
 | # | locale（URL 小写） | 语言 | 基准角色 |
 |---|---|---|---|
 | 1 | `zh-cn` | 简体中文（中国大陆） | **第一基准**（key 基准、校验基准） |
-| 2 | `zh-hk` | 繁體中文（香港） | 变体基准 |
+| 2 | `zh-hk` | 繁體中文（香港） | 变体基准（澳门回退到此处） |
 | 3 | `zh-mo` | 繁體中文（澳門） | 缺词条回退 `zh-hk` |
 | 4 | `zh-tw` | 繁體中文（台灣） | 变体基准 |
-| 5 | `ja-jp` | 日本語 | — |
-| 6 | `ko-kr` | 한국어 | — |
-| 7 | `en-gb` | British English | **第二基准**（英文基准，独立维护） |
-| 8 | `en-us` | American English | 缺词条回退 `en-gb` |
-| 9 | `es-es` | Español | — |
-| 10 | `fr-fr` | Français | — |
-| 11 | `de-de` | Deutsch | — |
-| 12 | `pt-pt` | Português | — |
-| 13 | `it-it` | Italiano | — |
+| 5 | `ja-jp` | 日本語 | 缺词条兜底 `zh-cn` |
+| 6 | `ko-kr` | 한국어 | 缺词条兜底 `zh-cn` |
+| 7 | `de-de` | Deutsch | 缺词条兜底 `en-gb` |
+| 8 | `en-gb` | British English | **第二基准**（英文基准，独立维护） |
+| 9 | `en-us` | American English | 缺词条回退 `en-gb` |
+| 10 | `es-es` | Español | 缺词条兜底 `en-gb` |
+| 11 | `fr-fr` | Français | 缺词条兜底 `en-gb` |
+| 12 | `it-it` | Italiano | 缺词条兜底 `en-gb` |
+| 13 | `pt-pt` | Português | 缺词条兜底 `en-gb` |
 
-- 单一来源：前端 `lib/i18n.ts` 的 `LOCALE_LIST`（顺序与下拉菜单标签即规格定稿）；后端 `app/core/locales.py` 的 `SUPPORTED_LOCALES`。两处必须同步修改。
-- 语言文件位于 `frontend/i18n/messages/{locale}.json`，文件名与 locale 一致；新增/删除文件后重启 dev 自动更新路由白名单。
+**菜单顺序即上表顺序（规格定稿）**：东亚组按 `zh-cn → zh-hk → zh-mo → zh-tw → ja-jp → ko-kr`；
+欧美组按语言代码字母序 `de-de → en-gb → en-us → es-es → fr-fr → it-it → pt-pt`。
+前端 `LOCALE_LIST`、后端 `SUPPORTED_LOCALES`、初始化向导默认语言下拉三处顺序必须一致。
+
+- 单一来源：前端 `lib/i18n.ts` 的 `LOCALE_LIST`；后端 `app/integrations/locales.py` 的 `SUPPORTED_LOCALES`（`app/core/locales.py` 只是兼容 shim）。三处（含 `frontend/app/admin/setup/page.tsx` 的 `LOCALE_OPTIONS`）必须同步修改。
+- **白名单硬锁**：`scripts/generate-locales.mjs` 与 `scripts/check-i18n-keys.mjs` 会校验 `messages/*.json` 集合恰好等于 13 门，多一个或少一个都直接失败；后端 `SUPPORTED_LOCALES` 在导入期做集合并集断言，误改会 `RuntimeError`。
+- 语言文件位于 `frontend/i18n/messages/{locale}.json`，文件名与 locale 一致；新增文件必须先过白名单校验，否则 `predev`/`prebuild` 会中止。
 - **本版本不支持 RTL**（13 语种均为 LTR）；未来引入 ar/he/fa 等语言时需同步 `<html dir="rtl">` 并复核样式镜像。
 
 ---
@@ -150,6 +155,36 @@
 ### 5.3 key 一致性校验
 
 `frontend/scripts/check-i18n-keys.mjs` 以 `zh-cn.json` 为基准扫描全部语言文件，key 集合不一致（缺失/多余）时输出构建警告（不中断构建）。非基准语言未同步骨架时，缺失 key 在运行时由回退链兜底到基准文案，行为正确；该脚本同时充当**待翻译清单**——翻译填充前先跑一遍，按警告中的缺失 key 清单逐语言补齐。
+
+### 5.4 术语真值表与「不许简转繁」
+
+`frontend/i18n/glossary.json` 是界面术语真值表：同一概念在 13 个 locale 的标准写法。**禁止把简体词条直接做字形转换充当繁体译文**——香港、澳门、台湾三地的用词并不相同，例如：
+
+| 概念 | zh-cn | 香港 | 澳門 | 台灣 |
+|---|---|---|---|---|
+| 账号 | 账号 | 帳戶 | 帳戶 | 帳號 |
+| 网络 | 网络 | 網絡 | 網絡 | 網路 |
+| 软件 | 软件 | 軟件 | 軟件 | 軟體 |
+| 数据 | 数据 | 數據 | 數據 | 資料 |
+| 文件 | 文件 | 檔案 | 檔案 | 檔案 |
+| 上传 | 上传 | 上載 | 上載 | 上傳 |
+| 手机端 | 移动端 | 流動版 | 流動版 | 行動版 |
+| 邮件 | 邮件 | 電郵 | 電郵 | 電子郵件 |
+
+港澳两地界面术语同源（个别生活用语有别，IT 词从港），台湾自成一套。`scripts/apply-glossary.mjs` 按术语表做**定向替换**（先处理「文件夾/數據庫/電子郵件」这类复合词，避免过度替换），用于把历史遗留的混用文案归一；新增词条一律按术语表手写，不跑转换器。
+
+### 5.5 翻译批次流程
+
+大批量补译走「批次文件 + 合并器」，不要直接手改大 JSON：
+
+```bash
+# 1) 导出某语种缺口清单（含 zh-cn / en-gb 双源）
+# 2) 把译文写成批次文件：{ locale, batch, entries: { "key": "译文" } }
+node scripts/merge-batch.mjs <batch.json>   # 只填空缺，不覆盖已有译文
+node scripts/check-i18n-keys.mjs            # 校验 key / 覆盖率棘轮
+```
+
+合并器会校验三件事：key 必须在 zh-cn 基线内、占位符 `{name}` 必须与基线一致、已存在的译文不覆盖。批次顺序按「访客可见度」：`nav/common → home/about → events/join → auth/account/profile → 其余前台 → setting → admin`。
 
 ---
 

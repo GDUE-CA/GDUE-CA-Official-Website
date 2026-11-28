@@ -1,55 +1,36 @@
-/** 国际区号 + 本地手机号正则规范（与后端 _PHONE_RULES 对齐） */
+/**
+ * 国际区号 + 本地手机号规则（审计项 P2-11：单一真源）
+ *
+ * 正则来自后端 `app/schemas/register.py::_PHONE_RULES`，由
+ * `backend/scripts/export_phone_rules.py` 生成到
+ * `lib/data/phone-rules.generated.json`，CI 会校验两端一致。
+ * 前端只负责「输入体验」的即时提示，最终判定仍在后端。
+ */
+import generated from "@/lib/data/phone-rules.generated.json";
 
-export const PHONE_RULES: Record<string, RegExp> = {
-  "+86": /^1[3-9]\d{9}$/,       // 中国大陆 11 位
-  "+852": /^[5-9]\d{7}$/,       // 中国香港 8 位
-  "+853": /^6\d{7}$/,           // 中国澳门 8 位
-  "+886": /^9\d{8}$/,           // 中国台湾 9 位
-  "+44": /^7[0-9]{9}$/,         // 英国 10 位
-  "+1": /^[2-9]\d{9}$/,         // 美国/加拿大 10 位
-  "+81": /^[7-9]0\d{8}$/,       // 日本 10 位
-  "+82": /^1[016789]\d{8}$/,    // 韩国 10 位
-  "+65": /^[89]\d{7}$/,         // 新加坡 8 位
-  "+61": /^4\d{8}$/,            // 澳大利亚 9 位
-  "+49": /^[15-9]\d{8,10}$/,    // 德国
-  "+33": /^[67]\d{8}$/,         // 法国 9 位
-  "+39": /^3\d{8,9}$/,          // 意大利
-  "+34": /^[67]\d{8}$/,         // 西班牙 9 位
-  "+7": /^9\d{9}$/,             // 俄罗斯 10 位
-  "+91": /^[6-9]\d{9}$/,        // 印度 10 位
-  "+60": /^1[1-9]\d{7,8}$/,     // 马来西亚
-  "+63": /^9\d{9}$/,            // 菲律宾 10 位
-  "+66": /^[6-9]\d{7,8}$/,      // 泰国
-  "+84": /^[3-9]\d{7,8}$/,      // 越南
-  "+62": /^8\d{7,11}$/,         // 印尼
-  "+64": /^2[0-9]{6,8}$/,       // 新西兰
-  "+55": /^[1-9]\d{8,10}$/,     // 巴西
-  "+52": /^[1-9]\d{9}$/,        // 墨西哥 10 位
-};
+interface GeneratedRule {
+  cc: string;
+  iso: string;
+  pattern: string;
+}
 
-export const COUNTRY_OPTIONS: { value: string; label: string }[] = [
-  { value: "+86", label: "中国大陆 +86" },
-  { value: "+852", label: "中国香港 +852" },
-  { value: "+853", label: "中国澳门 +853" },
-  { value: "+886", label: "中国台湾 +886" },
-  { value: "+44", label: "英国 +44" },
-  { value: "+1", label: "美国/加拿大 +1" },
-  { value: "+81", label: "日本 +81" },
-  { value: "+82", label: "韩国 +82" },
-  { value: "+65", label: "新加坡 +65" },
-  { value: "+61", label: "澳大利亚 +61" },
-  { value: "+49", label: "德国 +49" },
-  { value: "+33", label: "法国 +33" },
-  { value: "+39", label: "意大利 +39" },
-  { value: "+34", label: "西班牙 +34" },
-  { value: "+7", label: "俄罗斯 +7" },
-  { value: "+91", label: "印度 +91" },
-  { value: "+60", label: "马来西亚 +60" },
-  { value: "+63", label: "菲律宾 +63" },
-  { value: "+66", label: "泰国 +66" },
-  { value: "+84", label: "越南 +84" },
-  { value: "+62", label: "印尼 +62" },
-  { value: "+64", label: "新西兰 +64" },
-  { value: "+55", label: "巴西 +55" },
-  { value: "+52", label: "墨西哥 +52" },
-];
+export const PHONE_RULES: Record<string, RegExp> = Object.fromEntries(
+  (generated.rules as GeneratedRule[]).map((r) => [r.cc, new RegExp(r.pattern)]),
+);
+
+/**
+ * 区号下拉选项：国家名按当前界面语言由 Intl.DisplayNames 生成，
+ * 不再硬编码「中国大陆 +86」这类中文标签（审计项 P2-14 同类修正）。
+ */
+export function countryOptions(locale: string): { value: string; label: string }[] {
+  let display: Intl.DisplayNames | null = null;
+  try {
+    display = new Intl.DisplayNames([locale], { type: "region" });
+  } catch {
+    display = null;
+  }
+  return (generated.rules as GeneratedRule[]).map((r) => ({
+    value: r.cc,
+    label: `${display?.of(r.iso) ?? r.iso} ${r.cc}`,
+  }));
+}

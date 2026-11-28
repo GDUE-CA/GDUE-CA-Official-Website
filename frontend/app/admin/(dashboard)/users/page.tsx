@@ -18,18 +18,27 @@ import ShieldCheck from "@/assets/icons/status/shield-check.svg";
 import Shield from "@/assets/icons/status/shield.svg";
 import UserPen from "@/assets/icons/user/user-pen.svg";
 import UserRound from "@/assets/icons/user/user-round.svg";
-import X from "@/assets/icons/action/x.svg";
 import KeyRound from "@/assets/icons/status/key-round.svg";
 import SlidersHorizontal from "@/assets/icons/action/sliders-horizontal.svg";
 import IdCard from "@/assets/icons/status/id-card.svg";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
 import {
-  Card,
-  CardContent,
-} from "@/components/ui/card";
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  SelectControl,
+  SettingsRow,
+  SettingsSection,
+  Switch,
+  TextFieldRow,
+} from "@/components/ui/hig";
+import { AdminPageHeader } from "@/components/admin/shared/AdminPageHeader";
 import {
   listUsers,
   batchUpdateUsers,
@@ -57,7 +66,7 @@ export default function UsersPage() {
 
   const [filters, setFilters] = useState<UserFilters>({ q: "", role: "all", active: "all" });
   const [createOpen, setCreateOpen] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editTarget, setEditTarget] = useState<AdminUser | null>(null);
   const [editForm, setEditForm] = useState<UserUpdatePayload>({});
   // 自定义角色组选项（仅 super_admin 加载，用于行内编辑分配）
   const [customRoles, setCustomRoles] = useState<CustomRoleDef[]>([]);
@@ -126,7 +135,7 @@ export default function UsersPage() {
   }, [filters]);
 
   function startEdit(u: AdminUser) {
-    setEditingId(u.id);
+    setEditTarget(u);
     setEditForm({
       username: u.username,
       real_name: u.real_name,
@@ -141,7 +150,7 @@ export default function UsersPage() {
   }
 
   function cancelEdit() {
-    setEditingId(null);
+    setEditTarget(null);
     setEditForm({});
   }
 
@@ -150,7 +159,7 @@ export default function UsersPage() {
     setError(null);
     try {
       await updateUser(id, editForm);
-      setEditingId(null);
+      setEditTarget(null);
       setEditForm({});
       await load(filters);
     } catch (e) {
@@ -255,25 +264,21 @@ export default function UsersPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-display font-bold">
-            {t("admin.users.title")}
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            {isSuperAdmin
-              ? t("admin.users.subtitleSuper")
-              : t("admin.users.subtitle")}
-          </p>
-        </div>
-        {isSuperAdmin && (
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" />
-            {t("admin.users.create")}
-          </Button>
-        )}
-      </div>
+    <div className="space-y-5">
+      <AdminPageHeader
+        title={t("admin.users.title")}
+        description={
+          isSuperAdmin ? t("admin.users.subtitleSuper") : t("admin.users.subtitle")
+        }
+        actions={
+          isSuperAdmin ? (
+            <Button className="h-11 w-full sm:h-9 sm:w-auto" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4" />
+              {t("admin.users.create")}
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* 筛选栏（可查看全员时显示） */}
       {!loading && users.length > 0 && (
@@ -314,7 +319,7 @@ export default function UsersPage() {
               indeterminate={selection.someSelected && !selection.allSelected}
               onToggleAll={selection.toggleAll}
               onToggleOne={(u) => selection.toggle(u.id)}
-              isRowSelectable={(u) => editingId !== u.id && canToggleActive(u)}
+              isRowSelectable={(u) => canToggleActive(u)}
               selectAllLabel={t("admin.users.batchSelected", { count: selection.selected.size })}
               checkboxAriaLabel={(u) => u.username}
               actionsHeader={t("admin.users.colActions")}
@@ -335,18 +340,9 @@ export default function UsersPage() {
                   key: "username",
                   header: t("admin.users.colDisplayName"),
                   headerClassName: "w-[12%]",
-                  cellClassName: "font-medium truncate",
+                  cellClassName: "truncate font-medium",
                   mobileLabel: t("admin.users.colDisplayName"),
-                  render: (u) =>
-                    editingId === u.id ? (
-                      <Input
-                        value={editForm.username ?? ""}
-                        onChange={(e) => setEditForm({ ...editForm, username: e.target.value })}
-                        className="h-8"
-                      />
-                    ) : (
-                      u.username
-                    ),
+                  render: (u) => u.username,
                 },
                 {
                   key: "real_name",
@@ -354,163 +350,69 @@ export default function UsersPage() {
                   headerClassName: "w-[11%]",
                   cellClassName: "truncate",
                   mobileLabel: t("admin.users.colRealName"),
-                  render: (u) =>
-                    editingId === u.id ? (
-                      <Input
-                        value={editForm.real_name ?? ""}
-                        onChange={(e) => setEditForm({ ...editForm, real_name: e.target.value })}
-                        className="h-8"
-                      />
-                    ) : (
-                      u.real_name
-                    ),
+                  render: (u) => u.real_name,
                 },
                 {
                   key: "student_id",
                   header: t("admin.users.colStudentId"),
                   headerClassName: "w-[11%]",
-                  cellClassName: "font-mono text-xs truncate",
+                  cellClassName: "truncate font-mono text-xs",
                   mobileLabel: t("admin.users.colStudentId"),
                   mobileMono: true,
-                  render: (u) =>
-                    editingId === u.id ? (
-                      <Input
-                        value={editForm.student_id ?? ""}
-                        onChange={(e) => setEditForm({ ...editForm, student_id: e.target.value })}
-                        className="h-8"
-                      />
-                    ) : (
-                      u.student_id
-                    ),
+                  render: (u) => u.student_id,
                 },
                 {
                   key: "phone",
                   header: t("admin.users.colPhone"),
                   headerClassName: "w-[13%]",
-                  cellClassName: "font-mono text-xs truncate",
+                  cellClassName: "truncate font-mono text-xs",
                   mobileLabel: t("admin.users.colPhone"),
                   mobileMono: true,
-                  render: (u) =>
-                    editingId === u.id ? (
-                      <Input
-                        value={editForm.phone ?? ""}
-                        onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
-                        className="h-8"
-                      />
-                    ) : (
-                      u.phone
-                    ),
+                  render: (u) => u.phone,
                 },
                 {
                   key: "email",
                   header: t("admin.users.colEmail"),
                   headerClassName: "w-[15%]",
-                  cellClassName: "text-muted-foreground truncate",
+                  cellClassName: "truncate text-muted-foreground",
                   mobileLabel: t("admin.users.colEmail"),
-                  render: (u) =>
-                    editingId === u.id ? (
-                      <span className="text-muted-foreground text-xs truncate">{u.email}</span>
-                    ) : (
-                      u.email
-                    ),
+                  render: (u) => u.email,
                 },
                 {
                   key: "role",
                   header: t("admin.users.colRole"),
-                  headerClassName: "w-[12%]",
-                  // 角色徽标已在移动端卡片右上角展示，键值区不重复
-                  render: (u) =>
-                    editingId === u.id ? (
-                      isSuperAdmin ? (
-                        <div className="space-y-1">
-                          <select
-                            value={editForm.role ?? "member"}
-                            onChange={(e) =>
-                              setEditForm({ ...editForm, role: e.target.value as AdminRole })
-                            }
-                            className="flex h-8 w-full rounded-md border border-input bg-transparent px-2 py-1 text-xs"
-                          >
-                            {(["super_admin", "admin", "editor", "member"] as AdminRole[]).map(
-                              (r) => (
-                                <option key={r} value={r}>
-                                  {t(`admin.users.roles.${r}`)}
-                                </option>
-                              )
-                            )}
-                          </select>
-                          {/* 自定义角色组（V0.6.3 需求7）：0 = 无 */}
-                          <select
-                            value={editForm.custom_role_id ?? 0}
-                            onChange={(e) =>
-                              setEditForm({
-                                ...editForm,
-                                custom_role_id: Number(e.target.value),
-                              })
-                            }
-                            aria-label={t("admin.users.customRole")}
-                            className="flex h-8 w-full rounded-md border border-input bg-transparent px-2 py-1 text-xs"
-                          >
-                            <option value={0}>{t("admin.users.customRoleNone")}</option>
-                            {customRoles.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      ) : (
-                        roleBadge(u.role)
-                      )
-                    ) : (
-                      <span className="inline-flex flex-wrap items-center gap-1">
-                        {roleBadge(u.role)}
-                        {u.custom_role_name && (
-                          <Badge
-                            variant="outline"
-                            className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400"
-                          >
-                            {u.custom_role_name}
-                          </Badge>
-                        )}
-                      </span>
-                    ),
+                  headerClassName: "w-[14%]",
+                  mobileLabel: t("admin.users.colRole"),
+                  render: (u) => (
+                    <span className="inline-flex flex-wrap items-center gap-1">
+                      {roleBadge(u.role)}
+                      {u.custom_role_name && (
+                        <Badge
+                          variant="outline"
+                          className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400"
+                        >
+                          {u.custom_role_name}
+                        </Badge>
+                      )}
+                    </span>
+                  ),
                 },
                 {
                   key: "status",
                   header: t("admin.users.colStatus"),
-                  headerClassName: "w-[9%]",
+                  headerClassName: "w-[10%]",
                   mobileLabel: t("admin.users.colStatus"),
                   mobileRender: (u) =>
                     u.is_active
                       ? t("admin.users.statusActive")
                       : t("admin.users.statusDisabled"),
                   render: (u) =>
-                    editingId === u.id ? (
-                      <Badge
-                        variant={u.is_active ? "outline" : "secondary"}
-                        className={
-                          u.is_active
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-muted-foreground"
-                        }
-                      >
-                        {u.is_active
-                          ? t("admin.users.statusActive")
-                          : t("admin.users.statusDisabled")}
-                      </Badge>
-                    ) : canToggleActive(u) ? (
-                      <input
-                        type="checkbox"
+                    canToggleActive(u) ? (
+                      <Switch
                         checked={u.is_active}
                         disabled={togglingId === u.id}
-                        onChange={(e) => handleToggleActive(u, e.target.checked)}
-                        className="h-4 w-4 accent-primary cursor-pointer"
-                        aria-label={t("admin.users.colStatus")}
-                        title={
-                          u.is_active
-                            ? t("admin.users.statusActive")
-                            : t("admin.users.statusDisabled")
-                        }
+                        onChange={(next) => handleToggleActive(u, next)}
+                        label={t("admin.users.colStatus")}
                       />
                     ) : (
                       <Badge
@@ -528,80 +430,68 @@ export default function UsersPage() {
                     ),
                 },
               ]}
-              actions={(u) =>
-                editingId === u.id ? (
-                  <>
-                    <Button size="sm" onClick={() => handleSaveEdit(u.id)} disabled={saving}>
-                      {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-                      {t("admin.users.save")}
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={cancelEdit}>
-                      <X className="h-3 w-3" />
-                    </Button>
-                  </>
-                ) : (
-                  <>
+              actions={(u) => (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    asChild
+                    title={t("admin.users.detailBtn")}
+                    aria-label={t("admin.users.detailBtn")}
+                  >
+                    <Link href={`/admin/users/${u.id}`}>
+                      <IdCard className="h-4 w-4" />
+                    </Link>
+                  </Button>
+                  {canEdit(u) && (
                     <Button
                       variant="ghost"
                       size="icon"
-                      asChild
-                      title={t("admin.users.detailBtn")}
-                      aria-label={t("admin.users.detailBtn")}
+                      onClick={() => startEdit(u)}
+                      aria-label={t("admin.users.editBtn")}
                     >
-                      <Link href={`/admin/users/${u.id}`}>
-                        <IdCard className="h-4 w-4" />
-                      </Link>
+                      <Pencil className="h-4 w-4" />
                     </Button>
-                    {canEdit(u) && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => startEdit(u)}
-                        aria-label="edit"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                    )}
-                    {canPerm(u) && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setPermTarget(u)}
-                        title={t("admin.users.permBtn")}
-                        aria-label={t("admin.users.permBtn")}
-                      >
-                        <SlidersHorizontal className="h-4 w-4" />
-                      </Button>
-                    )}
-                    {canResetPwd(u) && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setResetTarget(u)}
-                        title={t("admin.users.resetPwdBtn")}
-                        aria-label={t("admin.users.resetPwdBtn")}
-                      >
-                        <KeyRound className="h-4 w-4" />
-                      </Button>
-                    )}
-                    {canDelete(u) && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(u.id)}
-                        disabled={deletingId === u.id}
-                        aria-label="delete"
-                      >
-                        {deletingId === u.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        )}
-                      </Button>
-                    )}
-                  </>
-                )
-              }
+                  )}
+                  {canPerm(u) && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setPermTarget(u)}
+                      title={t("admin.users.permBtn")}
+                      aria-label={t("admin.users.permBtn")}
+                    >
+                      <SlidersHorizontal className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {canResetPwd(u) && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setResetTarget(u)}
+                      title={t("admin.users.resetPwdBtn")}
+                      aria-label={t("admin.users.resetPwdBtn")}
+                    >
+                      <KeyRound className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {canDelete(u) && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleDelete(u.id)}
+                      disabled={deletingId === u.id}
+                      aria-label="delete"
+                    >
+                      {deletingId === u.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      )}
+                    </Button>
+                  )}
+                </>
+              )}
             />
           </CardContent>
         </Card>
@@ -637,6 +527,110 @@ export default function UsersPage() {
         onOpenChange={(o) => !o && setPermTarget(null)}
         onSaved={() => load(filters)}
       />
+
+      {/* 编辑账号（HIG 分组表单，移动端自动变为底部抽屉） */}
+      <Dialog open={!!editTarget} onOpenChange={(o) => !o && cancelEdit()}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {t("admin.users.editBtn")}
+              {editTarget ? ` · ${editTarget.username}` : ""}
+            </DialogTitle>
+          </DialogHeader>
+          {editTarget && (
+            <SettingsSection>
+              <TextFieldRow
+                id="edit-username"
+                label={t("admin.users.colDisplayName")}
+                value={editForm.username ?? ""}
+                onChange={(v) => setEditForm({ ...editForm, username: v })}
+              />
+              <TextFieldRow
+                id="edit-realname"
+                label={t("admin.users.colRealName")}
+                value={editForm.real_name ?? ""}
+                onChange={(v) => setEditForm({ ...editForm, real_name: v })}
+              />
+              <TextFieldRow
+                id="edit-student"
+                label={t("admin.users.colStudentId")}
+                value={editForm.student_id ?? ""}
+                onChange={(v) => setEditForm({ ...editForm, student_id: v })}
+              />
+              <TextFieldRow
+                id="edit-phone"
+                label={t("admin.users.colPhone")}
+                value={editForm.phone ?? ""}
+                onChange={(v) => setEditForm({ ...editForm, phone: v })}
+              />
+              {isSuperAdmin && (
+                <>
+                  <SettingsRow
+                    label={t("admin.users.colRole")}
+                    control={
+                      <SelectControl
+                        ariaLabel={t("admin.users.colRole")}
+                        value={editForm.role ?? "member"}
+                        onChange={(v) =>
+                          setEditForm({ ...editForm, role: v as AdminRole })
+                        }
+                        options={(["super_admin", "admin", "editor", "member"] as AdminRole[]).map(
+                          (r) => ({ value: r, label: t(`admin.users.roles.${r}`) })
+                        )}
+                      />
+                    }
+                  />
+                  <SettingsRow
+                    label={t("admin.users.customRole")}
+                    control={
+                      <SelectControl
+                        ariaLabel={t("admin.users.customRole")}
+                        value={String(editForm.custom_role_id ?? 0)}
+                        onChange={(v) =>
+                          setEditForm({ ...editForm, custom_role_id: Number(v) })
+                        }
+                        options={[
+                          { value: "0", label: t("admin.users.customRoleNone") },
+                          ...customRoles.map((c) => ({ value: String(c.id), label: c.name })),
+                        ]}
+                      />
+                    }
+                  />
+                </>
+              )}
+              <SettingsRow
+                label={t("admin.users.colStatus")}
+                control={
+                  <Switch
+                    checked={!!editForm.is_active}
+                    onChange={(next) => setEditForm({ ...editForm, is_active: next })}
+                    label={t("admin.users.colStatus")}
+                  />
+                }
+              />
+            </SettingsSection>
+          )}
+          {error && (
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-[13px] text-destructive">
+              {error}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={cancelEdit} disabled={saving}>
+              {t("admin.users.cancel")}
+            </Button>
+            <Button
+              className="min-w-[88px]"
+              onClick={() => editTarget && handleSaveEdit(editTarget.id)}
+              disabled={saving}
+            >
+              {saving && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+              {t("common.save")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
+

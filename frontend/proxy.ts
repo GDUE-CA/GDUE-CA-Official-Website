@@ -19,6 +19,12 @@ import { handleVerify, riskGuard, VERIFY_PATH } from "@/lib/riskGuard";
  *    - 混合大小写（如 /zh-CN/x）→ 307 归一到全小写规范形式
  *    - 旧 /en 前缀 → 兼容重定向到 /en-us（307）
  *    admin/setting/auth 全部纳入 locale 前缀规则（经 next.config rewrites 内部映射到实际页面路由）
+ *    —— URL 口径（审计 P2-08 的短期收口，长期再迁入 app/[locale]）：
+ *       · 对外唯一规范形态是 /{locale}/admin/**、 /{locale}/setting/**；
+ *       · 物理目录仍是 app/admin、app/setting（固定中文后台），由 next.config rewrites 单向映射，
+ *         不存在第二条对外可分享的 URL；裸 /admin、/setting 一律 301 补 locale 前缀；
+ *       · 混合大小写 locale 段 307 归一到小写，非法 locale 段 301 重拼，避免同一页面多份链接。
+ *       迁移到 app/[locale] 时需保留以上 301/307 语义（旧链接不失效）。
  * 5. 访问风控：按外部 IP 风控结果对风险访客下发人机验证或直接拒绝（见 lib/riskGuard）
  */
 
@@ -170,11 +176,11 @@ function buildCsp(nonce: string, isHttps: boolean): string {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
     // 组件库（Radix / framer-motion）通过 style 属性写动画样式，需允许内联样式
     "style-src 'self' 'unsafe-inline'",
-    // 图片来源收敛到自身、data/blob 与已知占位图/自有域名
-    "img-src 'self' data: blob: https://images.unsplash.com https://*.gdueca.com",
+    // 图片来源收敛到自身、data/blob（外链图床一律不准，需要时走同源 /api/media 中转）
+    "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    // nominatim：个人资料页「自动定位」的逆地理编码（用户主动点击触发）
-    `connect-src 'self' https://nominatim.openstreetmap.org${extra ? ` ${extra}` : ""}${isDev ? " ws: wss:" : ""}`,
+    // connect-src 只放行同源与显式配置的上报域（umami / API base），不再为未使用的第三方开口
+    `connect-src 'self'${extra ? ` ${extra}` : ""}${isDev ? " ws: wss:" : ""}`,
     "object-src 'none'",
     // pdf.js 预览 Worker：同源 Worker 脚本（/pdf/pdf.worker.min.mjs）。
     // script-src 含 strict-dynamic，modern 浏览器会忽略其中的 'self'，

@@ -48,13 +48,13 @@ export function BlogList({ posts, tags }: BlogListProps) {
   return (
     <div>
       {/* 标签筛选 */}
-      <div className="flex flex-wrap gap-2 mb-8">
+      <div className="mb-8 flex flex-wrap gap-2">
         <button
           onClick={() => setSelectedTag("all")}
-          className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+          className={`rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-colors ${
             selectedTag === "all"
-              ? "bg-primary text-primary-foreground"
-              : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              ? "border-transparent bg-gradient-to-r from-sky-500 via-sky-600 to-sky-700 text-white shadow-[0_8px_18px_-12px_hsl(199_94%_48%_/_0.6)]"
+              : "border-border/70 bg-card/55 text-muted-foreground hover:bg-card hover:text-foreground"
           }`}
         >
           {t("common.all")}
@@ -63,10 +63,10 @@ export function BlogList({ posts, tags }: BlogListProps) {
           <button
             key={tag}
             onClick={() => setSelectedTag(tag)}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors inline-flex items-center gap-1 ${
+            className={`inline-flex items-center gap-1 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-colors ${
               selectedTag === tag
-                ? "bg-primary text-primary-foreground"
-                : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                ? "border-transparent bg-gradient-to-r from-sky-500 via-sky-600 to-sky-700 text-white shadow-[0_8px_18px_-12px_hsl(199_94%_48%_/_0.6)]"
+                : "border-border/70 bg-card/55 text-muted-foreground hover:bg-card hover:text-foreground"
             }`}
           >
             <Tag className="h-3 w-3" />
@@ -77,9 +77,9 @@ export function BlogList({ posts, tags }: BlogListProps) {
 
       {/* 文章列表 */}
       {filtered.length === 0 ? (
-        <p className="text-center text-muted-foreground py-12">{t("blog.noResults")}</p>
+        <p className="py-12 text-center text-muted-foreground">{t("blog.noResults")}</p>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
           {filtered.map((post, i) => (
             <motion.div
               key={post.slug}
@@ -87,10 +87,10 @@ export function BlogList({ posts, tags }: BlogListProps) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3, delay: i * 0.05 }}
             >
-              <Link href={`/${locale}/blog/${post.slug}`}>
-                <Card className="h-full hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-pointer">
-                  <CardHeader>
-                    <h3 className="font-semibold text-lg leading-tight mb-1">
+              <Link href={`/${locale}/blog/${post.slug}`} className="block h-full">
+                <Card className="card-interactive h-full cursor-pointer">
+                  <CardHeader className="gap-2">
+                    <h3 className="text-lg font-semibold leading-tight tracking-[-0.01em] md:text-xl">
                       {post.title}
                     </h3>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -102,7 +102,7 @@ export function BlogList({ posts, tags }: BlogListProps) {
                     </div>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-sm text-muted-foreground line-clamp-3 mb-3">
+                    <p className="mb-3 text-sm leading-relaxed text-muted-foreground line-clamp-3">
                       {post.excerpt}
                     </p>
                     <div className="flex flex-wrap gap-1.5 mb-3">

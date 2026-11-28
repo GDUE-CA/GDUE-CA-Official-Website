@@ -87,7 +87,7 @@ export default function MyMemosPage() {
   ];
 
   return (
-    <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-10">
+    <div className="page-shell-sm page-section-tight">
       <h1 className="text-2xl font-display font-bold mb-1">
         {t("profile.tabs.memo")} · {session?.username}
       </h1>

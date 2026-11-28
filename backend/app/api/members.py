@@ -24,6 +24,8 @@ from app.schemas.member import (
     MemberAdminOut,
     MemberBatchUpdate,
     MemberCreate,
+    MemberGroupOut,
+    MemberGroupedOut,
     MemberImportError,
     MemberImportOut,
     MemberOut,
@@ -31,6 +33,12 @@ from app.schemas.member import (
 )
 from app.utils.crud import apply_eq, apply_search, paginate
 from app.utils.export import to_csv, to_vcf, to_xlsx
+from app.services.members import (
+    clean_cell as _clean_cell,
+    filtered_member_stmt as _filtered_member_stmt,
+    parse_intl_cell as _parse_intl_cell,
+    parse_term_cell as _parse_term_cell,
+)
 
 public_router = APIRouter(prefix="/api/members", tags=["members-public"])
 admin_router = APIRouter(prefix="/api/admin/members", tags=["members-admin"])
@@ -117,34 +125,6 @@ async def admin_list_members(
 # 注：必须定义在 /{mid} 之前，否则 "grouped"/"export" 会被当成成员 id
 MEMBER_GROUPED_MAX_ROWS = 2000
 MEMBER_EXPORT_MAX_ROWS = 5000
-
-
-class MemberGroupOut(BaseModel):
-    role_title: str | None
-    members: list[MemberAdminOut]
-
-
-class MemberGroupedOut(BaseModel):
-    role_titles: list[str]
-    groups: list[MemberGroupOut]
-    truncated: bool
-
-
-def _filtered_member_stmt(term, archived, q, role_title):
-    """/grouped 与 /export 共用的过滤条件组装。"""
-    stmt = select(Member)
-    if term:
-        stmt = apply_eq(stmt, Member.term, MemberTerm(term))
-    if archived is not None:
-        stmt = apply_eq(stmt, Member.archived, archived)
-    if role_title is not None:
-        # 空字符串 = 未分组（role_title 为 NULL 或空串）
-        if role_title == "":
-            stmt = stmt.where(Member.role_title.is_(None) | (Member.role_title == ""))
-        else:
-            stmt = apply_eq(stmt, Member.role_title, role_title)
-    stmt = apply_search(stmt, [Member.name, Member.role_title, Member.bio], q)
-    return stmt
 
 
 @admin_router.get("/grouped", response_model=MemberGroupedOut)
@@ -334,37 +314,6 @@ _FIELD_MAXLEN = {
     "department": 64, "major_class": 64, "phone": 32, "wechat": 64,
     "political_status": 32,
 }
-
-
-def _clean_cell(v) -> str | None:
-    if v is None:
-        return None
-    s = str(v).strip().replace("\n", " ")
-    return s or None
-
-
-def _parse_term_cell(v) -> str | None:
-    """届别单元格 → current/former；空为 None（新建默认 current，更新保持原值）；非法抛错。"""
-    s = _clean_cell(v)
-    if s is None:
-        return None
-    if s in ("现任", "current"):
-        return "current"
-    if s in ("往届", "former"):
-        return "former"
-    raise ValueError(f"届别只能填「现任」或「往届」，当前为「{s}」")
-
-
-def _parse_intl_cell(v) -> bool | None:
-    """留学生单元格 → True/False；空为 None（保持默认/原值）；非法抛错。"""
-    s = _clean_cell(v)
-    if s is None:
-        return None
-    if s in ("是", "yes", "YES", "true", "TRUE", "1"):
-        return True
-    if s in ("否", "no", "NO", "false", "FALSE", "0"):
-        return False
-    raise ValueError(f"是否为留学生只能填「是」或「否」，当前为「{s}」")
 
 
 @admin_router.post("/import", response_model=MemberImportOut)

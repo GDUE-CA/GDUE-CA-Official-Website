@@ -10,6 +10,7 @@ class DisplayPreferenceOut(BaseModel):
     color_scheme: str = "system"
     font_scale: float = 1.0
     enable_landscape: bool = True
+    reduce_motion: bool = False
     updated_at: datetime | None = None
 
 
@@ -19,6 +20,7 @@ class DisplayPreferenceUpdate(BaseModel):
     color_scheme: str | None = Field(default=None, pattern="^(light|dark|system)$")
     font_scale: float | None = Field(default=None, ge=0.85, le=1.30)
     enable_landscape: bool | None = None
+    reduce_motion: bool | None = None
 
 
 # ---------- 通知偏好 ----------

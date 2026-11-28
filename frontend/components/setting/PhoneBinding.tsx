@@ -6,7 +6,7 @@
  * 展示当前绑定（脱敏）+ 更新手机号；PUT /api/auth/profile { phone }，
  * 后端 profile.update 写审计日志。手机号同时是账号找回凭证。
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import CheckCircle2 from "@/assets/icons/status/check-circle-2.svg";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
 import Phone from "@/assets/icons/status/phone.svg";
@@ -44,7 +44,7 @@ export function PhoneBinding() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-  const initialRef = useRef("");
+  const [initial, setInitial] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -52,7 +52,7 @@ export function PhoneBinding() {
         const p = await fetchProfile();
         setBoundPhone(p.phone ?? "");
         setPhone(p.phone ?? "");
-        initialRef.current = p.phone ?? "";
+        setInitial(p.phone ?? "");
       } catch (err) {
         setError(err instanceof Error ? err.message : t("common.loadFailed"));
       } finally {
@@ -62,7 +62,7 @@ export function PhoneBinding() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const dirty = phone.trim() !== initialRef.current;
+  const dirty = phone.trim() !== initial;
   const valid = PHONE_RE.test(phone.trim());
 
   useEffect(() => {
@@ -83,7 +83,7 @@ export function PhoneBinding() {
       const updated = await updateProfile({ phone: phone.trim() });
       setBoundPhone(updated.phone ?? "");
       setPhone(updated.phone ?? "");
-      initialRef.current = updated.phone ?? "";
+      setInitial(updated.phone ?? "");
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
     } catch (err) {

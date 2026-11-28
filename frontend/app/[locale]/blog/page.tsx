@@ -61,7 +61,7 @@ export default async function BlogPage({
         subtitle={dict.blog.subtitle}
         transitionName="page-title-blog"
       />
-      <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16">
+      <div className="page-shell page-section">
         <BlogList posts={posts} tags={tags.map((t) => t.name)} />
       </div>
     </DirectionalTransition>

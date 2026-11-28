@@ -115,6 +115,15 @@ async def update_settings(
     for k, v in req.model_dump(exclude_unset=True).items():
         if v is not None:
             setattr(rec, k, v)
+    # 日志语言 / 时区 / 默认语言变更后刷新日志上下文（单进程内即时生效，无需重启）
+    if {"sys_log_language", "sys_default_timezone", "sys_default_locale"} & set(changed_keys):
+        from app.core.log import set_site_log_context
+
+        set_site_log_context(
+            locale=rec.sys_default_locale,
+            timezone=rec.sys_default_timezone,
+            log_language=rec.sys_log_language,
+        )
     uid = ctx_uid(user)
     client_ip = get_client_ip(request)
     _log(db, user, "system.settings.update",

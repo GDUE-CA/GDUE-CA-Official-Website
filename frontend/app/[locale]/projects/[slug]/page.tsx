@@ -44,46 +44,55 @@ export default async function ProjectDetailPage({
   if (!project) notFound();
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-12">
-      {/* 返回链接 */}
-      <Link
-        href={`/${locale}/projects`}
-        className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors mb-6"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        {dict.projects.title}
-      </Link>
+    <div className="page-shell-md page-section">
+      <header className="glass-panel relative mb-6 overflow-hidden p-5 md:p-8">
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-signal/60 via-accent-2/50 to-transparent"
+        />
+        {/* 返回链接 */}
+        <Link
+          href={`/${locale}/projects`}
+          className="mb-5 inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          {dict.projects.title}
+        </Link>
 
-      {/* 项目标题区 */}
-      <div className="mb-8">
-        <h1 className="text-3xl md:text-4xl font-bold tracking-tight mb-3">
-          {project.title}
-        </h1>
-        <p className="text-lg text-muted-foreground mb-4">{project.description}</p>
-        <div className="flex flex-wrap gap-2 mb-4">
-          {project.tech_stack.map((tech) => (
-            <Badge key={tech} variant="accent">{tech}</Badge>
-          ))}
+        {/* 项目标题区 */}
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
+            PROJECT / {project.year}
+          </p>
+          <h1 className="mt-3 text-3xl font-bold leading-[1.1] tracking-[-0.03em] md:text-5xl">
+            {project.title}
+          </h1>
+          <p className="mb-4 mt-4 max-w-2xl text-base text-muted-foreground md:text-lg">{project.description}</p>
+          <div className="mb-4 flex flex-wrap gap-2">
+            {project.tech_stack.map((tech) => (
+              <Badge key={tech} variant="accent">{tech}</Badge>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {project.github_url && (
+              <Button asChild variant="outline" size="sm" className="gap-2">
+                <a href={project.github_url} target="_blank" rel="noopener noreferrer">
+                  <Github className="h-4 w-4" />
+                  {dict.common.viewGithub}
+                </a>
+              </Button>
+            )}
+            {project.demo_url && (
+              <Button asChild size="sm" className="gap-2">
+                <a href={project.demo_url} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="h-4 w-4" />
+                  {dict.common.viewDemo}
+                </a>
+              </Button>
+            )}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-3">
-          {project.github_url && (
-            <Button asChild variant="outline" size="sm" className="gap-2">
-              <a href={project.github_url} target="_blank" rel="noopener noreferrer">
-                <Github className="h-4 w-4" />
-                {dict.common.viewGithub}
-              </a>
-            </Button>
-          )}
-          {project.demo_url && (
-            <Button asChild size="sm" className="gap-2">
-              <a href={project.demo_url} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="h-4 w-4" />
-                {dict.common.viewDemo}
-              </a>
-            </Button>
-          )}
-        </div>
-      </div>
+      </header>
 
       {/* 截图画廊 */}
       {project.screenshots.length > 0 && (

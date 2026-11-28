@@ -8,26 +8,28 @@ import { cn } from "@/lib/utils";
  * 支持多种变体和尺寸，基于 CVA 管理样式
  */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer",
+  "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-all duration-200 [-webkit-touch-callout:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/85",
+        default:
+          "bg-gradient-to-r from-sky-500 via-sky-600 to-sky-700 text-white shadow-[0_12px_28px_-16px_hsl(199_94%_48%_/_0.6)] hover:brightness-110 hover:shadow-[0_16px_34px_-16px_hsl(199_94%_42%_/_0.7)]",
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline:
-          "border border-border bg-card hover:bg-accent hover:text-accent-foreground",
+          "border border-white/50 bg-white/45 text-foreground shadow-sm backdrop-blur-xl hover:border-sky-500/40 hover:bg-white/70 dark:border-white/12 dark:bg-white/6 dark:hover:bg-white/10",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+          "bg-secondary/80 text-secondary-foreground hover:bg-secondary",
         /** 强调行动（如「加入我们」CTA），全页至多一处 */
-        signal: "bg-signal text-signal-foreground font-semibold hover:bg-signal/90",
+        signal:
+          "bg-gradient-to-r from-sky-500 to-sky-700 text-white font-semibold shadow-[0_12px_26px_-14px_hsl(199_94%_48%_/_0.6)] hover:brightness-110",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-12 rounded-[10px] px-6 text-[15px]",
+        default: "h-10 px-5 py-2",
+        sm: "h-8 rounded-full px-3.5 text-xs",
+        lg: "h-12 rounded-full px-6 text-[15px]",
         icon: "h-10 w-10",
       },
     },

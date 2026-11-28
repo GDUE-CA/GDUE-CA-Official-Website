@@ -155,7 +155,7 @@ export function AdminList<T>({
     <>
       {/* ===== 桌面端（≥768px）：原生表格，结构/样式与旧实现一致 ===== */}
       <div className="hidden md:block">
-        <table className={tableClassName}>
+        <table className={cn("admin-table", tableClassName)}>
           <thead className={tableHeadClassName}>
             <tr className={headRowClassName}>
               {headerSelectionNode && (

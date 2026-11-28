@@ -20,7 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { createManualRegistration } from "@/lib/api/register";
-import { COUNTRY_OPTIONS, PHONE_RULES } from "@/components/join/phoneRules";
+import { countryOptions, PHONE_RULES } from "@/components/join/phoneRules";
 import type { Activity, Registration, RegistrationStatus } from "@/types/api";
 import { useServerFieldErrors } from "@/lib/hooks/useServerFieldErrors";
 import { FieldError } from "@/components/ui/field-error";
@@ -57,7 +57,7 @@ export function ManualRegistrationDialog({
   activities: Activity[];
   onCreated: (reg: Registration) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [form, setForm] = useState(EMPTY);
   const fieldErrors = useServerFieldErrors<ManualField>({
     // 区号与号码同处一栏，区号错误显示在号码下方
@@ -233,7 +233,7 @@ export function ManualRegistrationDialog({
                 onChange={(e) => set("phoneCc", e.target.value)}
                 aria-label={t("join.form.phoneCc")}
               >
-                {COUNTRY_OPTIONS.map((opt) => (
+                {countryOptions(locale).map((opt) => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
                 ))}
               </select>

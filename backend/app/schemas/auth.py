@@ -6,6 +6,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator, model_validato
 from app.core.password_policy import MAX_LENGTH as PASSWORD_MAX_LENGTH
 from app.core.password_policy import validate_password_strength
 from app.core.security import Role
+from app.db.models import PasswordResetStatus
 from app.schemas.common import LooseEmail, MultilineText, PlainText, UTCNaive, UTCDatetime
 
 # 学号 / 手机号只允许常见字符
@@ -290,6 +291,8 @@ class UserUpdate(BaseModel):
 
 class UserOut(BaseModel):
     id: int
+    # 对外稳定账号 ID（SSO / OIDC 绑定用），与 username 解耦、不可修改
+    uid: str
     username: str
     # 响应模型不做严格邮箱校验：数据写入时已校验，严格校验曾致占位域账号序列化 500
     email: str
@@ -737,3 +740,14 @@ class EmailChangeRequestOut(BaseModel):
     created_at: UTCDatetime
 
     model_config = {"from_attributes": True}
+
+
+class UsersBatchUpdate(BaseModel):
+    ids: list[int]
+    is_active: bool
+
+
+class PasswordResetBatchRequest(BaseModel):
+    ids: list[int]
+    status: PasswordResetStatus  # 仅 HANDLED / REJECTED 合法，由 Pydantic 校验
+

@@ -8,7 +8,10 @@
 /* ----------------------- Auth ----------------------- */
 
 export interface LoginRequest {
-  username: string;
+  /** 用户名（与 email 二选一） */
+  username?: string;
+  /** 绑定邮箱（与 username 二选一，后端同时支持） */
+  email?: string;
   password: string;
   /** 记住此设备：空闲超时 30 分钟 → 30 天 */
   remember_device?: boolean;
@@ -255,6 +258,8 @@ export interface LoginSessionInfo {
 
 export interface AdminUser {
   id: number;
+  /** 对外稳定账号 ID（SSO / OIDC 绑定用）；与 username 解耦，创建后不可修改 */
+  uid: string;
   username: string;
   email: string;
   role: string;
@@ -527,6 +532,15 @@ export interface AdminOverview {
   resets_pending: number;
 }
 
+/** 按 UTC 自然日聚合的趋势序列（GET /api/admin-stats/trends） */
+export interface TrendsStats {
+  days: number;
+  dates: string[];
+  registrations: number[];
+  bugs: number[];
+  audit_events: number[];
+}
+
 export interface ChangePasswordRequest {
   old_password: string;
   new_password: string;
@@ -689,6 +703,8 @@ export interface UserUpdatePayload {
   permission_overrides?: Record<string, string[]> | null;
   /** 自定义角色组 id（仅 super_admin 可写；0 = 清除，>0 = 设置，缺省 = 不变） */
   custom_role_id?: number | null;
+  /** 多用户组：一次性替换全部关联组（仅 super_admin 可写；缺省 = 不变，空数组 = 清空） */
+  custom_role_ids?: number[] | null;
 }
 
 /* ----------------------- 翻译 / 回执查询 ----------------------- */
@@ -912,6 +928,8 @@ export interface SystemSettings {
   admin_trusted_ips: string[];
   /** 全局登录会话空闲超时（分钟）；预设值 [1,2,5,10,15,20,30,60,120] */
   session_idle_timeout_minutes: number;
+  /** 后端日志语言：auto（跟随机器显示语言）/ zh（强制中文）/ en（强制英文） */
+  sys_log_language: string | null;
 }
 
 /* ----------------------- 角色管理（V0.5.5 §3.2） ----------------------- */
@@ -1888,9 +1906,7 @@ export interface PaginatedResponse<T> {
 }
 
 /** 标签下的 Memo 列表响应（额外带 slug） */
-export interface TagMemosResponse extends PaginatedResponse<MemoBriefOut> {
-  // 复用 query path，避免重复
-}
+export type TagMemosResponse = PaginatedResponse<MemoBriefOut>;
 
 /* ---------- 项目展示 CMS（Phase 9，对齐后端 schemas/project.py） ---------- */
 export type ProjectStatus = "draft" | "published" | "archived";
@@ -1934,6 +1950,43 @@ export interface ProjectCreate {
 
 export type ProjectUpdate = Partial<ProjectCreate>;
 
+/* ---------- 友链（对齐后端 schemas/friend.py） ---------- */
+export type FriendCategory = "campus" | "community";
+
+export interface FriendLink {
+  id: number;
+  name_zh: string;
+  name_en: string;
+  description_zh: string;
+  description_en: string;
+  url: string;
+  logo_url: string | null;
+  category: FriendCategory;
+  tag: string;
+  /** 0-4，前端字块渐变配色索引 */
+  accent: number;
+  sort_order: number;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FriendLinkCreate {
+  name_zh: string;
+  name_en: string;
+  description_zh?: string;
+  description_en?: string;
+  url: string;
+  logo_url?: string | null;
+  category?: FriendCategory;
+  tag?: string;
+  accent?: number;
+  sort_order?: number;
+  enabled?: boolean;
+}
+
+export type FriendLinkUpdate = Partial<FriendLinkCreate>;
+
 /* ---------- 界面主题（对齐后端 schemas/theme.py） ---------- */
 export type ThemeLayout = "microsoft" | "apple";
 
@@ -1965,13 +2018,35 @@ export interface ThemeCreate {
 
 export type ThemeUpdate = Partial<Omit<ThemeCreate, "key">>;
 
+/** 活动分类标签（后台可增删改；前台筛选只显示 enabled 项） */
+export interface ActivityCategory {
+  id: number;
+  slug: string;
+  name_zh: string;
+  name_en: string;
+  sort_order: number;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ActivityCategoryCreate {
+  slug: string;
+  name_zh: string;
+  name_en: string;
+  sort_order?: number;
+  enabled?: boolean;
+}
+
+export type ActivityCategoryUpdate = Partial<ActivityCategoryCreate>;
+
 /** 前台活动展示形状（由 Activity 映射而来，见 lib/api/activities.ts 的 mapActivityToClubEvent） */
 export interface ClubEvent {
   /** 活动数字 id（详情页 / 报名接口用） */
   id: number;
   slug: string;
   title: string;
-  type: "lecture" | "competition" | "recruitment" | "workshop";
+  type: string;
   /** YYYY-MM-DD（活动开始日期） */
   date: string;
   description: string;
@@ -2119,13 +2194,14 @@ export interface DisplayPreference {
   color_scheme: ColorScheme;
   font_scale: number;
   enable_landscape: boolean;
+  reduce_motion: boolean;
   updated_at?: string | null;
 }
 
 export type DisplayPreferenceUpdate = Partial<
   Pick<
     DisplayPreference,
-    "theme_name" | "color_scheme" | "font_scale" | "enable_landscape"
+    "theme_name" | "color_scheme" | "font_scale" | "enable_landscape" | "reduce_motion"
   >
 >;
 
@@ -2565,3 +2641,73 @@ export interface ReportListOut {
   items: ReportOut[];
   total: number;
 }
+
+/* ---------- 全站可运营内容（对齐后端 schemas/site.py） ---------- */
+export type I18nText = Record<string, string>;
+
+export interface SiteLink {
+  label: string;
+  url: string;
+}
+
+export interface SiteBrand {
+  name: I18nText;
+  short_name: string;
+  tagline: I18nText;
+  description: I18nText;
+  parent_organization?: I18nText;
+  logo_text: string;
+  logo_url: string | null;
+  /** 源码仓库地址，后台可改；旧库没有该字段时为 undefined。 */
+  repo_url?: string;
+}
+
+export interface SiteFooter {
+  description: I18nText;
+  email: string;
+  address: I18nText;
+  github: SiteLink;
+  qq: SiteLink;
+  wechat: SiteLink;
+  copyright: I18nText;
+  note: I18nText;
+  /** ICP 备案号，纯文本；未配置时页脚不渲染该行。 */
+  icp?: string;
+}
+
+export interface SiteTimelineItem {
+  year: string;
+  text: I18nText;
+}
+
+export interface SiteDepartment {
+  icon: string;
+  name: I18nText;
+  description: I18nText;
+}
+
+export interface SiteTeacher {
+  name: I18nText;
+  title: I18nText;
+}
+
+export interface SiteHonor {
+  text: I18nText;
+}
+
+export interface SiteAbout {
+  timeline: SiteTimelineItem[];
+  departments: SiteDepartment[];
+  teachers: SiteTeacher[];
+  honors: SiteHonor[];
+  honors_title: I18nText;
+  honors_subtitle: I18nText;
+}
+
+export interface SiteConfig {
+  brand: SiteBrand;
+  footer: SiteFooter;
+  about: SiteAbout;
+  updated_at?: string | null;
+}
+

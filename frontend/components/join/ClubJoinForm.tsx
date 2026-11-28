@@ -42,9 +42,10 @@ import { ApiError } from "@/lib/api/client";
 import { useServerFieldErrors } from "@/lib/hooks/useServerFieldErrors";
 import { FieldError } from "@/components/ui/field-error";
 import { BizCode } from "@/types/response";
+import { isStudentIdFormat, normalizeStudentId } from "@/lib/studentId";
 import { listSysColleges, listSysMajors } from "@/lib/api/sysData";
 import type { SysCollege, SysMajor } from "@/types/api";
-import { COUNTRY_OPTIONS, PHONE_RULES } from "./phoneRules";
+import { countryOptions, PHONE_RULES } from "./phoneRules";
 import { cn } from "@/lib/utils";
 
 /** 意向部门选项：从 /api/club-apply/departments 动态加载（V0.6.0 Issue6）；
@@ -57,7 +58,6 @@ const FALLBACK_DEPARTMENTS = [
   { id: -5, name_zh: "财务部", name_en: "Finance Department" },
 ];
 
-const STUDENT_ID_RE = /^\d{11}$/;
 const CLASS_SUFFIX_RE = /^[A-Z]$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** 访客验证码重发冷却（秒）：与后端同邮箱重发间隔对齐 */
@@ -228,7 +228,7 @@ export function ClubJoinForm() {
     const suffix = classSuffix.trim().toUpperCase();
     const localErrors: Partial<Record<ClubField, string>> = {};
     if (!realName.trim()) localErrors.real_name = t("join.form.errors.nameRequired");
-    if (!STUDENT_ID_RE.test(studentId.trim())) {
+    if (!isStudentIdFormat(studentId)) {
       localErrors.student_id = t("setting.school.studentIdInvalid");
     }
     if (!collegeId) localErrors.college_id = t("join.form.errors.collegeRequired");
@@ -273,7 +273,7 @@ export function ClubJoinForm() {
             applicant_type: "school",
             departments: selectedDepartments,
             intro: intro.trim() || null,
-            student_id: studentId.trim(),
+            student_id: normalizeStudentId(studentId),
             college_id: Number(collegeId),
             major_id: Number(majorId),
             enroll_year: Number(enrollYear.trim()),
@@ -286,7 +286,7 @@ export function ClubJoinForm() {
             phone,
             departments: selectedDepartments,
             intro: intro.trim() || null,
-            student_id: studentId.trim(),
+            student_id: normalizeStudentId(studentId),
             college_id: Number(collegeId),
             major_id: Number(majorId),
             enroll_year: Number(enrollYear.trim()),
@@ -579,7 +579,7 @@ export function ClubJoinForm() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {COUNTRY_OPTIONS.map((opt) => (
+                      {countryOptions(locale).map((opt) => (
                         <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
                       ))}
                     </SelectContent>

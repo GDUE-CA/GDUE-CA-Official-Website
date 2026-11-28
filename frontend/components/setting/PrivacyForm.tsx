@@ -1,39 +1,33 @@
 "use client";
 
 /**
- * PrivacyForm —— 隐私设置（2026-10 扩展版）
+ * PrivacyForm —— 隐私设置（与 /admin 设置页同款 HIG 操作逻辑）
  *
- * 三组控制（合并存储于 User.profile_privacy JSON）：
- * A. 个人资料可见权限：个性签名 / 性别 / 生日（public | private）；地区永久公开（只读）
- * B. 发现 & 搜索权限：discoverability = all | members | none
+ * 三组控制（存储于 User.profile_privacy JSON）：
+ * A. 资料可见性：个性签名 / 性别 / 生日 / 真实姓名 / 学校信息（公开 ↔ 仅自己）
+ * B. 发现与搜索权限：discoverability = all | members | none
  * C. 内容默认可见范围：default_scope = public | members | private
  *
- * 黑名单管理在独立子页 /setting/privacy/blocks。
- * 保存：PUT /api/auth/profile { profile_privacy: {...} }（后端合并更新）
+ * 操作逻辑（对齐 /admin）：
+ * - 开关 / 选择器改动即保存（无需底部保存按钮）：先乐观更新，成功写回服务端结果，
+ *   失败回滚并保留行内错误；保存中禁用控件防并发。
+ * - 保存成功仅在页头短暂显示「已保存」，不弹 Toast、不跳转。
+ * - 页面无未保存态，因此不再注册 dirty 守卫。
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/i18n/provider";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { useDirtyGuard } from "@/components/setting/SettingGuardContext";
-import { fetchProfile, updateProfile } from "@/lib/api/auth";
-import CheckCircle2 from "@/assets/icons/status/check-circle-2.svg";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
-import Lock from "@/assets/icons/status/lock.svg";
-import Eye from "@/assets/icons/status/eye.svg";
-import EyeOff from "@/assets/icons/status/eye-off.svg";
-import Search from "@/assets/icons/action/search.svg";
-import FileEdit from "@/assets/icons/action/file-edit.svg";
-import { cn } from "@/lib/utils";
-
-const PAGE_KEY = "privacy";
+import {
+  Notice,
+  SelectControl,
+  SettingsPage,
+  SettingsRow,
+  SettingsSection,
+  SettingsValueRow,
+  Switch,
+} from "@/components/ui/hig";
+import { SavedIndicator, useSavedFlash } from "@/components/setting/SavedIndicator";
+import { fetchProfile, updateProfile } from "@/lib/api/auth";
 
 type Discoverability = "all" | "members" | "none";
 type DefaultScope = "public" | "members" | "private";
@@ -75,32 +69,38 @@ function parsePrivacy(p: Record<string, string> | null | undefined): PrivacyStat
     birthday: get("birthday"),
     real_name: p?.real_name === "public",
     school_info: p?.school_info === "public",
-    discoverability:
-      disc === "members" || disc === "none" ? disc : "all",
-    default_scope:
-      scope === "members" || scope === "private" ? scope : "public",
+    discoverability: disc === "members" || disc === "none" ? disc : "all",
+    default_scope: scope === "members" || scope === "private" ? scope : "public",
+  };
+}
+
+/** 内部状态 → 后端 profile_privacy 字符串映射表 */
+function toPayload(s: PrivacyState): Record<string, string> {
+  return {
+    bio: s.bio ? "public" : "private",
+    gender: s.gender ? "public" : "private",
+    birthday: s.birthday ? "public" : "private",
+    real_name: s.real_name ? "public" : "private",
+    school_info: s.school_info ? "public" : "private",
+    discoverability: s.discoverability,
+    default_scope: s.default_scope,
   };
 }
 
 export function PrivacyForm() {
   const { t } = useI18n();
-  const { registerDirty } = useDirtyGuard();
+  const { saved, flash } = useSavedFlash();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
-
   const [state, setState] = useState<PrivacyState>(DEFAULT_STATE);
-  const initialRef = useRef<string>("");
 
   useEffect(() => {
     (async () => {
       try {
         const p = await fetchProfile();
-        const v = parsePrivacy(p.profile_privacy);
-        setState(v);
-        initialRef.current = JSON.stringify(v);
+        setState(parsePrivacy(p.profile_privacy));
       } catch (err) {
         setError(err instanceof Error ? err.message : t("admin.profile.loadFailed"));
       } finally {
@@ -110,43 +110,29 @@ export function PrivacyForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const dirty = initialRef.current !== "" && JSON.stringify(state) !== initialRef.current;
+  /** 立即保存：乐观更新 → 失败回滚（与 /admin 开关一致的操作语义） */
+  const commit = useCallback(
+    async (next: PrivacyState) => {
+      const prev = state;
+      setState(next);
+      setSaving(true);
+      setError(null);
+      try {
+        const updated = await updateProfile({ profile_privacy: toPayload(next) });
+        setState(parsePrivacy(updated.profile_privacy));
+        flash();
+      } catch (err) {
+        setState(prev);
+        setError(err instanceof Error ? err.message : t("setting.privacy.saveFailed"));
+      } finally {
+        setSaving(false);
+      }
+    },
+    [state, flash, t]
+  );
 
-  useEffect(() => {
-    registerDirty(PAGE_KEY, dirty);
-    return () => registerDirty(PAGE_KEY, false);
-  }, [dirty, registerDirty]);
-
-  function setVis(key: keyof VisibilityMap, value: boolean) {
-    setState((prev) => ({ ...prev, [key]: value }));
-  }
-
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSuccess(false);
-    setSaving(true);
-    try {
-      const profile_privacy: Record<string, string> = {
-        bio: state.bio ? "public" : "private",
-        gender: state.gender ? "public" : "private",
-        birthday: state.birthday ? "public" : "private",
-        real_name: state.real_name ? "public" : "private",
-        school_info: state.school_info ? "public" : "private",
-        discoverability: state.discoverability,
-        default_scope: state.default_scope,
-      };
-      const updated = await updateProfile({ profile_privacy });
-      const v = parsePrivacy(updated.profile_privacy);
-      setState(v);
-      initialRef.current = JSON.stringify(v);
-      setSuccess(true);
-      setTimeout(() => setSuccess(false), 3000);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("setting.privacy.saveFailed"));
-    } finally {
-      setSaving(false);
-    }
+  function patch<K extends keyof PrivacyState>(key: K, value: PrivacyState[K]) {
+    void commit({ ...state, [key]: value });
   }
 
   if (loading) {
@@ -157,226 +143,94 @@ export function PrivacyForm() {
     );
   }
 
-  /** 单行可见性切换：公开 ↔ 仅自己 */
-  function VisibilityRow({
-    label,
-    fieldKey,
-    desc,
-  }: {
-    label: string;
-    fieldKey: keyof VisibilityMap;
-    desc?: string;
-  }) {
-    const isPublic = state[fieldKey];
-    return (
-      <div className="flex items-center justify-between gap-4 py-3 border-b border-border last:border-0">
-        <div className="space-y-0.5">
-          <Label className="text-sm font-medium">{label}</Label>
-          {desc && <p className="text-xs text-muted-foreground">{desc}</p>}
-        </div>
-        <div className="flex items-center rounded-md border border-input overflow-hidden shrink-0">
-          <button
-            type="button"
-            onClick={() => setVis(fieldKey, true)}
-            className={cn(
-              "px-3 py-1.5 text-xs font-medium transition-colors flex items-center gap-1",
-              isPublic
-                ? "bg-primary text-primary-foreground"
-                : "bg-background text-muted-foreground hover:bg-accent"
-            )}
-            aria-pressed={isPublic}
-          >
-            <Eye className="h-3 w-3" />
-            {t("setting.privacy.public")}
-          </button>
-          <button
-            type="button"
-            onClick={() => setVis(fieldKey, false)}
-            className={cn(
-              "px-3 py-1.5 text-xs font-medium transition-colors flex items-center gap-1 border-l border-input",
-              !isPublic
-                ? "bg-primary text-primary-foreground"
-                : "bg-background text-muted-foreground hover:bg-accent"
-            )}
-            aria-pressed={!isPublic}
-          >
-            <EyeOff className="h-3 w-3" />
-            {t("setting.privacy.private")}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  /** 三选一选项行 */
-  function OptionRow<T extends string>({
-    value,
-    current,
-    onSelect,
-    label,
-    desc,
-  }: {
-    value: T;
-    current: T;
-    onSelect: (v: T) => void;
-    label: string;
-    desc?: string;
-  }) {
-    const active = current === value;
-    return (
-      <button
-        type="button"
-        onClick={() => onSelect(value)}
-        className={cn(
-          "w-full text-left rounded-md border px-3 py-2.5 transition-colors",
-          active
-            ? "border-primary bg-secondary/60"
-            : "border-border hover:bg-muted"
-        )}
-        aria-pressed={active}
-      >
-        <div className="flex items-center gap-2">
-          <span
-            className={cn(
-              "h-3.5 w-3.5 rounded-full border flex items-center justify-center shrink-0",
-              active ? "border-primary" : "border-muted-foreground/50"
-            )}
-          >
-            {active && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
-          </span>
-          <span className="text-sm font-medium">{label}</span>
-        </div>
-        {desc && <p className="mt-1 pl-5 ml-5 text-xs text-muted-foreground">{desc}</p>}
-      </button>
-    );
-  }
+  const visibilityRows: { key: keyof VisibilityMap; label: string; desc?: string }[] = [
+    { key: "bio", label: t("setting.privacy.bio") },
+    { key: "gender", label: t("setting.privacy.gender") },
+    { key: "birthday", label: t("setting.privacy.birthday") },
+    { key: "real_name", label: t("setting.privacy.realName"), desc: t("setting.privacy.realNameHint") },
+    { key: "school_info", label: t("setting.privacy.schoolInfo"), desc: t("setting.privacy.schoolInfoHint") },
+  ];
 
   return (
-    <form onSubmit={handleSave} className="space-y-6" noValidate>
-      {/* A. 个人资料可见权限 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t("setting.privacy.title")}</CardTitle>
-          <CardDescription>{t("setting.privacy.hint")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-1">
-          {/* 地区：硬性约束永久公开 */}
-          <div className="flex items-center justify-between gap-4 py-3 border-b border-border bg-muted/30 -mx-3 px-3 rounded-md">
-            <div className="space-y-0.5">
-              <Label className="text-sm font-medium flex items-center gap-1.5">
-                <Lock className="h-3.5 w-3.5 text-muted-foreground" />
-                {t("setting.privacy.regionPermanent")}
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                {t("setting.privacy.regionPermanentHint")}
-              </p>
-            </div>
-            <span className="px-3 py-1.5 text-xs font-medium bg-primary text-primary-foreground rounded-md shrink-0">
-              {t("setting.privacy.public")}
-            </span>
-          </div>
-          <VisibilityRow label={t("setting.privacy.bio")} fieldKey="bio" />
-          <VisibilityRow label={t("setting.privacy.gender")} fieldKey="gender" />
-          <VisibilityRow label={t("setting.privacy.birthday")} fieldKey="birthday" />
-          {/* 真实姓名对外展示开关：默认关闭；本人浏览自己主页不受开关影响 */}
-          <VisibilityRow
-            label={t("setting.privacy.realName")}
-            fieldKey="real_name"
-            desc={t("setting.privacy.realNameHint")}
-          />
-          {/* 学校信息（学院/班级/学号）对外展示开关：默认关闭；本人浏览自己主页不受开关影响 */}
-          <VisibilityRow
-            label={t("setting.privacy.schoolInfo")}
-            fieldKey="school_info"
-            desc={t("setting.privacy.schoolInfoHint")}
-          />
-        </CardContent>
-      </Card>
+    <SettingsPage
+      title={t("setting.privacy.title")}
+      description={t("setting.privacy.hint")}
+      actions={<SavedIndicator show={saved} />}
+    >
+      {error && <Notice tone="warning">{error}</Notice>}
 
-      {/* B. 发现 & 搜索权限 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Search className="h-4 w-4" />
-            {t("setting.privacy.discoverTitle")}
-          </CardTitle>
-          <CardDescription>{t("setting.privacy.discoverHint")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <OptionRow
-            value="all"
-            current={state.discoverability}
-            onSelect={(v) => setState((p) => ({ ...p, discoverability: v }))}
-            label={t("setting.privacy.discoverAll")}
+      <SettingsSection title={t("setting.privacy.visibilityTitle")}>
+        {/* 地区：硬性约束永久公开（只读行，与可切换行同样的 HIG 行形态） */}
+        <SettingsValueRow
+          label={t("setting.privacy.regionPermanent")}
+          value={t("setting.privacy.public")}
+          description={t("setting.privacy.regionPermanentHint")}
+        />
+        {visibilityRows.map(({ key, label, desc }) => (
+          <SettingsRow
+            key={key}
+            label={label}
+            description={desc}
+            control={
+              <div className="flex shrink-0 items-center gap-2.5">
+                <span className="text-[13px] text-muted-foreground">
+                  {state[key] ? t("setting.privacy.public") : t("setting.privacy.private")}
+                </span>
+                <Switch
+                  checked={state[key]}
+                  disabled={saving}
+                  onChange={(next) => patch(key, next)}
+                  label={label}
+                />
+              </div>
+            }
           />
-          <OptionRow
-            value="members"
-            current={state.discoverability}
-            onSelect={(v) => setState((p) => ({ ...p, discoverability: v }))}
-            label={t("setting.privacy.discoverMembers")}
-          />
-          <OptionRow
-            value="none"
-            current={state.discoverability}
-            onSelect={(v) => setState((p) => ({ ...p, discoverability: v }))}
-            label={t("setting.privacy.discoverNone")}
-          />
-        </CardContent>
-      </Card>
+        ))}
+      </SettingsSection>
 
-      {/* C. 内容默认可见范围 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <FileEdit className="h-4 w-4" />
-            {t("setting.privacy.scopeTitle")}
-          </CardTitle>
-          <CardDescription>{t("setting.privacy.scopeHint")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <OptionRow
-            value="public"
-            current={state.default_scope}
-            onSelect={(v) => setState((p) => ({ ...p, default_scope: v }))}
-            label={t("setting.privacy.scopePublic")}
-          />
-          <OptionRow
-            value="members"
-            current={state.default_scope}
-            onSelect={(v) => setState((p) => ({ ...p, default_scope: v }))}
-            label={t("setting.privacy.scopeMembers")}
-          />
-          <OptionRow
-            value="private"
-            current={state.default_scope}
-            onSelect={(v) => setState((p) => ({ ...p, default_scope: v }))}
-            label={t("setting.privacy.scopePrivate")}
-          />
-        </CardContent>
-      </Card>
+      <SettingsSection
+        title={t("setting.privacy.discoverTitle")}
+        footer={t("setting.privacy.discoverHint")}
+      >
+        <SettingsRow
+          label={t("setting.privacy.discoverRowLabel")}
+          control={
+            <SelectControl
+              value={state.discoverability}
+              disabled={saving}
+              onChange={(v) => patch("discoverability", v as Discoverability)}
+              ariaLabel={t("setting.privacy.discoverTitle")}
+              options={[
+                { value: "all", label: t("setting.privacy.discoverAll") },
+                { value: "members", label: t("setting.privacy.discoverMembers") },
+                { value: "none", label: t("setting.privacy.discoverNone") },
+              ]}
+            />
+          }
+        />
+      </SettingsSection>
 
-      {error && (
-        <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      {success && (
-        <p className="flex items-center gap-2 rounded-md bg-green-50 px-3 py-2 text-sm text-green-600 dark:bg-green-950/20">
-          <CheckCircle2 className="h-4 w-4" />
-          {t("setting.privacy.saved")}
-        </p>
-      )}
-
-      <Button type="submit" disabled={saving || !dirty}>
-        {saving ? (
-          <>
-            <Loader2 className="h-4 w-4 animate-spin" />
-            {t("setting.saving")}
-          </>
-        ) : (
-          t("setting.saveChanges")
-        )}
-      </Button>
-    </form>
+      <SettingsSection
+        title={t("setting.privacy.scopeTitle")}
+        footer={t("setting.privacy.scopeHint")}
+      >
+        <SettingsRow
+          label={t("setting.privacy.scopeRowLabel")}
+          control={
+            <SelectControl
+              value={state.default_scope}
+              disabled={saving}
+              onChange={(v) => patch("default_scope", v as DefaultScope)}
+              ariaLabel={t("setting.privacy.scopeTitle")}
+              options={[
+                { value: "public", label: t("setting.privacy.scopePublic") },
+                { value: "members", label: t("setting.privacy.scopeMembers") },
+                { value: "private", label: t("setting.privacy.scopePrivate") },
+              ]}
+            />
+          }
+        />
+      </SettingsSection>
+    </SettingsPage>
   );
 }

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "predev": "node scripts/generate-locales.mjs",
-    "dev": "next dev -H 0.0.0.0",
+    "dev": "next dev -H ::",
     "prebuild": "node scripts/generate-locales.mjs && node scripts/check-i18n-keys.mjs",
     "build": "next build",
     "start": "next start -H 127.0.0.1",

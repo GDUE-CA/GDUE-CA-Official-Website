@@ -14,6 +14,7 @@ import ChevronLeft from "@/assets/icons/navigation/chevron-left.svg";
 import ExternalLink from "@/assets/icons/navigation/external-link.svg";
 import { useI18n } from "@/i18n/provider";
 import { useLocalizedPath } from "@/lib/navigation";
+import { useSiteConfig } from "@/components/shared/SiteConfigProvider";
 import { APP_VERSION } from "@/lib/version";
 import {
   Card,
@@ -23,11 +24,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-const REPO_URL = "https://github.com/liang1481624299/GDUE-CA-Official-Website";
-
 export function AboutSite() {
   const { t } = useI18n();
   const lp = useLocalizedPath();
+  const { brand } = useSiteConfig();
+  const repoUrl = brand.repo_url ?? "";
 
   const rows = [
     {
@@ -35,13 +36,17 @@ export function AboutSite() {
       label: t("setting.about.version"),
       value: APP_VERSION,
     },
-    {
-      icon: Github,
-      label: t("setting.about.repo"),
-      value: "GitHub",
-      href: REPO_URL,
-      external: true,
-    },
+    ...(repoUrl
+      ? [
+          {
+            icon: Github,
+            label: t("setting.about.repo"),
+            value: "GitHub",
+            href: repoUrl,
+            external: true,
+          },
+        ]
+      : []),
     {
       icon: ShieldCheck,
       label: t("setting.about.privacy"),

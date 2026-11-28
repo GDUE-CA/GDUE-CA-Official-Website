@@ -106,11 +106,75 @@ def test_formatters():
     rec.request_id = "abc12345"
     rec.trace_id = None
     rec.status = 200
-    assert re.search(r"INFO  \[req=abc12345\] gdueca\.test \| hello 世界$", TextFormatter().format(rec))
+    # 新排版：时间 级别 logger 文案，request id 收在行尾（不再夹在中间撑长整行）
+    assert re.search(r"INFO .*gdueca\.test .*hello 世界  req=abc12345$", TextFormatter().format(rec))
     data = json.loads(JsonFormatter().format(rec))
     assert data["request_id"] == "abc12345" and "trace_id" not in data
     assert data["msg"] == "hello 世界" and data["status"] == 200
 
     rec.trace_id = "def67890"
-    assert "[req=abc12345 trace=def67890]" in TextFormatter().format(rec)
+    assert "req=abc12345 trace=def67890" in TextFormatter().format(rec)
     assert json.loads(JsonFormatter().format(rec))["trace_id"] == "def67890"
+
+
+def test_text_formatter_access_line():
+    """access 日志单独排版：方法 / 路径 / 状态 / 耗时 / IP 分列对齐，request id 在行尾。"""
+    from app.core.log import TextFormatter
+
+    rec = logging.LogRecord(
+        "gdueca.access", logging.INFO, __file__, 1,
+        "%s %s %s %sms ip=%s", ("GET", "/api/site-config", 200, 24.9, "127.0.0.1"), None,
+    )
+    rec.request_id = "abc12345"
+    rec.trace_id = None
+    rec.method, rec.path, rec.status, rec.duration_ms, rec.client_ip = (
+        "GET", "/api/site-config", 200, 24.9, "127.0.0.1",
+    )
+    line = TextFormatter().format(rec)
+    assert re.search(r"GET .*/api/site-config .*200 .*24\.9ms.*127\.0\.0\.1 .*req=abc12345$", line)
+
+
+def test_log_language_switch():
+    """日志文案在 zh / en 之间切换，且不改变占位符插值结果。"""
+    from app.core.log import set_site_log_context, TextFormatter
+
+    rec = logging.LogRecord(
+        "gdueca.test", logging.INFO, __file__, 1,
+        "已 seed %d 条内置安全问题预设题库", (12,), None,
+    )
+    rec.request_id, rec.trace_id = "-", None
+    set_site_log_context(log_language="en")
+    try:
+        en_line = TextFormatter().format(rec)
+        set_site_log_context(log_language="zh")
+        zh_line = TextFormatter().format(rec)
+    finally:
+        set_site_log_context(log_language="auto")
+    assert "Seeded 12 built-in security questions" in en_line
+    assert "已 seed 12 条内置安全问题预设题库" in zh_line
+
+
+def test_timestamp_utc_and_local():
+    """时间戳：文本按站点时区拆三格并标偏移；JSON 以 UTC-Z 归档，另附本地可读值。"""
+    import time as _time
+
+    from app.core import log as L
+
+    L.set_site_log_context(timezone="Asia/Shanghai")
+    rec = logging.LogRecord("gdueca.test", logging.INFO, __file__, 1, "x", None, None)
+    rec.created = _time.time()
+
+    date_part, time_part, tz_part = L._time_cells(rec)
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_part)
+    assert re.fullmatch(r"\d{2}:\d{2}:\d{2}\.\d{3}", time_part)
+    assert tz_part.startswith("+08:00")  # 形如 "+08:00 CST"
+
+    utc_iso = L._iso_utc(rec)
+    local_iso = L._iso_local(rec)
+    assert utc_iso.endswith("Z") and "+08:00" in local_iso
+    # 两个字符串描述同一时刻：本地墙钟时间 = UTC 墙钟时间 + 8 小时
+    from datetime import datetime, timedelta
+
+    local_wall = datetime.fromisoformat(local_iso).replace(tzinfo=None)
+    utc_wall = datetime.fromisoformat(utc_iso.replace("Z", "+00:00")).replace(tzinfo=None)
+    assert local_wall == utc_wall + timedelta(hours=8)

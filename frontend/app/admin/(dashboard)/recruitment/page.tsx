@@ -6,17 +6,13 @@
  */
 import { useI18n } from "@/i18n/provider";
 import { RecruitmentManager } from "@/components/admin/recruitment/RecruitmentManager";
+import { AdminPageHeader } from "@/components/admin/shared/AdminPageHeader";
 
 export default function RecruitmentPage() {
   const { t } = useI18n();
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("admin.recruitment.title")}</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          {t("admin.recruitment.desc")}
-        </p>
-      </div>
+      <AdminPageHeader title={t("admin.recruitment.title")} description={t("admin.recruitment.desc")} />
       <RecruitmentManager />
     </div>
   );

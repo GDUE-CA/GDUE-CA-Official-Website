@@ -13,26 +13,20 @@
  * - 时区卡片：复用 TimezoneSelect，与地区同一表单一起保存（timezone "" = 自动探测）
  * - 地区与时区互不影响
  */
-import { useEffect, useMemo, useRef, useState } from "react";
-import CheckCircle2 from "@/assets/icons/status/check-circle-2.svg";
+import { useEffect, useMemo, useState } from "react";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
 import { useI18n } from "@/i18n/provider";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  SettingsRow,
+  SettingsSaveBar,
+  SettingsSection,
+  Switch,
+} from "@/components/ui/hig";
 import { SearchableSelect, type SearchableSelectOption } from "@/components/setting/SearchableSelect";
-import { TimezoneSelect } from "@/components/layout/TimezoneSelect";
 import { useDirtyGuard } from "@/components/setting/SettingGuardContext";
 import { fetchProfile, updateProfile } from "@/lib/api/auth";
 import { fetchGeoCountries, fetchGeoSubdivisions, detectCountry } from "@/lib/api/geo";
-import type { AdminUser, GeoCountry, SubdivisionsResponse } from "@/types/api";
+import type { GeoCountry, SubdivisionsResponse } from "@/types/api";
 
 const PAGE_KEY = "region";
 
@@ -52,14 +46,13 @@ export function RegionForm() {
   const [subdiv1, setSubdiv1] = useState("");
   const [subdiv2, setSubdiv2] = useState("");
   const [localityText, setLocalityText] = useState("");
-  const [timezone, setTimezone] = useState("auto");
 
   // 自动探测
   const [autoDetect, setAutoDetect] = useState(false);
   const [detecting, setDetecting] = useState(false);
   const [detectMsg, setDetectMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
-  const initialRef = useRef<string | null>(null);
+  const [initial, setInitial] = useState<string | null>(null);
 
   const isZh = locale.startsWith("zh");
 
@@ -68,13 +61,11 @@ export function RegionForm() {
       try {
         const [p, cs] = await Promise.all([fetchProfile(), fetchGeoCountries()]);
         setCountries(cs);
-        setTimezone(p.timezone ?? "auto");
         const snap = {
           cc: "",
           s1: "",
           s2: "",
           lt: "",
-          tz: p.timezone ?? "auto",
         };
         if (p.country_code) {
           snap.cc = p.country_code;
@@ -105,7 +96,7 @@ export function RegionForm() {
           snap.lt = p.locality_text;
           setLocalityText(p.locality_text);
         }
-        initialRef.current = JSON.stringify(snap);
+        setInitial(JSON.stringify(snap));
       } catch (err) {
         setError(err instanceof Error ? err.message : t("admin.profile.loadFailed"));
       } finally {
@@ -116,9 +107,8 @@ export function RegionForm() {
   }, []);
 
   const dirty =
-    initialRef.current !== null &&
-    JSON.stringify({ cc: countryCode, s1: subdiv1, s2: subdiv2, lt: localityText, tz: timezone }) !==
-      initialRef.current;
+    initial !== null &&
+    JSON.stringify({ cc: countryCode, s1: subdiv1, s2: subdiv2, lt: localityText }) !== initial;
 
   useEffect(() => {
     registerDirty(PAGE_KEY, dirty);
@@ -215,8 +205,7 @@ export function RegionForm() {
     }
   }
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSave() {
     setError(null);
     setSuccess(false);
     // 校验：有标准行政区数据时，一级必填；存在二级时二级必填
@@ -237,15 +226,13 @@ export function RegionForm() {
         subdiv1_code: subdiv1,
         subdiv2_code: subdiv2,
         locality_text: localityText.trim(),
-        timezone: timezone === "auto" || !timezone.trim() ? "" : timezone.trim(),
       });
-      initialRef.current = JSON.stringify({
+      setInitial(JSON.stringify({
         cc: countryCode,
         s1: subdiv1,
         s2: subdiv2,
         lt: localityText.trim(),
-        tz: timezone,
-      });
+      }));
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
     } catch (err) {
@@ -256,154 +243,115 @@ export function RegionForm() {
   }
 
   if (loading) {
-    return (
-      <div className="flex justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
+    return <p className="px-4 text-[13px] text-muted-foreground">{t("common.loading")}</p>;
   }
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t("setting.region.title")}</CardTitle>
-          <CardDescription>{t("profile.locationHint")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSave} className="space-y-5" noValidate>
-            {/* 自动探测开关 */}
-            <div className="flex items-center gap-2">
-              <input
-                id="rf-autoDetect"
-                type="checkbox"
-                checked={autoDetect}
-                disabled={detecting}
-                onChange={(e) => void handleAutoDetect(e.target.checked)}
-                className="h-4 w-4 cursor-pointer accent-primary"
-              />
-              <Label htmlFor="rf-autoDetect" className="cursor-pointer text-sm font-normal">
-                {t("setting.region.autoDetect")}
-              </Label>
-              {detecting && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
-            </div>
-            {detectMsg && (
-              <p
-                className={
-                  detectMsg.type === "ok"
-                    ? "text-sm text-green-600 dark:text-green-500"
-                    : "text-sm text-destructive"
-                }
-              >
+    <>
+      <SettingsSection title={t("setting.region.locationTitle")} footer={t("profile.locationHint")}>
+        <SettingsRow
+          label={t("setting.region.autoDetect")}
+          description={
+            detectMsg ? (
+              <span className={detectMsg.type === "ok" ? "text-emerald-600" : "text-destructive"}>
                 {detectMsg.text}
-              </p>
-            )}
-
-            {/* 国家 */}
-            <div className="space-y-2">
-              <Label>{t("setting.region.country")}</Label>
-              <SearchableSelect
-                value={countryCode}
-                onChange={handleCountryChange}
-                options={countryOptions}
-                placeholder={t("profile.selectCountry")}
-                ariaLabel={t("setting.region.country")}
+              </span>
+            ) : undefined
+          }
+          control={
+            detecting ? (
+              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+            ) : (
+              <Switch
+                checked={autoDetect}
+                onChange={(v) => void handleAutoDetect(v)}
+                label={t("setting.region.autoDetect")}
               />
-            </div>
+            )
+          }
+        />
 
-            {subLoading && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-              </div>
-            )}
+        <AreaField label={t("setting.region.country")}>
+          <SearchableSelect
+            value={countryCode}
+            onChange={handleCountryChange}
+            options={countryOptions}
+            placeholder={t("profile.selectCountry")}
+            ariaLabel={t("setting.region.country")}
+          />
+        </AreaField>
 
-            {/* 行政区：有标准数据 → 下拉；无 → 自由文本 */}
-            {countryCode && !subLoading && hasSubdivItems && (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label>{t("setting.region.subdiv1")}</Label>
-                  <SearchableSelect
-                    value={subdiv1}
-                    onChange={handleSubdiv1Change}
-                    options={subdiv1Options}
-                    placeholder={t("profile.selectRegion")}
-                    ariaLabel={t("setting.region.subdiv1")}
-                  />
-                </div>
-                {showSecondLevel && (
-                  <div className="space-y-2">
-                    <Label>{t("setting.region.subdiv2")}</Label>
-                    <SearchableSelect
-                      value={subdiv2}
-                      onChange={setSubdiv2}
-                      options={subdiv2Options}
-                      placeholder={t("profile.selectLocality")}
-                      ariaLabel={t("setting.region.subdiv2")}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-            {countryCode && !subLoading && !hasSubdivItems && (
-              <div className="space-y-2">
-                <Label htmlFor="rf-localityText">{t("setting.region.subdiv1")}</Label>
-                <Input
-                  id="rf-localityText"
-                  value={localityText}
-                  onChange={(e) => setLocalityText(e.target.value)}
-                  placeholder={t("setting.region.localityPlaceholder")}
-                />
-                <p className="text-xs text-muted-foreground">
-                  {t("setting.region.freeTextHint")}
-                </p>
-              </div>
-            )}
-
-            {error && (
-              <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            {success && (
-              <p className="flex items-center gap-2 rounded-md bg-green-50 px-3 py-2 text-sm text-green-600 dark:bg-green-950/20">
-                <CheckCircle2 className="h-4 w-4" />
-                {t("setting.success")}
-              </p>
-            )}
-
-            <div className="flex items-center gap-3 pt-1">
-              <Button type="submit" disabled={saving || subLoading || !dirty}>
-                {saving ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    {t("setting.saving")}
-                  </>
-                ) : (
-                  t("setting.saveChanges")
-                )}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      {/* 时区卡片（与地区同一表单一起保存，互不影响） */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t("admin.profile.timezone")}</CardTitle>
-          <CardDescription>{t("admin.profile.timezoneHint")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="max-w-xs">
-            <TimezoneSelect
-              className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-              value={timezone}
-              onChange={setTimezone}
-              label={t("admin.profile.timezone")}
-            />
+        {subLoading && (
+          <div className="px-4 py-3.5 [&:not(:first-child)]:border-t [&:not(:first-child)]:border-border/45">
+            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
           </div>
-        </CardContent>
-      </Card>
+        )}
+
+        {/* 行政区：有标准数据 → 下拉；无 → 自由文本 */}
+        {countryCode && !subLoading && hasSubdivItems && (
+          <>
+            <AreaField label={t("setting.region.subdiv1")}>
+              <SearchableSelect
+                value={subdiv1}
+                onChange={handleSubdiv1Change}
+                options={subdiv1Options}
+                placeholder={t("profile.selectRegion")}
+                ariaLabel={t("setting.region.subdiv1")}
+              />
+            </AreaField>
+            {showSecondLevel && (
+              <AreaField label={t("setting.region.subdiv2")}>
+                <SearchableSelect
+                  value={subdiv2}
+                  onChange={setSubdiv2}
+                  options={subdiv2Options}
+                  placeholder={t("profile.selectLocality")}
+                  ariaLabel={t("setting.region.subdiv2")}
+                />
+              </AreaField>
+            )}
+          </>
+        )}
+        {countryCode && !subLoading && !hasSubdivItems && (
+          <AreaField label={t("setting.region.subdiv1")} hint={t("setting.region.freeTextHint")}>
+            <input
+              id="rf-localityText"
+              value={localityText}
+              onChange={(e) => setLocalityText(e.target.value)}
+              placeholder={t("setting.region.localityPlaceholder")}
+              className="h-9 w-full rounded-lg bg-black/[0.045] px-3 text-[15px] text-foreground outline-none ring-1 ring-transparent transition placeholder:text-muted-foreground/60 focus:bg-white focus:ring-sky-400/60 dark:bg-white/[0.06] dark:focus:bg-white/10"
+            />
+          </AreaField>
+        )}
+        <SettingsSaveBar
+          saving={saving}
+          saved={success && !error}
+          error={error}
+          disabled={!dirty || subLoading}
+          savedLabel={t("setting.saved")}
+          onSave={() => void handleSave()}
+          saveLabel={t("setting.saveChanges")}
+        />
+      </SettingsSection>
+    </>
+  );
+}
+
+/** 地区类专业字段行：标签在上、控件整行（SearchableSelect 需要完整宽度） */
+function AreaField({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="px-4 py-3.5 [&:not(:first-child)]:border-t [&:not(:first-child)]:border-border/45">
+      <div className="text-[15px] font-medium leading-snug text-foreground">{label}</div>
+      <div className="mt-2">{children}</div>
+      {hint ? <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }

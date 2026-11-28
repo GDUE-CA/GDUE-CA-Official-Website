@@ -100,7 +100,7 @@ export function SystemResetPanel() {
   }, [t]);
 
   const pollTask = useCallback(
-    async (taskId: string) => {
+    async function pollTask(taskId: string) {
       if (stoppedRef.current) return;
       try {
         const res = await getBackgroundTask(taskId);

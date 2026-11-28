@@ -3,25 +3,28 @@
 /**
  * /login - 统一登录入口（管理员 / 普通成员 / Break-Glass 共用）
  * 多语言路由：/zh-cn/login、/en-us/login 等（经 next.config 重写到本页）
- * - 裸路径 /login 由 proxy 按浏览器偏好补 locale 前缀
- * - URL 语言段是语言来源：访问某语言前缀即加载该语言文本，并写入 localStorage 记忆
- * - 右上角语言切换：更新 localStorage 并跳转到对应语言前缀的路由
- * 表单提交 POST /api/auth/login，登录凭据由后端写入 HttpOnly Cookie
- * - 如返回 must_change_password=true，跳转 /admin/change-password
- * - 管理员进入 /admin/dashboard；普通成员进入前台个人设置 /setting/profile
- * - Break-Glass 应急账号：未初始化 → /admin/setup；已初始化 → /admin/dashboard
- * - 第三方登录：按 /api/oauth/channels 开关显隐按钮，302 发起授权
- * - 登录选项：记住此设备（减少验证频率）；不在浏览器保存任何密码
- * - 底部含「注册账号」「忘记密码」「账号恢复」入口（合并自旧 /auth/login + /admin/login）
+ *
+ * 设计（V1.0 重构）：左侧品牌板 + 右侧表单的现代登录页
+ * - 桌面 ≥1024px：左 46% 品牌区（深色天蓝渐变 + 网格 + 光晕），右侧固定宽表单列
+ * - 移动 / 平板竖屏：单列，顶部紧凑品牌条，表单居中
+ * - 主题色沿用项目 sky 主色，深浅色模式自适应
+ *
+ * 账号体系：
+ * - 单输入框「邮箱或用户名」：含 @ 视为邮箱，其余视为用户名，后端 /api/auth/login 两者都支持
+ * - 二次验证 / 重发验证码同样按同一规则拆分身份字段
+ *
+ * 交互与逻辑保持原样：
+ * - 登录成功 → BG 初始化向导 / 强制改密 / 补设安全问题 / 回跳 / 管理员选择入口 / 成员个人设置
+ * - 防爆破首封警告、第三方登录开关、2FA 邮箱验证码、语言切换
  */
 import { useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
-import LogIn from "@/assets/icons/navigation/log-in.svg";
 import ShieldCheck from "@/assets/icons/status/shield-check.svg";
 import ArrowLeft from "@/assets/icons/navigation/arrow-left.svg";
+import ArrowRight from "@/assets/icons/navigation/arrow-right.svg";
 import Github from "@/assets/icons/brand/github.svg";
 import Apple from "@/assets/icons/brand/apple.svg";
 import Chrome from "@/assets/icons/brand/chrome.svg";
@@ -31,6 +34,10 @@ import LayoutDashboard from "@/assets/icons/navigation/layout-dashboard.svg";
 import Home from "@/assets/icons/navigation/home.svg";
 import Check from "@/assets/icons/action/check.svg";
 import Globe from "@/assets/icons/navigation/globe.svg";
+import UserRound from "@/assets/icons/user/user-round.svg";
+import LockIcon from "@/assets/icons/status/lock.svg";
+import XCircle from "@/assets/icons/status/x-circle.svg";
+import AlertTriangle from "@/assets/icons/status/alert-triangle.svg";
 import { useI18n } from "@/i18n/provider";
 import { useAdminLocale } from "@/app/admin/AdminProviders";
 import { useLocalizedPath } from "@/lib/navigation";
@@ -40,18 +47,8 @@ import { LanguagePopover } from "@/components/layout/LanguagePopover";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  login,
-  login2FAVerify,
-  login2FAResend,
-} from "@/lib/api/auth";
+import { Switch } from "@/components/ui/hig";
+import { login, login2FAVerify, login2FAResend } from "@/lib/api/auth";
 import { listPublicOAuthChannels } from "@/lib/api/oauth";
 import { ApiError } from "@/lib/api/client";
 import { BizCode } from "@/types/response";
@@ -76,7 +73,17 @@ function parseReturnTarget(): string | null {
   return raw;
 }
 
-/** 语言切换：按钮样式 + 地球矢量图标 + 语言浮层（V0.5.8 §7.4 与首页按钮选择器样式统一） */
+/**
+ * 身份字段拆分：输入含 @ 按邮箱提交（统一小写），否则按用户名提交。
+ * 后端 LoginRequest / 2FA 请求都接受 username 或 email 二选一。
+ */
+function identityFields(raw: string): { username?: string; email?: string } {
+  const v = raw.trim();
+  if (v.includes("@")) return { email: v.toLowerCase() };
+  return { username: v };
+}
+
+/** 语言切换：按钮样式 + 地球矢量图标 + 语言浮层 */
 function LoginLocaleSwitcher() {
   const { locale } = useAdminLocale();
   const [open, setOpen] = useState(false);
@@ -87,13 +94,14 @@ function LoginLocaleSwitcher() {
       anchor={
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="sm"
           aria-label="Language"
+          className="h-9 gap-1.5 rounded-lg px-2.5 text-muted-foreground hover:text-foreground"
           onClick={() => setOpen(true)}
         >
           <Globe className="h-4 w-4" />
-          {localeDisplayName(locale)}
+          <span className="text-[13px]">{localeDisplayName(locale)}</span>
         </Button>
       }
     />
@@ -108,13 +116,85 @@ const PROVIDER_ICONS: Record<OAuthProvider, React.ReactNode> = {
   google: <Chrome className="h-4 w-4" />,
 };
 
+/** 左侧品牌板（仅桌面显示）：深色天蓝渐变 + 网格 + 光晕，纯 CSS 绘制 */
+function BrandPanel() {
+  const { t } = useI18n();
+  return (
+    <aside className="relative hidden w-[46%] max-w-[760px] shrink-0 flex-col justify-between overflow-hidden bg-sky-950 p-12 text-white lg:flex xl:p-16">
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <div className="absolute -left-24 -top-28 h-[520px] w-[520px] rounded-full bg-sky-500/30 blur-[120px]" />
+        <div className="absolute -bottom-36 -right-10 h-[460px] w-[460px] rounded-full bg-cyan-400/20 blur-[120px]" />
+        <div
+          className="absolute inset-0 opacity-[0.06]"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)",
+            backgroundSize: "56px 56px",
+            maskImage: "radial-gradient(ellipse at 30% 20%, #000 25%, transparent 75%)",
+            WebkitMaskImage: "radial-gradient(ellipse at 30% 20%, #000 25%, transparent 75%)",
+          }}
+        />
+      </div>
+
+      <div className="relative flex items-center gap-3">
+        <div className="grid h-11 w-11 place-items-center rounded-2xl bg-white/10 ring-1 ring-inset ring-white/25 backdrop-blur">
+          <span className="text-[15px] font-semibold tracking-tight">CA</span>
+        </div>
+        <div>
+          <p className="text-[13px] font-semibold tracking-[0.18em]">GDUE · CA</p>
+          <p className="mt-0.5 text-[10px] tracking-[0.2em] text-white/45">EST. 2008</p>
+        </div>
+      </div>
+
+      <div className="relative max-w-[420px]">
+        <p className="text-[11px] font-medium uppercase tracking-[0.32em] text-white/40">
+          Computer Association
+        </p>
+        <h2 className="mt-6 text-[34px] font-semibold leading-[1.14] tracking-tight xl:text-[44px]">
+          {t("admin.login.brandHeadline")}
+        </h2>
+        <p className="mt-5 max-w-[360px] text-[13px] leading-6 text-white/60">
+          {t("admin.login.brandTagline")}
+        </p>
+      </div>
+
+      <div className="relative flex items-center gap-3 text-[10px] uppercase tracking-[0.26em] text-white/40">
+        <span>Code</span>
+        <span className="h-1 w-1 rounded-full bg-white/25" />
+        <span>Create</span>
+        <span className="h-1 w-1 rounded-full bg-white/25" />
+        <span>Share</span>
+      </div>
+    </aside>
+  );
+}
+
+/** 移动端顶部品牌条：logo 方块 + 协会名 */
+function MobileBrand() {
+  const { t } = useI18n();
+  return (
+    <div className="mb-9 flex items-center gap-3 lg:hidden">
+      <div className="grid h-10 w-10 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+        <span className="text-[13px] font-semibold tracking-tight">CA</span>
+      </div>
+      <div className="min-w-0">
+        <p className="text-[13px] font-semibold tracking-[0.14em]">GDUE · CA</p>
+        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+          {t("admin.login.brandTagline")}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export default function LoginPage() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const { setLocale } = useAdminLocale();
   const lp = useLocalizedPath();
-  const [username, setUsername] = useState("");
+  /** 邮箱或用户名（单一输入框） */
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -176,9 +256,9 @@ export default function LoginPage() {
     setError(null);
     // 回跳优先取 next/returnUrl（未登录守卫携带），否则按角色落地
     const next = parseReturnTarget() ?? lp("/admin/dashboard");
-    window.location.href = `/api/oauth/${provider}/login?next=${encodeURIComponent(
-      next
-    )}`;
+    window.location.assign(
+      `/api/oauth/${provider}/login?next=${encodeURIComponent(next)}`
+    );
   }
 
   /** 二次验证码重发冷却倒计时 */
@@ -240,12 +320,17 @@ export default function LoginPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!username || !password) return;
+    const id = identifier.trim();
+    if (!id || !password) return;
     setLoading(true);
     setError(null);
     setFirstBanWarning(false);
     try {
-      const res = await login({ username, password, remember_device: rememberDevice });
+      const res = await login({
+        ...identityFields(id),
+        password,
+        remember_device: rememberDevice,
+      });
       // V0.6.0 Issue7：陌生 IP/设备触发邮箱验证码二次验证（响应不含会话 Cookie）
       if (res.requires_2fa) {
         setEmailMasked(res.email_masked ?? null);
@@ -284,7 +369,7 @@ export default function LoginPage() {
     setError(null);
     try {
       const res = await login2FAVerify({
-        username,
+        ...identityFields(identifier),
         code: code2FA.trim(),
         remember_device: rememberDevice,
       });
@@ -304,7 +389,7 @@ export default function LoginPage() {
     setResending(true);
     setError(null);
     try {
-      const res = await login2FAResend({ username });
+      const res = await login2FAResend(identityFields(identifier));
       setResendCooldown(Math.max(0, res.resend_after ?? 0));
       if (res.ok) {
         setCodeReused(false);
@@ -331,11 +416,282 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center px-4 py-12 bg-gradient-to-br from-background to-muted/30">
-      {/* 语言切换：未登录也能切换后台界面语言 */}
-      <div className="absolute top-4 right-4">
-        <LoginLocaleSwitcher />
-      </div>
+    <div className="flex min-h-dvh bg-background text-foreground">
+      {/* 左侧品牌板（桌面） */}
+      <BrandPanel />
+
+      {/* 右侧表单列 */}
+      <section className="flex min-h-dvh w-full flex-col lg:w-auto lg:min-w-[480px] lg:flex-1 lg:border-l lg:border-border/60">
+        <header className="flex items-center justify-between px-5 pt-5 sm:px-8 lg:px-10 lg:pt-8">
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="h-9 gap-1.5 rounded-lg px-2.5 text-[13px] text-muted-foreground hover:text-foreground lg:invisible"
+          >
+            <Link href={`/${locale}`}>
+              <ArrowLeft className="h-4 w-4" />
+              {t("admin.login.backToSite")}
+            </Link>
+          </Button>
+          <LoginLocaleSwitcher />
+        </header>
+
+        <div className="flex flex-1 items-center justify-center px-5 py-8 sm:px-8 lg:px-10">
+          <div className="w-full max-w-[392px]">
+            <MobileBrand />
+
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, ease: "easeOut" }}
+            >
+              {pending2FA ? (
+                <>
+                  <div className="mb-6 grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
+                    <ShieldCheck className="h-6 w-6" />
+                  </div>
+                  <h1 className="text-[26px] font-semibold tracking-tight">
+                    {t("admin.login.2fa.title")}
+                  </h1>
+                  <p className="mt-2 text-[13px] leading-6 text-muted-foreground">
+                    {emailMasked
+                      ? t(codeReused ? "admin.login.2fa.subtitleReused" : "admin.login.2fa.subtitleWithEmail", { email: emailMasked })
+                      : t("admin.login.2fa.subtitle")}
+                  </p>
+
+                  <form onSubmit={handle2FAVerify} className="mt-7 space-y-4" noValidate>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="code2fa" className="text-[13px] text-muted-foreground">
+                        {t("admin.login.2fa.codeLabel")}
+                      </Label>
+                      <Input
+                        id="code2fa"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        placeholder={t("admin.login.2fa.codePlaceholder")}
+                        maxLength={6}
+                        autoFocus
+                        value={code2FA}
+                        onChange={(e) => setCode2FA(e.target.value.replace(/\D/g, ""))}
+                        required
+                        className="h-12 rounded-xl border-border/70 bg-muted/30 text-center text-[18px] font-medium tracking-[0.35em] shadow-none focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/25"
+                      />
+                    </div>
+
+                    {error && (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-[13px] leading-5 text-destructive"
+                      >
+                        <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span className="min-w-0 break-words">{error}</span>
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      disabled={verifying2FA || code2FA.trim().length !== 6}
+                      className="h-12 w-full rounded-xl text-[15px] font-medium"
+                      size="lg"
+                    >
+                      {verifying2FA ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          {t("admin.login.2fa.verifying")}
+                        </>
+                      ) : (
+                        <>
+                          {t("admin.login.2fa.verify")}
+                          <ArrowRight className="ml-1.5 h-4 w-4" />
+                        </>
+                      )}
+                    </Button>
+
+                    <div className="flex items-center justify-between pt-1 text-[13px]">
+                      <button
+                        type="button"
+                        onClick={handle2FAResend}
+                        disabled={resendCooldown > 0 || resending}
+                        className="text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {resending
+                          ? t("admin.login.2fa.resending")
+                          : resendCooldown > 0
+                            ? `${t("admin.login.2fa.resend")} (${resendCooldown}s)`
+                            : t("admin.login.2fa.resend")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={exit2FA}
+                        className="text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        {t("admin.login.2fa.back")}
+                      </button>
+                    </div>
+                  </form>
+                </>
+              ) : (
+                <>
+                  <h1 className="text-[26px] font-semibold tracking-tight">
+                    {t("admin.login.title")}
+                  </h1>
+                  <p className="mt-2 text-[13px] leading-6 text-muted-foreground">
+                    {t("admin.login.subtitle")}
+                  </p>
+
+                  <form onSubmit={handleSubmit} className="mt-7 space-y-4" noValidate>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="identifier" className="text-[13px] text-muted-foreground">
+                        {t("admin.login.username")}
+                      </Label>
+                      <div className="relative">
+                        <UserRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/70" />
+                        <Input
+                          id="identifier"
+                          autoComplete="username"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          placeholder={t("admin.login.usernamePlaceholder")}
+                          value={identifier}
+                          onChange={(e) => setIdentifier(e.target.value)}
+                          required
+                          className="h-12 rounded-xl border-border/70 bg-muted/30 pl-10 text-[15px] shadow-none transition-colors focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/25"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="password" className="text-[13px] text-muted-foreground">
+                        {t("admin.login.password")}
+                      </Label>
+                      <div className="relative">
+                        <LockIcon className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground/70" />
+                        <PasswordInput
+                          id="password"
+                          autoComplete="current-password"
+                          placeholder={t("admin.login.passwordPlaceholder")}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          required
+                          className="h-12 rounded-xl border-border/70 bg-muted/30 pl-10 text-[15px] shadow-none transition-colors focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/25"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-4 rounded-xl border border-border/60 bg-muted/20 px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => setRememberDevice((v) => !v)}
+                        className="min-w-0 text-left text-[13px] leading-5 text-muted-foreground"
+                      >
+                        {t("admin.login.rememberDevice")}
+                      </button>
+                      <Switch
+                        checked={rememberDevice}
+                        onChange={setRememberDevice}
+                        label={t("admin.login.rememberDevice")}
+                      />
+                    </div>
+
+                    {firstBanWarning && (
+                      <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-[13px] leading-5 text-amber-700 dark:text-amber-400">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span className="min-w-0 break-words">{t("admin.login.firstBanWarning")}</span>
+                      </div>
+                    )}
+
+                    {error && (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-[13px] leading-5 text-destructive"
+                      >
+                        <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span className="min-w-0 break-words">{error}</span>
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      disabled={loading}
+                      className="h-12 w-full rounded-xl text-[15px] font-medium shadow-sm"
+                      size="lg"
+                    >
+                      {loading ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          {t("admin.login.submitting")}
+                        </>
+                      ) : (
+                        <>
+                          {t("admin.login.submit")}
+                          <ArrowRight className="ml-1.5 h-4 w-4" />
+                        </>
+                      )}
+                    </Button>
+                  </form>
+
+                  {/* 第三方登录：仅展示后端已启用的渠道 */}
+                  {oauthProviders.length > 0 && (
+                    <>
+                      <div className="my-5 flex items-center gap-3">
+                        <span className="h-px flex-1 bg-border/70" />
+                        <span className="text-[11px] text-muted-foreground">
+                          {t("admin.login.oauthDivider")}
+                        </span>
+                        <span className="h-px flex-1 bg-border/70" />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {oauthProviders.map((p) => (
+                          <Button
+                            key={p}
+                            type="button"
+                            variant="outline"
+                            onClick={() => startOAuth(p)}
+                            className="h-11 gap-2 rounded-xl border-border/70 text-[13px] font-normal"
+                          >
+                            {PROVIDER_ICONS[p]}
+                            <span className="capitalize">{p}</span>
+                          </Button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+
+                  {/* 忘记密码 + 注册账号 */}
+                  <div className="mt-5 flex items-center justify-between text-[13px]">
+                    <Link
+                      href={lp("/forgot-password")}
+                      className="text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      {t("admin.login.forgotPassword")}
+                    </Link>
+                    <Link
+                      href={lp("/auth/register")}
+                      className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />
+                      {t("auth.login.toRegister")}
+                    </Link>
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </div>
+        </div>
+
+        <footer className="flex items-center justify-between gap-3 px-5 pb-6 text-[11px] text-muted-foreground/70 sm:px-8 lg:px-10">
+          <span>© 2026 GDUE · CA</span>
+          <Button
+            asChild
+            variant="link"
+            size="sm"
+            className="hidden h-auto p-0 text-[11px] text-muted-foreground/70 lg:inline-flex"
+          >
+            <Link href={`/${locale}`}>{t("admin.login.backToSite")}</Link>
+          </Button>
+        </footer>
+      </section>
 
       {/* 管理员登录成功后选择入口（规格 §2.2）：进入管理后台 / 官网首页 */}
       <AnimatePresence>
@@ -344,268 +700,58 @@ export default function LoginPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 backdrop-blur-sm"
           >
             <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="w-full max-w-md bg-background border border-border rounded-xl shadow-2xl p-6"
+              initial={{ scale: 0.96, opacity: 0, y: 8 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.96, opacity: 0, y: 8 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="w-full max-w-[420px] rounded-2xl border border-border/70 bg-background p-6 shadow-2xl"
             >
-              <div className="text-center mb-6">
-                <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground mx-auto mb-3">
+              <div className="mb-6 text-center">
+                <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-600 ring-1 ring-inset ring-emerald-500/20 dark:text-emerald-400">
                   <Check className="h-6 w-6" />
                 </div>
-                <h2 className="text-xl font-bold">
+                <h2 className="text-[19px] font-semibold tracking-tight">
                   {t("admin.login.choiceTitle")}
                 </h2>
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="mt-1.5 text-[13px] text-muted-foreground">
                   {t("admin.login.choiceSubtitle")}
                 </p>
               </div>
-              <div className="space-y-3">
-                <Button
-                  size="lg"
-                  className="w-full h-14 text-base"
+              <div className="space-y-2.5">
+                <button
+                  type="button"
                   onClick={() => router.replace(lp("/admin/dashboard"))}
+                  className="flex w-full items-center gap-3 rounded-xl border border-border/70 bg-muted/20 px-4 py-3.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <LayoutDashboard className="h-5 w-5 mr-2" />
-                  {t("admin.login.choiceAdmin")}
-                </Button>
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="w-full h-14 text-base"
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                    <LayoutDashboard className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1 text-[14px] font-medium">
+                    {t("admin.login.choiceAdmin")}
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => router.replace(`/${locale}`)}
+                  className="flex w-full items-center gap-3 rounded-xl border border-border/70 bg-muted/20 px-4 py-3.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <Home className="h-5 w-5 mr-2" />
-                  {t("admin.login.choiceHome")}
-                </Button>
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+                    <Home className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1 text-[14px] font-medium">
+                    {t("admin.login.choiceHome")}
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </button>
               </div>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: "easeOut" }}
-        className="w-full max-w-md"
-      >
-        <Card className="shadow-xl">
-          <CardHeader className="text-center space-y-2">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground mx-auto">
-              {pending2FA ? <ShieldCheck className="h-6 w-6" /> : <LogIn className="h-6 w-6" />}
-            </div>
-            <CardTitle className="text-2xl">
-              {pending2FA ? t("admin.login.2fa.title") : t("admin.login.title")}
-            </CardTitle>
-            <CardDescription>
-              {pending2FA
-                ? emailMasked
-                  ? t(codeReused ? "admin.login.2fa.subtitleReused" : "admin.login.2fa.subtitleWithEmail", { email: emailMasked })
-                  : t("admin.login.2fa.subtitle")
-                : t("admin.login.subtitle")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {pending2FA ? (
-              /* V0.6.0 Issue7：邮箱验证码二次验证卡片 */
-              <form onSubmit={handle2FAVerify} className="space-y-4" noValidate>
-                <div className="space-y-2">
-                  <Label htmlFor="code2fa">{t("admin.login.2fa.codeLabel")}</Label>
-                  <Input
-                    id="code2fa"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    placeholder={t("admin.login.2fa.codePlaceholder")}
-                    maxLength={6}
-                    autoFocus
-                    value={code2FA}
-                    onChange={(e) => setCode2FA(e.target.value.replace(/\D/g, ""))}
-                    required
-                  />
-                </div>
-
-                {error && (
-                  <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">
-                    {error}
-                  </p>
-                )}
-
-                <Button
-                  type="submit"
-                  disabled={verifying2FA || code2FA.trim().length !== 6}
-                  className="w-full"
-                  size="lg"
-                >
-                  {verifying2FA ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      {t("admin.login.2fa.verifying")}
-                    </>
-                  ) : (
-                    t("admin.login.2fa.verify")
-                  )}
-                </Button>
-
-                <div className="flex items-center justify-between text-sm">
-                  <button
-                    type="button"
-                    onClick={handle2FAResend}
-                    disabled={resendCooldown > 0 || resending}
-                    className="text-muted-foreground hover:text-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {resending
-                      ? t("admin.login.2fa.resending")
-                      : resendCooldown > 0
-                        ? `${t("admin.login.2fa.resend")} (${resendCooldown}s)`
-                        : t("admin.login.2fa.resend")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={exit2FA}
-                    className="text-muted-foreground hover:text-primary transition-colors"
-                  >
-                    {t("admin.login.2fa.back")}
-                  </button>
-                </div>
-
-                <div className="pt-1 text-center">
-                  <Button asChild variant="ghost" size="sm">
-                    <Link href={`/${locale}`}>
-                      <ArrowLeft className="h-4 w-4 mr-1.5" />
-                      {t("admin.login.backToSite")}
-                    </Link>
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <>
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              <div className="space-y-2">
-                <Label htmlFor="username">{t("admin.login.username")}</Label>
-                <Input
-                  id="username"
-                  autoComplete="username"
-                  placeholder={t("admin.login.usernamePlaceholder")}
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">{t("admin.login.password")}</Label>
-                <PasswordInput
-                  id="password"
-                  autoComplete="current-password"
-                  placeholder={t("admin.login.passwordPlaceholder")}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
-
-              {firstBanWarning && (
-                <p className="text-sm text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30 px-3 py-2 rounded-md">
-                  {t("admin.login.firstBanWarning")}
-                </p>
-              )}
-
-              {error && (
-                <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">
-                  {error}
-                </p>
-              )}
-
-              {/* 登录选项 */}
-              <div className="space-y-2.5 pt-1">
-                <label className="flex items-center gap-2.5 text-sm cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    className="size-4 rounded accent-primary cursor-pointer"
-                    checked={rememberDevice}
-                    onChange={(e) => setRememberDevice(e.target.checked)}
-                  />
-                  {t("admin.login.rememberDevice")}
-                </label>
-              </div>
-
-              <Button
-                type="submit"
-                disabled={loading}
-                className="w-full"
-                size="lg"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    {t("admin.login.submitting")}
-                  </>
-                ) : (
-                  t("admin.login.submit")
-                )}
-              </Button>
-            </form>
-
-            {/* 第三方登录：仅展示后端已启用的渠道 */}
-            {oauthProviders.length > 0 && (
-              <>
-                <div className="my-5 flex items-center gap-3">
-                  <span className="h-px flex-1 bg-border" />
-                  <span className="text-xs text-muted-foreground">
-                    {t("admin.login.oauthDivider")}
-                  </span>
-                  <span className="h-px flex-1 bg-border" />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {oauthProviders.map((p) => (
-                    <Button
-                      key={p}
-                      type="button"
-                      variant="outline"
-                      onClick={() => startOAuth(p)}
-                      className="gap-2"
-                    >
-                      {PROVIDER_ICONS[p]}
-                      <span className="capitalize">{p}</span>
-                    </Button>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {/* 忘记密码 + 注册账号（V0.5.8：独立账号找回入口已合并进忘记密码） */}
-            <div className="mt-4 flex items-center justify-between text-sm">
-              <Link
-                href={lp("/forgot-password")}
-                className="text-muted-foreground hover:text-primary transition-colors"
-              >
-                {t("admin.login.forgotPassword")}
-              </Link>
-              <Link
-                href={lp("/auth/register")}
-                className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
-              >
-                <UserPlus className="h-4 w-4" />
-                {t("auth.login.toRegister")}
-              </Link>
-            </div>
-
-            <div className="mt-4 text-center">
-              <Button asChild variant="ghost" size="sm">
-                <Link href={`/${locale}`}>
-                  <ArrowLeft className="h-4 w-4 mr-1.5" />
-                  {t("admin.login.backToSite")}
-                </Link>
-              </Button>
-            </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </motion.div>
     </div>
   );
 }

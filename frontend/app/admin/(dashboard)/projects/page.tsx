@@ -6,17 +6,13 @@
  */
 import { useI18n } from "@/i18n/provider";
 import { ProjectsManager } from "@/components/admin/projects/ProjectsManager";
+import { AdminPageHeader } from "@/components/admin/shared/AdminPageHeader";
 
 export default function ProjectsPage() {
   const { t } = useI18n();
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("admin.projects.title")}</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          {t("admin.projects.desc")}
-        </p>
-      </div>
+      <AdminPageHeader title={t("admin.projects.title")} description={t("admin.projects.desc")} />
       <ProjectsManager />
     </div>
   );

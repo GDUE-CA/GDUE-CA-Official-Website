@@ -38,7 +38,7 @@ export function BackgroundTaskFloat() {
   };
 
   /** 拉取一次列表；有进行中任务则 800ms 后继续轮询，否则停止 */
-  const tick = useCallback(async () => {
+  const tick = useCallback(async function tick() {
     try {
       const res = await listBackgroundTasks({ limit: 20 });
       if (stoppedRef.current) return;

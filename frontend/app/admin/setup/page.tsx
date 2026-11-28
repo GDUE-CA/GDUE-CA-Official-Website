@@ -83,13 +83,13 @@ const LOCALE_OPTIONS = [
   "zh-TW",
   "ja-JP",
   "ko-KR",
+  "de-DE",
   "en-GB",
   "en-US",
   "es-ES",
   "fr-FR",
-  "de-DE",
-  "pt-PT",
   "it-IT",
+  "pt-PT",
 ];
 
 /** 后端字段路径 → 向导步骤下标（0 = BG 口令，1 = 系统默认值，2 = 首位超管） */

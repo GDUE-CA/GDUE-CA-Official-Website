@@ -3,45 +3,43 @@
 /**
  * /admin/settings - 系统设置 · 基础站点
  *
- * 仅保留站点基础配置：
- *   社团报名签到 / 系统时区 / 全局登录空闲超时 / 站点信息（名称、页脚）/ 数据库维护
+ * 按苹果 HIG（Grouped Settings）重排内容区：分组列表 + 开关 / 分段控件 / 选择器 / 表单行，
+ * 左侧菜单与右侧内容这一层框架不动，只替换每一块设置内部控件形态。
  *
- * 安全类配置已迁移至【系统安全 · 访问控制】/admin/security/access-control：
+ * 仅保留站点基础配置：
+ *   社团报名签到 / 系统时区 / 全局登录空闲超时 / 后端日志语言 / 站点信息 / 数据库维护
+ *
+ * 安全类配置在【系统安全 · 访问控制】/admin/security/access-control：
  *   IP 黑名单、管理员可信 IP 白名单、域名白名单（CORS Origins / Allowed Hosts）
- * 网络配置（后端端口 / 监听 IP / 绑定域名）已移除网页编辑入口：
- *   后端存量配置值保留读取，端口与监听地址交由部署层（环境变量 / Caddy / Nginx）管控。
  */
 import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TimezoneSelect } from "@/components/layout/TimezoneSelect";
 import {
-  fetchSystemSettings,
-  updateSystemSettings,
-} from "@/lib/api/system";
+  Notice,
+  PickerFrame,
+  SegmentedControl,
+  SelectControl,
+  SettingsPage,
+  SettingsRow,
+  SettingsSaveBar,
+  SettingsSection,
+  Switch,
+  TextAreaRow,
+  TextFieldRow,
+} from "@/components/ui/hig";
+import { fetchSystemSettings, updateSystemSettings } from "@/lib/api/system";
 import type { SystemSettings } from "@/types/api";
 import {
   notifyBackgroundTaskSubmitted,
   submitDbExport,
 } from "@/lib/api/backgroundTasks";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
-import Check from "@/assets/icons/action/check.svg";
-import QrCode from "@/assets/icons/action/qr-code.svg";
-import Timer from "@/assets/icons/status/timer.svg";
-import Database from "@/assets/icons/status/database.svg";
 import { DbBackupList } from "@/components/admin/settings/DbBackupList";
 import { useServerFieldErrors } from "@/lib/hooks/useServerFieldErrors";
-import { FieldError } from "@/components/ui/field-error";
 
-/** 后端请求体字段名（data-field 对位，与 1001 data.errors[].field 一致） */
-type SiteSettingField =
-  | "site_name" | "footer";
-
-export default function SettingsPage() {
+export default function AdminSettingsPage() {
   const { t } = useI18n();
   const [siteName, setSiteName] = useState("");
   const [footer, setFooter] = useState("");
@@ -49,26 +47,29 @@ export default function SettingsPage() {
   const [systemTimezone, setSystemTimezone] = useState("Asia/Shanghai");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [siteSaved, setSiteSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fieldErrors = useServerFieldErrors<SiteSettingField>({ fallback: t("admin.settings.saveError") });
+  const fieldErrors = useServerFieldErrors<"site_name" | "footer">({
+    fallback: t("admin.settings.saveError"),
+  });
   const fe = fieldErrors.errors;
 
   // 会话超时
   const [sessionTimeout, setSessionTimeout] = useState(30);
   const SESSION_TIMEOUT_OPTIONS = [1, 2, 5, 10, 15, 20, 30, 60, 120];
 
-  // V0.5.9：SMTP/邮件通道配置状态（false 时页面顶部展示警告横幅）
+  // 后端日志语言：auto（跟随机器显示语言）/ zh / en；保存后后端即时切换，无需重启
+  const [logLanguage, setLogLanguage] = useState("auto");
+
+  // SMTP/邮件通道配置状态（false 时页面顶部展示警示条）
   const [mailChannelConfigured, setMailChannelConfigured] = useState(true);
 
-  // 数据库导出（后台异步任务：提交即返回，进度在悬浮窗/通知中心查看）
+  // 数据库导出（后台异步任务）
   const [exporting, setExporting] = useState(false);
   const [exportSubmitted, setExportSubmitted] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
-  /** 备份文件列表刷新计数：提交后 +1，任务预计完成时再 +1 */
   const [backupListTick, setBackupListTick] = useState(0);
 
-  /** 提交一次完整数据库导出：HTTP 立刻返回 task_id，后台继续跑 */
   async function runDbExport() {
     if (exporting) return;
     setExporting(true);
@@ -76,11 +77,9 @@ export default function SettingsPage() {
     setExportError(null);
     try {
       await submitDbExport();
-      // 通知右下角悬浮窗立即开始轮询该任务
       notifyBackgroundTaskSubmitted();
       setExportSubmitted(true);
       setBackupListTick((n) => n + 1);
-      // SQLite 快照导出很快，3 秒后再自动刷新一次文件列表
       setTimeout(() => setBackupListTick((n) => n + 1), 3000);
     } catch (e) {
       setExportError(e instanceof Error ? e.message : "Export failed");
@@ -98,6 +97,9 @@ export default function SettingsPage() {
       setClubCheckinOpen(!!s.club_checkin_open);
       setSystemTimezone(s.sys_default_timezone ?? "Asia/Shanghai");
       setSessionTimeout(s.session_idle_timeout_minutes ?? 30);
+      setLogLanguage(
+        s.sys_log_language === "zh" || s.sys_log_language === "en" ? s.sys_log_language : "auto"
+      );
       setMailChannelConfigured(s.mail_channel_configured !== false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Load failed");
@@ -109,10 +111,8 @@ export default function SettingsPage() {
     refresh();
   }, []);
 
-  // 切换社团报名签到开关（立即生效，无需保存）
-  async function toggleClubCheckin() {
+  async function toggleClubCheckin(next: boolean) {
     try {
-      const next = !clubCheckinOpen;
       await updateSystemSettings({ club_checkin_open: next });
       setClubCheckinOpen(next);
     } catch (e) {
@@ -120,10 +120,8 @@ export default function SettingsPage() {
     }
   }
 
-  // 切换系统时区（立即生效）
   async function changeSystemTimezone(tz: string) {
     try {
-      // "auto" 不在系统时区场景使用；系统时区必须是具体 IANA 字符串
       const tzValue = tz === "auto" ? "Asia/Shanghai" : tz;
       const res = await updateSystemSettings({ sys_default_timezone: tzValue });
       setSystemTimezone(res.sys_default_timezone ?? "Asia/Shanghai");
@@ -132,18 +130,37 @@ export default function SettingsPage() {
     }
   }
 
-  // 站点信息（站点名称、页脚）
+  async function changeSessionTimeout(next: string) {
+    const minutes = parseInt(next, 10);
+    setSessionTimeout(minutes);
+    try {
+      await updateSystemSettings({ session_idle_timeout_minutes: minutes });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Save failed");
+    }
+  }
+
+  async function changeLogLanguage(next: string) {
+    if (next === logLanguage) return;
+    try {
+      await updateSystemSettings({ sys_log_language: next });
+      setLogLanguage(next);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Update failed");
+    }
+  }
+
   async function saveSiteInfo() {
     setSaving(true);
     setError(null);
-    setSaved(false);
+    setSiteSaved(false);
     try {
       await updateSystemSettings({
         site_name: siteName,
         footer: footer || null,
       });
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2500);
+      setSiteSaved(true);
+      setTimeout(() => setSiteSaved(false), 2500);
     } catch (e) {
       setError(fieldErrors.capture(e));
     } finally {
@@ -152,173 +169,143 @@ export default function SettingsPage() {
   }
 
   if (loading) {
-    return <div className="text-muted-foreground">{t("common.loading")}</div>;
+    return <div className="text-[13px] text-muted-foreground">{t("common.loading")}</div>;
   }
 
-  return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold">{t("admin.settings.title")}</h1>
+  const timeoutOptions = SESSION_TIMEOUT_OPTIONS.map((v) => ({
+    value: String(v),
+    label: `${v} ${t("admin.settings.sessionIdleTimeoutMinutes")}`,
+  }));
 
-      {/* V0.5.9：SMTP/邮件通道未配置警告横幅（验证码 / 通知邮件无法投递） */}
+  return (
+    <SettingsPage title={t("admin.settings.title")}>
       {!mailChannelConfigured && (
-        <div
-          role="alert"
-          className="flex items-start gap-3 rounded-lg border border-yellow-500/40 bg-yellow-400/15 px-4 py-3 text-sm text-yellow-800 dark:text-yellow-200"
-        >
-          <span className="font-medium">{t("admin.settings.mailNotConfigured")}</span>
-          <span className="text-yellow-700/90 dark:text-yellow-200/80">
-            {t("admin.settings.mailNotConfiguredDesc")}
-          </span>
-        </div>
+        <Notice>
+          <span className="font-semibold">{t("admin.settings.mailNotConfigured")}</span>
+          <br />
+          {t("admin.settings.mailNotConfiguredDesc")}
+        </Notice>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("admin.settings.clubCheckin")}</CardTitle>
-          <p className="text-sm text-muted-foreground">{t("admin.settings.clubCheckinDesc")}</p>
-        </CardHeader>
-        <CardContent>
-          <Button
-            variant={clubCheckinOpen ? "default" : "outline"}
-            className={clubCheckinOpen ? "" : "text-muted-foreground"}
-            onClick={toggleClubCheckin}
-          >
-            <QrCode className="h-4 w-4 mr-1" />
-            {clubCheckinOpen
-              ? t("admin.activities.checkinOpen")
-              : t("admin.activities.checkinClosed")}
-          </Button>
-        </CardContent>
-      </Card>
+      <SettingsSection title={t("admin.settings.groupSite")}>
+        <SettingsRow
+          label={t("admin.settings.clubCheckin")}
+          description={t("admin.settings.clubCheckinDesc")}
+          control={
+            <Switch
+              checked={clubCheckinOpen}
+              onChange={toggleClubCheckin}
+              label={t("admin.settings.clubCheckin")}
+            />
+          }
+        />
+      </SettingsSection>
 
-      {/* 系统时区（Tier-0 时区系统；仅 admin/super_admin 可改） */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("admin.settings.systemTimezone")}</CardTitle>
-          <p className="text-sm text-muted-foreground">{t("admin.settings.systemTimezoneDesc")}</p>
-        </CardHeader>
-        <CardContent>
-          <div className="max-w-xs">
-            <TimezoneSelect
-              className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm"
-              value={systemTimezone}
-              onChange={changeSystemTimezone}
+      <SettingsSection title={t("admin.settings.groupRegion")}>
+        <SettingsRow
+          label={t("admin.settings.systemTimezone")}
+          description={t("admin.settings.systemTimezoneDesc")}
+          control={
+            <PickerFrame>
+              <TimezoneSelect
+                className="h-9 w-full max-w-[260px] appearance-none truncate rounded-lg bg-transparent pl-2 pr-7 text-right text-[15px] font-medium text-sky-600 outline-none transition-colors hover:text-sky-700 focus-visible:ring-2 focus-visible:ring-ring dark:text-sky-400"
+                value={systemTimezone}
+                onChange={changeSystemTimezone}
+              />
+            </PickerFrame>
+          }
+        />
+        <SettingsRow
+          label={t("admin.settings.sessionIdleTimeout")}
+          description={t("admin.settings.sessionIdleTimeoutNote")}
+          control={
+            <SelectControl
+              value={String(sessionTimeout)}
+              onChange={changeSessionTimeout}
+              options={timeoutOptions}
+              ariaLabel={t("admin.settings.sessionIdleTimeout")}
+            />
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection title={t("admin.settings.groupLogs")} footer={t("admin.settings.logLanguageNote")}>
+        <div className="px-4 py-3.5">
+          <div className="text-[15px] font-medium leading-snug text-foreground">
+            {t("admin.settings.logLanguageTitle")}
+          </div>
+          <div className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+            {t("admin.settings.logLanguageDesc")}
+          </div>
+          <div className="mt-3">
+            <SegmentedControl
+              ariaLabel={t("admin.settings.logLanguageTitle")}
+              value={logLanguage}
+              onChange={changeLogLanguage}
+              options={[
+                { value: "auto", label: t("admin.settings.logLangAuto") },
+                { value: "zh", label: t("admin.settings.logLangZh") },
+                { value: "en", label: t("admin.settings.logLangEn") },
+              ]}
             />
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
 
-      {/* 全局登录空闲超时 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Timer className="h-4 w-4" />
-            {t("admin.settings.sessionIdleTimeout")}
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">{t("admin.settings.sessionIdleTimeoutDesc")}</p>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="max-w-xs space-y-2">
-            <select
-              value={sessionTimeout}
-              onChange={(e) => setSessionTimeout(parseInt(e.target.value, 10))}
-              className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm"
-            >
-              {SESSION_TIMEOUT_OPTIONS.map((v) => (
-                <option key={v} value={v}>
-                  {v} {t("admin.settings.sessionIdleTimeoutMinutes")}
-                </option>
-              ))}
-            </select>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {t("admin.settings.sessionIdleTimeoutNote")}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={async () => {
-              try {
-                await updateSystemSettings({ session_idle_timeout_minutes: sessionTimeout });
-                setSaved(true);
-                setTimeout(() => setSaved(false), 2500);
-              } catch (e) {
-                setError(e instanceof Error ? e.message : "Save failed");
-              }
-            }}
-          >
-            {t("common.save")}
-          </Button>
-        </CardContent>
-      </Card>
+      <SettingsSection title={t("admin.settings.siteInfo")}>
+        <TextFieldRow
+          id="siteName"
+          label={t("admin.settings.siteName")}
+          value={siteName}
+          onChange={setSiteName}
+          maxLength={128}
+          field="site_name"
+          error={fe.site_name}
+        />
+        <TextAreaRow
+          id="footer"
+          label={t("admin.settings.footer")}
+          value={footer}
+          onChange={setFooter}
+          rows={2}
+          field="footer"
+          error={fe.footer}
+        />
+        <SettingsSaveBar
+          saving={saving}
+          saved={siteSaved && !error}
+          savedLabel={t("admin.settings.saved")}
+          error={error}
+          onSave={saveSiteInfo}
+          saveLabel={t("common.save")}
+        />
+      </SettingsSection>
 
-      {/* 站点信息：站点名称、页脚（独立保存） */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("admin.settings.siteInfo")}</CardTitle>
-        </CardHeader>
-        <CardContent {...fieldErrors.rootProps} className="space-y-3">
-          <div className="space-y-2" data-field="site_name">
-            <Label htmlFor="siteName">{t("admin.settings.siteName")}</Label>
-            <Input id="siteName" aria-invalid={!!fe.site_name} value={siteName} onChange={(e) => setSiteName(e.target.value)} />
-            <FieldError>{fe.site_name}</FieldError>
-          </div>
-          <div className="space-y-2" data-field="footer">
-            <Label htmlFor="footer">{t("admin.settings.footer")}</Label>
-            <Textarea id="footer" aria-invalid={!!fe.footer} rows={2} value={footer} onChange={(e) => setFooter(e.target.value)} />
-            <FieldError>{fe.footer}</FieldError>
-          </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          {saved && (
-            <p className="text-sm text-emerald-600 flex items-center gap-1">
-              <Check className="h-4 w-4" />
-              {t("admin.settings.saved")}
-            </p>
-          )}
-          <Button onClick={saveSiteInfo} disabled={saving}>
-            {saving && <Loader2 className="h-4 w-4 animate-spin mr-1" />}
-            {t("common.save")}
-          </Button>
-        </CardContent>
-      </Card>
-
-      {/* ===== 数据库维护（导出为后台异步任务，进度见右下角悬浮窗 / 通知中心） ===== */}
-      <Card id="db-maintenance">
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Database className="h-4 w-4" />
-            {t("admin.settings.dbMaintenanceTitle")}
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {t("admin.settings.dbMaintenanceDesc")}
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Button onClick={runDbExport} disabled={exporting}>
-              {exporting && <Loader2 className="h-4 w-4 animate-spin mr-1" />}
+      <SettingsSection title={t("admin.settings.dbMaintenanceTitle")} footer={t("admin.settings.dbExportNote")}>
+        <SettingsRow
+          label={t("admin.settings.dbMaintenanceTitle")}
+          description={t("admin.settings.dbMaintenanceDesc")}
+          control={
+            <Button size="sm" variant="outline" onClick={runDbExport} disabled={exporting}>
+              {exporting && <Loader2 className="h-4 w-4 animate-spin" />}
               {t("admin.settings.dbExportButton")}
             </Button>
+          }
+        />
+        {exportSubmitted && (
+          <div className="px-4 pb-3 text-[13px] text-emerald-600">
+            {t("admin.settings.dbExportSubmitted")}
           </div>
-          {exportSubmitted && (
-            <p className="text-sm text-green-600 flex items-center gap-1">
-              <Check className="h-4 w-4" />
-              {t("admin.settings.dbExportSubmitted")}
-            </p>
-          )}
-          {exportError && (
-            <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">
-              {exportError}
-            </p>
-          )}
-          <p className="text-xs text-muted-foreground">
-            {t("admin.settings.dbExportNote")}
-          </p>
-
-          {/* 备份与恢复文件列表（系统重置的自动备份同样在此可见可下载） */}
+        )}
+        {exportError && (
+          <div className="mx-4 mb-3 rounded-[10px] bg-destructive/10 px-3 py-2 text-[13px] text-destructive">
+            {exportError}
+          </div>
+        )}
+        <div id="db-maintenance" className="border-t border-border/45 px-4 py-3">
           <DbBackupList refreshTick={backupListTick} />
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+      </SettingsSection>
+    </SettingsPage>
   );
 }

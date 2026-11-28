@@ -11,6 +11,7 @@ from fastapi import Request, Response
 
 from app.core.bizcode import BizCode
 from app.core.config import get_settings
+from app.core.host_policy import host_allowed, is_loopback_host
 from app.core.responses import fail
 
 logger = logging.getLogger("gdueca.middleware")
@@ -235,6 +236,18 @@ async def ip_rules_middleware(
 
     # Host 检查
     host = get_request_host(request)
+    # 生产只接受域名：Host 是 IP 字面量一律拒绝（唯一例外是回环来源的健康探测），
+    # 避免反代误监听公网后被人用 IP 直连。dev 全放行，见 app/core/host_policy.py。
+    settings = get_settings()
+    if not host_allowed(
+        host,
+        path=request.url.path,
+        allowed_hosts=settings.allowed_hosts_list,
+        client_is_loopback=is_loopback_host(get_client_ip(request) or ""),
+        is_dev=settings.is_dev,
+    ):
+        return Response(status_code=403, content="生产环境仅接受域名访问，请使用站点域名",
+                        media_type="text/plain; charset=utf-8")
     if _host_whitelist_cache and host not in _host_whitelist_cache:
         return Response(status_code=403, content="域名不在白名单内",
                         media_type="text/plain; charset=utf-8")

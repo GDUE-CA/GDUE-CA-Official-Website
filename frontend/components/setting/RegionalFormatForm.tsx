@@ -10,24 +10,18 @@
  * - 底部统一【保存更改】按钮一次性提交 PUT /api/auth/profile
  * - 【重置为匹配地区默认值】根据当前 country_code 一键填充对应地区原生格式
  */
-import { useEffect, useMemo, useRef, useState } from "react";
-import CheckCircle2 from "@/assets/icons/status/check-circle-2.svg";
-import Loader2 from "@/assets/icons/status/loader-2.svg";
-import RotateCcw from "@/assets/icons/action/rotate-ccw.svg";
+import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  SelectControl,
+  SettingsRow,
+  SettingsSaveBar,
+  SettingsSection,
+} from "@/components/ui/hig";
 import { useDirtyGuard } from "@/components/setting/SettingGuardContext";
 import { fetchProfile, updateProfile } from "@/lib/api/auth";
 import type { AdminUser } from "@/types/api";
-import { cn } from "@/lib/utils";
 
 const PAGE_KEY = "regional-format";
 
@@ -183,8 +177,7 @@ function makePreview(pattern: string, type: "date-short" | "date-long" | "time-s
   const ss = now.getSeconds();
 
   const MONTHS_EN = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-  const MONTHS_EN_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-
+  
   if (type === "date-short") {
     return pattern
       .replace("YYYY", String(y))
@@ -239,36 +232,8 @@ function makePreview(pattern: string, type: "date-short" | "date-long" | "time-s
 }
 
 /** 原生 <select> 包装组件（适配 iOS/Android/Windows 原生选择器） */
-function NativeSelect({
-  value,
-  onChange,
-  options,
-  placeholder,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  options: readonly { value: string; zh: string; en: string }[];
-  placeholder?: string;
-}) {
-  const { locale } = useI18n();
-  return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm"
-    >
-      {placeholder && <option value="">{placeholder}</option>}
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {locale.startsWith("zh") ? o.zh : o.en}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 export function RegionalFormatForm() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { registerDirty } = useDirtyGuard();
 
   const [loading, setLoading] = useState(true);
@@ -289,7 +254,7 @@ export function RegionalFormatForm() {
   const [defaultCurrency, setDefaultCurrency] = useState("CNY");
 
   // dirty 追踪
-  const initialRef = useRef("");
+  const [initial, setInitial] = useState("");
   const dirty = useMemo(() => {
     const current = JSON.stringify({
       pc: primaryCalendar,
@@ -301,8 +266,8 @@ export function RegionalFormatForm() {
       tl: timeLong,
       dc: defaultCurrency,
     });
-    return current !== initialRef.current;
-  }, [primaryCalendar, secondaryCalendar, weekFirstDay, dateShort, dateLong, timeShort, timeLong, defaultCurrency]);
+    return initial !== "" && current !== initial;
+  }, [primaryCalendar, secondaryCalendar, weekFirstDay, dateShort, dateLong, timeShort, timeLong, defaultCurrency, initial]);
 
   useEffect(() => {
     registerDirty(PAGE_KEY, dirty);
@@ -320,7 +285,7 @@ export function RegionalFormatForm() {
         setTimeShort(p.time_short_pattern ?? "HH:mm");
         setTimeLong(p.time_long_pattern ?? "HH:mm:ss");
         setDefaultCurrency(p.currency ?? "CNY");
-        initialRef.current = JSON.stringify({
+        setInitial(JSON.stringify({
           pc: p.primary_calendar ?? "gregorian",
           sc: p.secondary_calendar ?? "",
           wf: p.week_first_day ?? "monday",
@@ -329,14 +294,15 @@ export function RegionalFormatForm() {
           ts: p.time_short_pattern ?? "HH:mm",
           tl: p.time_long_pattern ?? "HH:mm:ss",
           dc: p.currency ?? "CNY",
-        });
+        }));
       })
-      .catch(() => {})
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : t("admin.profile.loadFailed"));
+      })
       .finally(() => setLoading(false));
   }, []);
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSave() {
     setError(null);
     setSuccess(false);
     setSaving(true);
@@ -352,7 +318,7 @@ export function RegionalFormatForm() {
         currency: defaultCurrency,
       });
       setProfile(updated);
-      initialRef.current = JSON.stringify({
+      setInitial(JSON.stringify({
         pc: primaryCalendar,
         sc: secondaryCalendar,
         wf: weekFirstDay,
@@ -361,7 +327,7 @@ export function RegionalFormatForm() {
         ts: timeShort,
         tl: timeLong,
         dc: defaultCurrency,
-      });
+      }));
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
     } catch (err) {
@@ -386,157 +352,146 @@ export function RegionalFormatForm() {
   }
 
   if (loading) {
-    return (
-      <div className="flex justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
+    return <p className="px-4 text-[13px] text-muted-foreground">{t("common.loading")}</p>;
   }
 
+  const isZh = locale.startsWith("zh");
+  const pick = (options: readonly { value: string; zh: string; en: string }[]) =>
+    options.map((o) => ({ value: o.value, label: isZh ? o.zh : o.en }));
+
   return (
-    <form onSubmit={handleSave} className="space-y-6">
-      {/* 日历设置 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t("setting.regionalFormat.calendarTitle")}</CardTitle>
-          <CardDescription>{t("setting.regionalFormat.calendarDesc")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>{t("setting.regionalFormat.primaryCalendar")}</Label>
-            <NativeSelect
+    <>
+      <SettingsSection
+        title={t("setting.regionalFormat.calendarTitle")}
+        footer={t("setting.regionalFormat.calendarDesc")}
+      >
+        <SettingsRow
+          label={t("setting.regionalFormat.primaryCalendar")}
+          control={
+            <SelectControl
               value={primaryCalendar}
               onChange={setPrimaryCalendar}
-              options={PRIMARY_CALENDAR_OPTIONS}
+              ariaLabel={t("setting.regionalFormat.primaryCalendar")}
+              options={pick(PRIMARY_CALENDAR_OPTIONS)}
             />
-          </div>
-          <div className="space-y-2">
-            <Label>{t("setting.regionalFormat.secondaryCalendar")}</Label>
-            <NativeSelect
+          }
+        />
+        <SettingsRow
+          label={t("setting.regionalFormat.secondaryCalendar")}
+          control={
+            <SelectControl
               value={secondaryCalendar}
               onChange={setSecondaryCalendar}
-              options={SECONDARY_CALENDAR_OPTIONS}
+              ariaLabel={t("setting.regionalFormat.secondaryCalendar")}
+              options={pick(SECONDARY_CALENDAR_OPTIONS)}
             />
-          </div>
-          <div className="space-y-2">
-            <Label>{t("setting.regionalFormat.weekFirstDay")}</Label>
-            <NativeSelect
+          }
+        />
+        <SettingsRow
+          label={t("setting.regionalFormat.weekFirstDay")}
+          control={
+            <SelectControl
               value={weekFirstDay}
               onChange={setWeekFirstDay}
-              options={WEEK_FIRST_DAY_OPTIONS}
+              ariaLabel={t("setting.regionalFormat.weekFirstDay")}
+              options={pick(WEEK_FIRST_DAY_OPTIONS)}
             />
-          </div>
-        </CardContent>
-      </Card>
+          }
+        />
+      </SettingsSection>
 
-      {/* 日期格式 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t("setting.regionalFormat.dateTitle")}</CardTitle>
-          <CardDescription>{t("setting.regionalFormat.dateDesc")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>{t("setting.regionalFormat.dateShort")}</Label>
-            <NativeSelect
+      <SettingsSection
+        title={t("setting.regionalFormat.dateTitle")}
+        footer={t("setting.regionalFormat.dateDesc")}
+      >
+        <SettingsRow
+          label={t("setting.regionalFormat.dateShort")}
+          description={`${t("setting.regionalFormat.preview")}: ${makePreview(dateShort, "date-short")}`}
+          control={
+            <SelectControl
               value={dateShort}
               onChange={setDateShort}
-              options={DATE_SHORT_OPTIONS.map((v) => ({ value: v, zh: v, en: v }))}
+              ariaLabel={t("setting.regionalFormat.dateShort")}
+              options={DATE_SHORT_OPTIONS.map((v) => ({ value: v, label: v }))}
             />
-            <p className="text-xs text-muted-foreground font-mono">
-              {t("setting.regionalFormat.preview")}: {makePreview(dateShort, "date-short")}
-            </p>
-          </div>
-          <div className="space-y-2">
-            <Label>{t("setting.regionalFormat.dateLong")}</Label>
-            <NativeSelect
+          }
+        />
+        <SettingsRow
+          label={t("setting.regionalFormat.dateLong")}
+          description={`${t("setting.regionalFormat.preview")}: ${makePreview(dateLong, "date-long")}`}
+          control={
+            <SelectControl
               value={dateLong}
               onChange={setDateLong}
-              options={DATE_LONG_OPTIONS.map((v) => ({ value: v, zh: v, en: v }))}
+              ariaLabel={t("setting.regionalFormat.dateLong")}
+              options={DATE_LONG_OPTIONS.map((v) => ({ value: v, label: v }))}
             />
-            <p className="text-xs text-muted-foreground font-mono">
-              {t("setting.regionalFormat.preview")}: {makePreview(dateLong, "date-long")}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+          }
+        />
+      </SettingsSection>
 
-      {/* 时间格式 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t("setting.regionalFormat.timeTitle")}</CardTitle>
-          <CardDescription>{t("setting.regionalFormat.timeDesc")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>{t("setting.regionalFormat.timeShort")}</Label>
-            <NativeSelect
+      <SettingsSection
+        title={t("setting.regionalFormat.timeTitle")}
+        footer={t("setting.regionalFormat.timeDesc")}
+      >
+        <SettingsRow
+          label={t("setting.regionalFormat.timeShort")}
+          description={`${t("setting.regionalFormat.preview")}: ${makePreview(timeShort, "time-short")}`}
+          control={
+            <SelectControl
               value={timeShort}
               onChange={setTimeShort}
-              options={TIME_SHORT_OPTIONS.map((v) => ({ value: v, zh: v, en: v }))}
+              ariaLabel={t("setting.regionalFormat.timeShort")}
+              options={TIME_SHORT_OPTIONS.map((v) => ({ value: v, label: v }))}
             />
-            <p className="text-xs text-muted-foreground font-mono">
-              {t("setting.regionalFormat.preview")}: {makePreview(timeShort, "time-short")}
-            </p>
-          </div>
-          <div className="space-y-2">
-            <Label>{t("setting.regionalFormat.timeLong")}</Label>
-            <NativeSelect
+          }
+        />
+        <SettingsRow
+          label={t("setting.regionalFormat.timeLong")}
+          description={`${t("setting.regionalFormat.preview")}: ${makePreview(timeLong, "time-long")}`}
+          control={
+            <SelectControl
               value={timeLong}
               onChange={setTimeLong}
-              options={TIME_LONG_OPTIONS.map((v) => ({ value: v, zh: v, en: v }))}
+              ariaLabel={t("setting.regionalFormat.timeLong")}
+              options={TIME_LONG_OPTIONS.map((v) => ({ value: v, label: v }))}
             />
-            <p className="text-xs text-muted-foreground font-mono">
-              {t("setting.regionalFormat.preview")}: {makePreview(timeLong, "time-long")}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+          }
+        />
+      </SettingsSection>
 
-      {/* 货币 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t("setting.regionalFormat.currencyTitle")}</CardTitle>
-          <CardDescription>{t("setting.regionalFormat.currencyDesc")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            <Label>{t("setting.regionalFormat.defaultCurrency")}</Label>
-            <NativeSelect
+      <SettingsSection
+        title={t("setting.regionalFormat.currencyTitle")}
+        footer={t("setting.regionalFormat.currencyDesc")}
+      >
+        <SettingsRow
+          label={t("setting.regionalFormat.defaultCurrency")}
+          control={
+            <SelectControl
               value={defaultCurrency}
               onChange={setDefaultCurrency}
-              options={CURRENCY_OPTIONS}
+              ariaLabel={t("setting.regionalFormat.defaultCurrency")}
+              options={pick(CURRENCY_OPTIONS)}
             />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 操作区 */}
-      <div className="flex items-center gap-3">
-        <Button type="submit" disabled={saving || !dirty}>
-          {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-          {t("setting.save")}
-        </Button>
-        {profile?.country_code && REGION_DEFAULTS[profile.country_code] && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleResetToRegionDefault}
-          >
-            <RotateCcw className="h-4 w-4 mr-1" />
-            {t("setting.regionalFormat.resetToDefault")}
-          </Button>
-        )}
-        {success && (
-          <p className="flex items-center gap-1 text-sm text-green-600">
-            <CheckCircle2 className="h-4 w-4" />
-            {t("setting.saved")}
-          </p>
-        )}
-      </div>
-      {error && (
-        <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
-      )}
-    </form>
+          }
+        />
+        <SettingsSaveBar
+          saving={saving}
+          saved={success && !error}
+          error={error}
+          disabled={!dirty}
+          savedLabel={t("setting.saved")}
+          onSave={() => void handleSave()}
+          saveLabel={t("setting.save")}
+          extra={
+            profile?.country_code && REGION_DEFAULTS[profile.country_code] ? (
+              <Button type="button" variant="outline" size="sm" onClick={handleResetToRegionDefault}>
+                {t("setting.regionalFormat.resetToDefault")}
+              </Button>
+            ) : undefined
+          }
+        />
+      </SettingsSection>
+    </>
   );
 }

@@ -124,7 +124,7 @@ def register_member(client, username: str, password: str, email: str | None = No
     import asyncio
     import hashlib
 
-    from app.api.auth import _email_hash
+    from app.services.email_alias import email_hash as _email_hash
     from app.core.kv import get_kv
 
     email = email or f"{username}@gdue-ca.cn"

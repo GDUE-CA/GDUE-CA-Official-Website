@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import Script from "next/script";
 import "@/app/globals.css";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
+import { MotionPreferenceProvider } from "@/components/shared/MotionPreferenceProvider";
 import { antiDebugScript } from "@/lib/antiDebug";
 import { defaultLocale } from "@/lib/i18n";
+import { EMPTY_SITE_CONFIG, fetchSiteConfig } from "@/lib/api/site";
+import { pickI18n } from "@/lib/i18n-text";
 
 /**
  * 根 layout：所有路由（含 / 和 /admin）共享
@@ -16,13 +19,17 @@ import { defaultLocale } from "@/lib/i18n";
  * 完全复用客户端本机系统字体（globals.css --font-sans 系统字体栈）。
  */
 
-export const metadata: Metadata = {
-  title: {
-    default: "广东第二师范学院计算机协会",
-    template: "%s | 广东第二师范学院计算机协会",
-  },
-  description: "广东第二师范学院（花都校区）计算机协会官方网站",
-};
+/** 全局 metadata：站点名与描述来自 site_config，后台可改。 */
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await fetchSiteConfig().catch(() => EMPTY_SITE_CONFIG);
+  const name = pickI18n(site.brand.name, defaultLocale) || site.brand.short_name || "GDUECA";
+  const description =
+    pickI18n(site.brand.description, defaultLocale) || pickI18n(site.brand.tagline, defaultLocale);
+  return {
+    title: { default: name, template: `%s | ${name}` },
+    description,
+  };
+}
 
 /* viewportFit: "cover" 让页面延伸到刘海/手势条区域，
  * 配合 env(safe-area-inset-*) 才能读取到非零安全区（页脚底部适配手势条）。 */
@@ -36,7 +43,13 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const h = await headers();
-  const nonce = h.get("x-nonce") ?? undefined;
+  // x-nonce 在 Next 16 的 RSC 请求头里可能为空；从同请求的 CSP 头解析兜底，
+  // 否则 beforeInteractive 首帧脚本会带空 nonce 被 CSP 拦截（主题/减弱动画预置失效）。
+  const csp = h.get("content-security-policy") ?? "";
+  const nonce = h.get("x-nonce") || csp.match(/'nonce-([^']+)'/)?.[1];
+  // 减弱动画偏好同时写入 Cookie，服务端首帧就能给 <html> 打标记，
+  // 避免依赖可能被 CSP/缓存拦下的内联脚本。
+  const reduceMotion = (await cookies()).get("gdueca-reduce-motion")?.value === "1";
   // 全站反调试脚本：默认关闭（收益小、长期损害线上排障）；显式 ENABLE_ANTIDEBUG=1 才启用
   const antiDebug =
     process.env.NODE_ENV === "production" && process.env.ENABLE_ANTIDEBUG === "1"
@@ -49,19 +62,19 @@ export default async function RootLayout({
     <html
       lang={lang}
       className="h-full antialiased"
+      data-reduce-motion={reduceMotion ? "1" : undefined}
       suppressHydrationWarning
     >
       <head>
-        {/* 防 FOUC 主题初始化脚本：必须直接放在根 layout 的 <head> 内，
-            不能包在子组件里——beforeInteractive 脚本仅在根 layout/page 有效，
-            嵌套进子组件会触发 React "script tag inside component" 警告 */}
+        {/* 防 FOUC 主题/减弱动画初始化：由 next/script 在 hydration 前注入；
+            必须传真实 nonce（见上方从 CSP 解析的兜底），否则会被 CSP 拦截。 */}
         <Script
           id="gdueca-theme-init"
           strategy="beforeInteractive"
           nonce={nonce}
           suppressHydrationWarning
         >
-          {`(function(){try{var s=localStorage.getItem('gdueca-theme');var t=s||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');if(t==='dark')document.documentElement.classList.add('dark');var ss=localStorage.getItem('gdueca-theme-style');if(ss&&/^[a-z][a-z0-9-]{0,31}$/.test(ss)){document.documentElement.setAttribute('data-theme-style',ss);}else{document.documentElement.setAttribute('data-theme-style','apple');}}catch(e){}})();`}
+          {`(function(){try{var s=localStorage.getItem('gdueca-theme');var t=s||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');if(t==='dark')document.documentElement.classList.add('dark');var ss=localStorage.getItem('gdueca-theme-style');if(ss&&/^[a-z][a-z0-9-]{0,31}$/.test(ss)){document.documentElement.setAttribute('data-theme-style',ss);}else{document.documentElement.setAttribute('data-theme-style','apple');}var dp=localStorage.getItem('gdueca-display');if(dp){var d=JSON.parse(dp);if(d&&d.reduce_motion){document.documentElement.classList.add('reduce-motion');document.documentElement.setAttribute('data-reduce-motion','1');}}if(sessionStorage.getItem('gdueca-inbound-v1')==='1')document.documentElement.setAttribute('data-entry','skip');}catch(e){}})();`}
         </Script>
         {antiDebug && (
           // 全站反调试（仅生产，可用 DISABLE_ANTIDEBUG=1 关闭）：纯 debugger 语句，CSP 安全。
@@ -72,7 +85,9 @@ export default async function RootLayout({
         )}
       </head>
       <body className="min-h-full flex flex-col bg-background">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <MotionPreferenceProvider>{children}</MotionPreferenceProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

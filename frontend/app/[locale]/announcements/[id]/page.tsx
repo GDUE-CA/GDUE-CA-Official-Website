@@ -39,7 +39,7 @@ export default async function AnnouncementDetailPage({
   if (!a) notFound();
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-12">
+    <div className="page-shell-sm page-section">
       {/* 返回链接 */}
       <Link
         href={`/${locale}/announcements`}

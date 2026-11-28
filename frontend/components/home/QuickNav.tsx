@@ -23,45 +23,51 @@ export function QuickNav() {
   return (
     <section
       aria-labelledby="quicknav-title"
-      className="border-t border-border"
+      className="page-shell page-section"
     >
-      <div className="container mx-auto max-w-7xl px-5 sm:px-6 lg:px-8 py-10 md:py-14">
-        <div className="flex flex-col gap-1.5 mb-5 md:mb-6">
-          <h2 id="quicknav-title" className="text-[28px] md:text-[32px] leading-tight">
-            {t("home.quickNav.title")}
-          </h2>
-          <p className="text-[15px] md:text-base text-muted-foreground">{t("home.quickNav.subtitle")}</p>
-        </div>
-        <ul className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-2xl border border-border bg-border">
-          {items.map((item, i) => (
-            <li key={item.href} className="bg-card">
-              <Link
-                href={`/${locale}${item.href}`}
-                transitionTypes={["nav-forward"]}
-                className="group flex h-[132px] flex-col justify-between p-4 md:px-6 md:py-[22px] transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              >
-                <div className="flex items-center justify-between text-muted-foreground">
-                  <span className="font-mono text-xs">0{i + 1}</span>
+      <div className="section-head">
+        <h2 id="quicknav-title" className="section-title">
+          {t("home.quickNav.title")}
+        </h2>
+        <p className="section-sub">{t("home.quickNav.subtitle")}</p>
+      </div>
+      <ul className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+        {items.map((item, i) => (
+          <li key={item.href}>
+            <Link
+              href={`/${locale}${item.href}`}
+              transitionTypes={["nav-forward"]}
+              className="glass-panel card-interactive group relative flex h-[148px] flex-col justify-between overflow-hidden p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-[168px] md:px-5 md:py-5"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-signal/10 blur-2xl transition-opacity duration-300 group-hover:opacity-80"
+              />
+              <div className="relative flex items-center justify-between">
+                <span className="font-mono text-[11px] tracking-[0.14em] text-muted-foreground">
+                  0{i + 1}
+                </span>
+                <span className="grid h-8 w-8 place-items-center rounded-full border border-border/60 bg-card/50 transition-colors group-hover:bg-gradient-to-br group-hover:from-sky-500 group-hover:to-sky-700 group-hover:text-white">
                   <ArrowUpRight
                     aria-hidden="true"
-                    className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
+                    className="h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
                   />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <ViewTransition
-                    name={`page-title-${item.href.slice(1)}`}
-                    share="text-morph"
-                    default="none"
-                  >
-                    <h3 className="text-base md:text-lg font-semibold tracking-normal">{item.title}</h3>
-                  </ViewTransition>
-                  <p className="text-[13px] md:text-sm leading-normal text-muted-foreground">{item.desc}</p>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
+                </span>
+              </div>
+              <div className="relative flex flex-col gap-1">
+                <ViewTransition
+                  name={`page-title-${item.href.slice(1)}`}
+                  share="text-morph"
+                  default="none"
+                >
+                  <h3 className="text-base font-semibold tracking-tight md:text-[19px]">{item.title}</h3>
+                </ViewTransition>
+                <p className="text-[13px] leading-snug text-muted-foreground md:text-sm">{item.desc}</p>
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

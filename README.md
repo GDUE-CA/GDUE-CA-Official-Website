@@ -165,8 +165,9 @@ GDUE-CA-Official-Website/
 ### 后端（`backend/.env`，完整以 `backend/.env.example` 为准）
 
 ```dotenv
-# 服务监听
-HOST=127.0.0.1
+# 服务监听（留空 = 自动：dev 监听 :: 双栈，prod 只监听 127.0.0.1）
+# prod 绑定非回环地址会被 run.py 拒绝：公网 IPv4/IPv6 一律不能直达，对外只走 Nginx/Caddy
+HOST=
 PORT=8000
 
 # 数据库（开发零配置用 SQLite；生产用 PostgreSQL）
@@ -243,10 +244,14 @@ NEXT_PUBLIC_UMAMI_SRC=
 cd frontend
 pnpm install
 cp .env.example .env.local          # Windows PowerShell: copy .env.example .env.local
-pnpm dev                             # 访问 http://localhost:3000
+pnpm dev                             # dev 监听 :: （IPv4 + IPv6 全接口），访问 http://localhost:3000
 ```
 
-> 浏览器统一请求同源 `/api/*`、`/uploads/*`，由 `next.config.ts` rewrites 转发到后端，登录 Cookie 为第一方 Cookie，无需配置 CORS。通过局域网 IP / Tailscale 访问时，可在 `DEV_ALLOWED_ORIGINS` 追加来源。
+> 浏览器统一请求同源 `/api/*`、`/uploads/*`，由 `next.config.ts` rewrites 转发到后端，登录 Cookie 为第一方 Cookie，无需配置 CORS。
+>
+> 监听口径：`pnpm dev` 绑 `::`（IPv4 + IPv6 全接口，Node 默认 `ipv6Only=false`），因此局域网 IP、Tailscale、手机都能直连；
+> `pnpm start`（生产）固定绑 `127.0.0.1`，只接受反代流量。
+> 跨源白名单会自动包含本机所有非回环网卡地址，隧道域名等额外来源用 `DEV_ALLOWED_ORIGINS` 追加。
 
 ### 后端启动
 
@@ -262,10 +267,17 @@ source venv/bin/activate
 
 pip install -r requirements.txt
 copy .env.example .env               # Windows PowerShell；Linux/WSL/macOS: cp .env.example .env
-python run.py                        # 默认监听 http://127.0.0.1:8000
+python run.py                        # ENVIRONMENT=dev 时监听 ::（v4+v6 全接口）；prod 仅 127.0.0.1
 ```
 
-健康检查：`GET http://127.0.0.1:8000/health`。首次部署需访问 `/{locale}/admin/setup` 用 Break-Glass 账号完成初始化向导。
+健康检查：`GET http://127.0.0.1:8000/health`（深探 `/health/deep`，同源口径 `/api/health/deep`）。首次部署需访问 `/{locale}/admin/setup` 用 Break-Glass 账号完成初始化向导。
+
+> 监听策略：`HOST` 留空时按 `ENVIRONMENT` 自动选择——dev 监听全部网卡（IPv4+IPv6），
+> 手机 / 局域网机器可直接访问；prod 只监听回环，公网 IPv4/IPv6 在 TCP 层就不可达，
+> 且应用层会拒绝 Host 为 IP 字面量的请求（见 `backend/app/core/host_policy.py`）。
+>
+> Windows 注意：本机 `IPV6_V6ONLY` 默认开启，单绑 `::` 收不到 IPv4，因此 dev 模式会把
+> `::` 与 `0.0.0.0` 拆成两个 socket 一起 accept（`backend/run.py: dual_stack_sockets()`）。
 
 ### 一键脚本与首次初始化虚拟环境
 
@@ -293,10 +305,23 @@ pip install -r requirements.txt
 | --- | --- | --- |
 | `dev.sh` | Linux / WSL / macOS · 开发 | **无** git pull、**无** build、**无**自动迁移；后台并行启动 `pnpm run dev` 与 venv 内 `uvicorn app.main:app --reload`；Ctrl-C 统一杀死全部子进程 |
 | `dev.ps1`（或双击 `dev.bat`） | Windows · 开发 | 同上；另开两个 PowerShell 窗口（自动以 Bypass 执行策略启动，避免 `Activate.ps1` / `pnpm.ps1` 被拦截） |
+| `site.ps1` | Windows · 按 `ENVIRONMENT` 起全站 | 端口固定 前端 3000 / 后端 8000，模式只由 `backend/.env` 的 `ENVIRONMENT` 决定：`dev` → `next dev` + 后端 dev；`prod` → `alembic upgrade head` + `next build` + `next start` + 后端 prod。`-Mode dev\|prod` 可直接改写 `.env` 再启动，`-Stop` 停服，`-Status` 只看当前模式 |
 | `migrate.sh` / `migrate.ps1` | 手动数据库迁移 | 仅在 venv 内执行 `alembic upgrade head`，开发模式不会自动调用 |
 | `start.sh` | Linux · 生产部署 | 严格顺序：`git pull origin main` → venv 内 `pip install` → `alembic upgrade head` → `pnpm install` → **`pnpm run build`（生产必须构建）** → `pm2 restart frontend/backend` → curl 刷新 503 维护快照（健康探测，仍为 503/502/504 即判失败中止）→ `pm2 status`；任一步失败立即终止并打印失败阶段 |
 
 > 生产脚本第 5 步探测地址可用环境变量覆盖：`SITE_HEALTHCHECK_URL=https://你的域名/ ./start.sh`（默认 `http://127.0.0.1/`）。
+
+**模式切换（全站唯一开关是 `backend/.env` 的 `ENVIRONMENT`，端口始终 前端 3000 / 后端 8000）：**
+
+```powershell
+.\site.ps1              # 按当前 .env 的模式启动（会先停掉旧进程再拉起）
+.\site.ps1 -Mode dev    # 改写 .env 为 dev 并启动：next dev + 后端验证码写日志
+.\site.ps1 -Mode prod   # 改写 .env 为 prod 并启动：alembic + next build + next start
+.\site.ps1 -Status      # 只看模式与端口占用
+.\site.ps1 -Stop        # 停服（只停本仓库进程）
+```
+
+> dev 与 prod 共用同一套 SQLite 库（`backend/assoc.db`）：切模式不会换数据，也不会自动重置初始化状态。
 
 ---
 
@@ -361,6 +386,20 @@ docker compose logs -f              # Nginx / 前端 / 后端统一日志格式�
 - **真实 IP**：容器前面还有 CDN / 负载均衡 / 宿主机 Nginx 时，必须设置 `REAL_IP_FROM`（上游网段，逗号分隔），否则管理员 IP 白名单与登录限流都只能看到上游地址；
 - **Break-Glass**：默认凭据 admin/admin，上线前务必通过 `SUPER_ADMIN_PASSWORD_HASH` 替换（compose 文件中 `$` 需写成 `$$`）；
 - **健壮性**：根文件系统只读、`cap_drop: ALL`；任一进程退出即整体重启；Next.js 未就绪时 Nginx 返回 503 静态维护页；内置健康检查同时探测前后端。
+
+### 6. 日志：配色 / 结构 / 双语
+
+文本模式（`LOG_FORMAT=text`）分两种排版，全部单行、等宽对齐、request id 收在行尾，不再把长 id 夹在中间撑爆整行；时间拆成**日期 / 时刻 / 时区**三格并分别上色（日期蓝、时刻白、时区品红）：
+
+```
+2026-11-28 18:48:16.688 +08:00 CST  INFO     GET      /api/site-config               200   19.7ms  127.0.0.1  req=3ded1404
+2026-11-28 18:48:16.815 +08:00 CST  INFO     gdueca                数据库 schema 已由 Alembic 管理（0007）
+```
+
+- **时间**：文本默认 `LOG_TIME_MODE=local`，按站点时区显示并写明 UTC 偏移（`+08:00 CST`），换机阅读不用心算；`LOG_TIME_MODE=utc` 则显示 `10:48:16.688 Z`。JSON 格式**恒以 UTC-Z 归档**，同时输出 `ts_local` / `tz` 两个字段供本地阅读，日志系统里不存在时区歧义。
+- **颜色**：`LOG_COLOR=auto`（默认，仅交互式终端上色，遵守 `NO_COLOR`）/ `always` / `never`。级别分色（DEBUG 青 / INFO 绿 / WARNING 黄 / ERROR 红 / FATAL 红底），HTTP 状态 2xx 绿、3xx 青、4xx 黄、5xx 红，慢请求（>500ms 黄、>2s 红）自动标色；`LOG_FORMAT=json` 时恒无色。
+- **双语**：`LOG_LANG=auto`（跟随运行机器的系统显示语言，识别不到时回退站点默认语言）/ `zh` / `en`。管理员后台 **系统设置 → 日志语言**（自动 / 强制中文 / 强制英文）优先级更高，保存后即时生效、无需重启；「系统时区」「站点默认语言」变更也会刷新日志上下文。
+- **完整性校验**：`backend/scripts/check_log_i18n.py` 扫描全部 `logger.*` 中文模板，校验每条都有英文条目且 `%` 占位符一致，可直接挂到 CI，防止新增中文日志在英文模式下漏译。
 
 ---
 

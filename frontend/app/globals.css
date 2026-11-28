@@ -2,105 +2,135 @@
 @import "tw-animate-css";
 
 /*
- * 全局样式 - 克制科技风（设计稿：GDUECA 官网重设计）
- * 黑白灰中性色 + 单一强调色（信号绿）；细边框、便当格布局；
- * 主色 primary 为墨黑（实心按钮 / Logo）；强调色 signal（信号绿）仅用于状态点与关键行动；
- * accent 保持 shadcn 约定：悬停 / 选中的浅灰底色（下拉菜单、侧栏等依赖此语义）
+ * 全局样式 - GDUECA Aurora Glass（V1.0 Sky Fusion）
+ * 以 Kirameku 的 sky 蓝为主轴，融合 Kirameku violet、XinghuisamaBlogs ice、
+ * RyuChan cyan 三组上游色，亮色是淡蓝雾面，暗色是深海蓝极光。
  */
 
 /* Tailwind v4 深色模式变体声明 */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: 60 9% 97.8%;        /* #FAFAF9 背景 */
-  --foreground: 240 3% 6.1%;        /* #0F0F10 正文 */
+  --background: 201 100% 98%;       /* #F5FBFF 淡蓝白 */
+  --foreground: 204 54% 12%;        /* #0D2333 深海军蓝 */
 
-  --card: 0 0% 100%;                /* #FFFFFF 面板 */
-  --card-foreground: 240 3% 6.1%;
+  --card: 0 0% 100%;
+  --card-foreground: 204 54% 12%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 240 3% 6.1%;
+  --popover-foreground: 204 54% 12%;
 
-  --primary: 240 3% 6.1%;           /* 墨黑：实心按钮 */
-  --primary-foreground: 60 9% 97.8%;
+  --primary: 200 98% 39%;            /* #0284C7 sky-600 */
+  --primary-foreground: 0 0% 100%;
 
-  --secondary: 60 7% 94.1%;         /* #F1F1EF 浅底 */
-  --secondary-foreground: 240 3% 6.1%;
+  --secondary: 200 70% 95%;
+  --secondary-foreground: 204 54% 12%;
 
-  --muted: 60 7% 94.1%;
-  --muted-foreground: 60 2% 35.3%;  /* #5C5C58 次要文字（对比度 6.4:1） */
+  --muted: 200 52% 95%;
+  --muted-foreground: 204 20% 42%;
 
-  --accent: 60 7% 94.1%;            /* 悬停浅灰 */
-  --accent-foreground: 240 3% 6.1%;
+  --accent: 200 62% 95%;
+  --accent-foreground: 204 54% 12%;
 
-  --signal: 142 76% 36.3%;          /* #16A34A 信号绿 */
-  --signal-foreground: 240 3% 6.1%; /* 绿底上用深色字（6.3:1） */
-  --signal-text: 142 72% 29.2%;     /* #15803D 绿色文字（白底 5:1） */
-  /* 图表单系列数据色：经 dataviz 校验脚本在浅 / 深两种面板底色上均通过 */
-  --chart-1: 142 76% 36.3%;         /* #16A34A */
+  --signal: 199 94% 50%;             /* #0EA5E9 sky-500 */
+  --signal-foreground: 0 0% 100%;
+  --signal-text: 201 96% 32%;        /* #0369A1 sky-700 */
+  --chart-1: 200 98% 39%;
 
-  --destructive: 0 72% 45%;
+  --destructive: 0 72% 52%;
   --destructive-foreground: 0 0% 100%;
 
-  --border: 60 5% 89.2%;            /* #E5E5E2 分隔线 */
-  --input: 60 5% 89.2%;
-  --ring: 240 3% 6.1%;
+  --border: 200 35% 89%;
+  --input: 200 35% 89%;
+  --ring: 199 94% 50%;
 
-  --radius: 0.75rem;                /* lg 12px；卡片 rounded-xl = 16px */
+  --radius: 0.875rem;
 
-  /* ===== UI 全局原子常量（规范 §7-1，全部平台统一，不许改动） ===== */
-  --card-radius: 12px;              /* 卡片圆角 */
-  --card-padding: 20px;             /* 卡片内部 padding */
-  --card-gap: 16px;                 /* 卡片互相间距 */
-  --page-margin: 24px;              /* 页面内容距离窗口外边距 */
-  --nav-active-radius: 8px;         /* 导航选中高亮圆角 */
-  --nav-item-padding-y: 10px;       /* 导航条目上下 padding */
-  --nav-item-padding-x: 14px;       /* 导航条目左右 padding */
-  --nav-icon-gap: 12px;             /* 导航图标-文字间距 */
-  --transition-base: all 180ms ease-in-out; /* 全局状态过渡动画 */
+  /* ===== UI 全局原子常量 ===== */
+  --card-radius: 20px;
+  --card-padding: 20px;
+  --card-gap: 16px;
+  --page-margin: 24px;
+  --nav-active-radius: 999px;
+  --nav-item-padding-y: 9px;
+  --nav-item-padding-x: 14px;
+  --nav-icon-gap: 10px;
+  --transition-base: all 220ms cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* 侧边栏底色：与主内容区微小色差拉开层级（亮色略深，暗色对应略浅） */
-  --sidebar: 60 6% 95%;
-  --sidebar-accent: 60 6% 90.5%;    /* 侧栏内 hover 底色 */
+  /* ===== 玻璃材质与版式（V0.9 Sky Glass） ===== */
+  --glass-bg: 0 0% 100% / 0.58;
+  --glass-bg-strong: 0 0% 100% / 0.78;
+  --glass-border: 0 0% 100% / 0.7;
+  --glass-border-soft: 204 50% 25% / 0.09;
+  --glass-shadow: 0 1px 0 hsl(0 0% 100% / 0.65) inset, 0 22px 55px -30px hsl(204 55% 25% / 0.30);
+  --glass-shadow-hover: 0 1px 0 hsl(0 0% 100% / 0.8) inset, 0 30px 70px -34px hsl(204 55% 22% / 0.38);
+  --glass-blur: 24px;
+  --radius-card: 22px;
+  --radius-panel: 28px;
+  /* 上游四色融合：sky 为绝对主色，violet / ice / cyan 只做低剂量点缀。
+   * Kirameku  violet #8B5CF6 · XinghuisamaBlogs ice #A1C4FD · RyuChan cyan #8BE9FD */
+  --accent-2: 258 90% 66%;           /* Kirameku violet */
+  --accent-3: 187 92% 77%;           /* RyuChan cyan */
+  --ambient-1: 199 94% 48%;          /* sky */
+  --ambient-2: 195 92% 87%;          /* XinghuisamaBlogs pale ice */
+  --ambient-3: 258 90% 66%;          /* violet */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-base: 240ms;
+  --dur-slow: 420ms;
+
+  --sidebar: 200 62% 96%;
+  --sidebar-accent: 200 52% 92%;
 }
 
 .dark {
-  --background: 240 5% 3.7%;        /* #09090A */
-  --foreground: 60 5% 92.5%;        /* #EDEDEB */
+  --background: 204 58% 6%;         /* #061522 深海蓝 */
+  --foreground: 200 30% 94%;        /* #E9F3F9 */
 
-  --card: 240 6% 7.1%;              /* #111113 */
-  --card-foreground: 60 5% 92.5%;
+  --card: 204 42% 10%;              /* #0E1E29 */
+  --card-foreground: 200 30% 94%;
 
-  --popover: 240 6% 7.1%;
-  --popover-foreground: 60 5% 92.5%;
+  --popover: 204 42% 10%;
+  --popover-foreground: 200 30% 94%;
 
-  --primary: 60 5% 92.5%;
-  --primary-foreground: 240 5% 3.7%;
+  --primary: 199 93% 64%;            /* #35C5F6 亮 sky */
+  --primary-foreground: 204 60% 7%;
 
-  --secondary: 240 5% 11.2%;        /* #1B1B1E */
-  --secondary-foreground: 60 5% 92.5%;
+  --secondary: 204 35% 15%;
+  --secondary-foreground: 200 30% 94%;
 
-  --muted: 240 5% 11.2%;
-  --muted-foreground: 60 3% 62.2%;  /* #A1A19C */
+  --muted: 204 32% 14%;
+  --muted-foreground: 200 18% 66%;
 
-  --accent: 240 5% 11.2%;
-  --accent-foreground: 60 5% 92.5%;
+  --accent: 204 35% 15%;
+  --accent-foreground: 200 30% 94%;
 
-  --signal: 142 69% 58%;            /* #4ADE80 */
-  --signal-foreground: 240 5% 3.7%;
-  --signal-text: 142 69% 58%;
-  --chart-1: 142 76% 36.3%;         /* #16A34A（#4ADE80 作为数据色过亮，校验不通过） */
+  --signal: 199 94% 62%;
+  --signal-foreground: 204 60% 7%;
+  --signal-text: 199 95% 72%;
+  --chart-1: 199 93% 64%;
 
-  --destructive: 0 72% 55%;
+  --destructive: 0 72% 58%;
   --destructive-foreground: 0 0% 100%;
 
-  --border: 240 5% 15.7%;           /* #26262A */
-  --input: 240 5% 15.7%;
-  --ring: 60 5% 92.5%;
+  --border: 204 28% 20%;
+  --input: 204 28% 20%;
+  --ring: 199 93% 64%;
 
-  /* 暗色侧边栏：与深色主内容区拉开层级（略浅） */
-  --sidebar: 240 5% 9%;
-  --sidebar-accent: 240 5% 14%;
+  --sidebar: 204 40% 9%;
+  --sidebar-accent: 204 35% 15%;
+
+  --glass-bg: 204 35% 12% / 0.58;
+  --glass-bg-strong: 204 34% 13% / 0.8;
+  --glass-border: 0 0% 100% / 0.13;
+  --glass-border-soft: 0 0% 100% / 0.07;
+  --glass-shadow: 0 1px 0 hsl(0 0% 100% / 0.09) inset, 0 24px 60px -28px hsl(204 85% 2% / 0.75);
+  --glass-shadow-hover: 0 1px 0 hsl(0 0% 100% / 0.14) inset, 0 32px 72px -30px hsl(204 85% 1% / 0.85);
+  --accent-2: 258 88% 72%;           /* violet，深色下提亮 */
+  --accent-3: 187 92% 72%;           /* RyuChan cyan */
+  --ambient-1: 199 93% 56%;          /* sky */
+  --ambient-2: 187 92% 62%;          /* cyan */
+  --ambient-3: 258 88% 62%;          /* violet */
 }
 
 /* ==========================================================================
@@ -117,7 +147,7 @@
   border-radius: calc(var(--radius) + 4px);
 }
 [data-theme-style="apple"].dark {
-  --background: 240 6% 5%;           /* 略深于默认 dark，贴近 macOS 深色窗口 */
+  --background: 204 58% 5%;           /* 比默认深一档，仍保持 sky 蓝底 */
 }
 
 @theme inline {
@@ -138,6 +168,8 @@
   --color-signal: hsl(var(--signal));
   --color-signal-foreground: hsl(var(--signal-foreground));
   --color-signal-text: hsl(var(--signal-text));
+  --color-accent-2: hsl(var(--accent-2));
+  --color-accent-3: hsl(var(--accent-3));
   --color-chart-1: hsl(var(--chart-1));
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
@@ -206,6 +238,25 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* 亮色：淡蓝雾面 + XHB 冰蓝；暗色：深海 sky + Kirameku 紫 / Ryu 青
+ * 紫与青只出现在大半径、低透明度的环境光里，不进入按钮与正文。 */
+body {
+  background-image:
+    radial-gradient(1100px 620px at 8% -8%, hsl(199 94% 50% / 0.12), transparent 62%),
+    radial-gradient(950px 560px at 95% 0%, hsl(var(--ambient-2) / 0.18), transparent 60%),
+    radial-gradient(900px 600px at 62% 110%, hsl(258 88% 68% / 0.05), transparent 62%),
+    linear-gradient(180deg, hsl(var(--background)) 0%, hsl(200 62% 96%) 100%);
+  background-attachment: fixed;
+}
+.dark body {
+  background-image:
+    radial-gradient(1000px 680px at 10% -12%, hsl(199 93% 56% / 0.18), transparent 60%),
+    radial-gradient(1100px 720px at 96% 0%, hsl(258 88% 60% / 0.10), transparent 62%),
+    radial-gradient(900px 600px at 50% 110%, hsl(187 92% 62% / 0.12), transparent 62%),
+    linear-gradient(135deg, #04101b 0%, #071d2e 48%, #061725 100%);
+  background-attachment: fixed;
+}
+
 h1,
 h2,
 h3,
@@ -228,10 +279,22 @@ h1 {
  * 必须保持未分层（与上方 h1 规则同级）才能压过该规则；
  * clamp 随视口缩放：手机端自动缩小但仍是页面最大字号。 */
 .hero-display-title {
-  font-size: clamp(3.25rem, 6vw + 1.75rem, 6rem);
+  font-size: clamp(2.55rem, 5vw + 1rem, 5rem);
   font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+}
+
+/* 交互控件禁止长按选中文本：触屏设备长按按钮/导航时只触发点击，
+ * 不弹系统文本选择菜单；正文与代码块仍可正常复制。 */
+button,
+[role="button"],
+nav a,
+nav button,
+.glass-chip {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* 跨平台原生控件策略（规范 §7-6）：滚动条、文本选中色、tap 高亮全部交给
@@ -422,7 +485,462 @@ h1 {
   animation: none;
 }
 
-/* 无障碍：系统开启「减少动态效果」时取消所有过渡动画 */
+/* =============================================================================
+ * V0.7 视觉统一层：环境光 / 玻璃面板 / 页面骨架 / 卡片交互
+ * 所有页面（前台与后台）共用同一套材质与节奏，手机与桌面只改列数不改语言。
+ * ========================================================================== */
+
+.site-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, hsl(var(--ambient-1) / 0.12), transparent 62%),
+    radial-gradient(1000px 580px at 92% 2%, hsl(var(--ambient-3) / 0.05), transparent 64%),
+    radial-gradient(900px 620px at 48% 110%, hsl(var(--ambient-2) / 0.08), transparent 62%);
+}
+.site-ambient__blob {
+  position: absolute;
+  width: min(46vw, 620px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.34;
+  will-change: transform;
+}
+.site-ambient__blob--a {
+  top: -18%;
+  left: -8%;
+  background: hsl(var(--ambient-1) / 0.42);
+  animation: ambient-drift-a 22s var(--ease-out) infinite alternate;
+}
+.site-ambient__blob--b {
+  top: -10%;
+  right: -10%;
+  background: hsl(var(--ambient-2) / 0.32);
+  animation: ambient-drift-b 26s var(--ease-out) infinite alternate;
+}
+.site-ambient__blob--c {
+  bottom: -30%;
+  left: 38%;
+  width: min(38vw, 520px);
+  background: hsl(var(--ambient-3) / 0.18);
+  animation: ambient-drift-c 30s var(--ease-out) infinite alternate;
+}
+.site-ambient__grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.5;
+  background-image:
+    linear-gradient(hsl(var(--foreground) / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--foreground) / 0.045) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 0%, transparent 75%);
+}
+.dark .site-ambient__grid { opacity: 0.35; }
+
+@keyframes ambient-drift-a {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(6vw, 3vh, 0) scale(1.12); }
+}
+@keyframes ambient-drift-b {
+  from { transform: translate3d(0, 0, 0) scale(1.05); }
+  to { transform: translate3d(-5vw, 4vh, 0) scale(0.95); }
+}
+@keyframes ambient-drift-c {
+  from { transform: translate3d(-3vw, 0, 0) scale(1); }
+  to { transform: translate3d(4vw, -4vh, 0) scale(1.08); }
+}
+
+/* 玻璃面板：全站唯一的「卡片材质」 */
+.glass-panel {
+  position: relative;
+  border: 1px solid hsl(var(--glass-border-soft));
+  border-radius: var(--radius-card);
+  background: hsl(var(--glass-bg));
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(165%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(165%);
+}
+.glass-panel-strong {
+  background: hsl(var(--glass-bg-strong));
+  border-color: hsl(var(--glass-border));
+}
+.glass-soft {
+  border: 1px solid hsl(var(--border) / 0.7);
+  border-radius: calc(var(--radius-card) - 4px);
+  background: hsl(var(--card) / 0.55);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.glass-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border: 1px solid hsl(var(--border) / 0.8);
+  border-radius: 999px;
+  background: hsl(var(--card) / 0.6);
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: hsl(var(--muted-foreground));
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+/* 卡片交互：抬升 + 阴影加深 + 边框微亮，统一 240ms */
+.card-interactive {
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+.card-interactive:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--glass-shadow-hover);
+  border-color: hsl(var(--foreground) / 0.16);
+}
+
+/* 页面骨架：所有栏目页共用同一最大宽度与左右留白（手机 20 / 平板 24 / 桌面 32） */
+.page-shell {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+/* 窄版页面骨架：长文 / 表单 / 详情，保持同一左右留白 */
+.page-shell-sm,
+.page-shell-md,
+.page-shell-lg {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+.page-shell-sm { max-width: 48rem; }
+.page-shell-md { max-width: 64rem; }
+.page-shell-lg { max-width: 72rem; }
+@media (min-width: 640px) {
+  .page-shell,
+  .page-shell-sm,
+  .page-shell-md,
+  .page-shell-lg { padding-inline: 1.5rem; }
+}
+@media (min-width: 1024px) {
+  .page-shell,
+  .page-shell-sm,
+  .page-shell-md,
+  .page-shell-lg { padding-inline: 2rem; }
+}
+
+.page-section { padding-block: 2.75rem; }
+@media (min-width: 768px) { .page-section { padding-block: 3.5rem; } }
+.page-section-tight { padding-block: 2rem; }
+@media (min-width: 768px) { .page-section-tight { padding-block: 3rem; } }
+
+/* 区块标题：统一字号、字距与副标题 */
+.section-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin-bottom: 1.25rem;
+}
+@media (min-width: 768px) { .section-head { margin-bottom: 1.75rem; } }
+.section-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.625rem, 1.2rem + 1.4vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.section-sub {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+@media (min-width: 768px) { .section-sub { font-size: 1rem; } }
+
+/* 栏目页大标题：展示层，手机也不小于 34px */
+.display-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.125rem, 1.4rem + 3.2vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.text-gradient {
+  background-image: linear-gradient(
+    105deg,
+    hsl(var(--foreground)) 0%,
+    hsl(var(--signal)) 45%,
+    hsl(var(--primary)) 72%,
+    hsl(var(--accent-3)) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* 顶边一条极细的 sky → cyan → violet 色带，作为上游配色融合的品牌细节 */
+.palette-rule {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 2%,
+    hsl(var(--primary) / 0.5) 26%,
+    hsl(var(--accent-3) / 0.42) 58%,
+    hsl(var(--accent-2) / 0.34) 82%,
+    transparent 98%
+  );
+}
+
+/* 法务/长文页面：统一成玻璃长文卡 */
+.prose-shell {
+  border: 1px solid hsl(var(--glass-border-soft));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--glass-bg));
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(165%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(165%);
+  padding: 1.5rem;
+}
+@media (min-width: 768px) { .prose-shell { padding: 2.25rem 2.5rem; } }
+
+/* 后台沿用同一材质，但降低模糊与透明度，保证表格可读性 */
+.admin-surface .glass-panel,
+.admin-surface .glass-panel-strong {
+  background: hsl(var(--card) / 0.96);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+/* 后台密集表格：表头用近乎实底的卡片色，奇偶行轻微分带，避免玻璃底干扰读数 */
+.admin-surface .admin-table thead {
+  background: hsl(var(--card) / 0.98);
+}
+.admin-surface .admin-table tbody tr:nth-child(even) {
+  background-color: hsl(var(--muted) / 0.08);
+}
+.admin-surface .admin-table tbody tr:hover {
+  background-color: hsl(var(--muted) / 0.18);
+}
+.admin-surface .admin-table th,
+.admin-surface .admin-table td {
+  border-color: hsl(var(--border) / 0.7);
+}
+
+/* =============================================================================
+ * 入站动画：首次进入站点时盖住首屏，资源就绪后淡出。
+ * 预渲染即存在，根 layout 的 beforeInteractive 脚本按 sessionStorage 标记
+ * 在首帧前加 data-entry="skip"，回访不会闪一次遮罩。
+ * 纯 CSS 完成进入/退出，JS 只负责最终卸载，脚本失败也能自动散场。
+ * ========================================================================== */
+.site-entry {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 520px at 50% 34%, hsl(var(--primary) / 0.16), transparent 65%),
+    radial-gradient(700px 420px at 78% 78%, hsl(var(--accent-3) / 0.10), transparent 68%),
+    hsl(var(--background));
+  animation: site-entry-out 600ms cubic-bezier(0.4, 0, 0.2, 1) 2400ms forwards;
+}
+html[data-entry="skip"] .site-entry,
+.site-entry[data-skip="true"] {
+  display: none;
+}
+.site-entry__veil {
+  position: absolute;
+  inset: -2px;
+  background:
+    linear-gradient(180deg, hsl(0 0% 100% / 0.06), transparent 42%),
+    radial-gradient(60% 46% at 50% 50%, hsl(var(--primary) / 0.06), transparent 70%);
+  animation:
+    site-entry-veil 620ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    site-entry-veil-out 600ms cubic-bezier(0.4, 0, 0.2, 1) 2400ms forwards;
+}
+.site-entry__content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem 1.5rem;
+  text-align: center;
+  animation:
+    site-entry-content-in 700ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both,
+    site-entry-content-out 440ms cubic-bezier(0.4, 0, 0.2, 1) 2460ms forwards;
+}
+.site-entry__logo {
+  position: relative;
+  display: grid;
+  width: 4.25rem;
+  height: 4.25rem;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 1.35rem;
+  background: linear-gradient(135deg, hsl(199 95% 55%), hsl(201 96% 40%) 52%, hsl(258 90% 62%));
+  box-shadow:
+    0 1px 0 hsl(0 0% 100% / 0.4) inset,
+    0 26px 60px -24px hsl(199 94% 48% / 0.65);
+  color: white;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  animation: site-entry-logo 420ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
+}
+.site-entry__logo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, hsl(0 0% 100% / 0.45), transparent 45%);
+  pointer-events: none;
+}
+.site-entry__eyebrow {
+  margin-top: 1.5rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  animation: site-entry-rise 380ms cubic-bezier(0.22, 1, 0.36, 1) 500ms both;
+}
+.site-entry__title {
+  margin-top: 0.55rem;
+  font-size: clamp(1.55rem, 5vw, 2.15rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  animation: site-entry-title 460ms cubic-bezier(0.22, 1, 0.36, 1) 800ms both;
+}
+.site-entry__greeting {
+  margin-top: 0.75rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  animation: site-entry-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) 1200ms both;
+}
+.site-entry__track {
+  position: relative;
+  width: min(13rem, 58vw);
+  height: 2px;
+  margin-top: 1.35rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: hsl(var(--foreground) / 0.10);
+  /* 从中心向两侧展开，接住 Kirameku 那条装饰线的观感 */
+  animation: site-entry-track 700ms cubic-bezier(0.22, 1, 0.36, 1) 1650ms both;
+}
+.site-entry__track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--accent-3)) 58%, hsl(var(--accent-2)));
+  /* 展开完成后立刻跑满，正好在 2400ms 整层散场前跑完 */
+  animation: site-entry-progress 700ms cubic-bezier(0.4, 0, 0.2, 1) 1700ms both;
+}
+.site-entry__dots {
+  display: inline-flex;
+  gap: 0.4rem;
+  margin-top: 1.15rem;
+  animation: site-entry-rise 400ms cubic-bezier(0.22, 1, 0.36, 1) 1750ms both;
+}
+.site-entry__dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: hsl(var(--primary));
+  opacity: 0.35;
+  animation: site-entry-dot 900ms ease-in-out infinite;
+}
+.site-entry__dots span:nth-child(2) {
+  background: hsl(var(--accent-3));
+  animation-delay: 160ms;
+}
+.site-entry__dots span:nth-child(3) {
+  background: hsl(var(--accent-2));
+  animation-delay: 320ms;
+}
+@keyframes site-entry-out {
+  to { opacity: 0; visibility: hidden; }
+}
+@keyframes site-entry-veil {
+  from { opacity: 0; transform: scale(1.06); }
+  to { opacity: 1; transform: scale(1); }
+}
+/* 散场时整层微微放大，像镜头往前推过去，比单纯淡出更有纵深 */
+@keyframes site-entry-veil-out {
+  to { opacity: 0; transform: scale(1.08); }
+}
+@keyframes site-entry-content-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes site-entry-content-out {
+  to { opacity: 0; transform: translateY(-16px) scale(1.045); }
+}
+@keyframes site-entry-logo {
+  from { opacity: 0; transform: scale(0.82) rotate(-6deg); }
+  to { opacity: 1; transform: scale(1) rotate(0); }
+}
+@keyframes site-entry-title {
+  from { opacity: 0; transform: translateY(16px) scale(0.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes site-entry-rise {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* 中间锚点让展开有"先快后缓"的手感，不会一路匀速 */
+@keyframes site-entry-track {
+  0% { width: 0; opacity: 0; }
+  22% { opacity: 1; }
+  100% { width: min(13rem, 58vw); opacity: 1; }
+}
+@keyframes site-entry-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes site-entry-dot {
+  0%, 100% { opacity: 0.3; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-2px); }
+}
+
+/* 主题切换：整页快照交叉淡入，替代颜色硬跳 */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* 旧浏览器没有 View Transition 时的颜色过渡兜底：
+ * 仅由 applyThemeMode 在切换瞬间挂 380ms，避免全站常驻大范围 transition */
+html.theme-fade,
+html.theme-fade * {
+  transition:
+    background-color 340ms cubic-bezier(0.32, 0.72, 0, 1),
+    color 340ms cubic-bezier(0.32, 0.72, 0, 1),
+    border-color 340ms cubic-bezier(0.32, 0.72, 0, 1),
+    box-shadow 340ms cubic-bezier(0.32, 0.72, 0, 1),
+    fill 340ms cubic-bezier(0.32, 0.72, 0, 1),
+    stroke 340ms cubic-bezier(0.32, 0.72, 0, 1) !important;
+}
+
+/* 常量兜底：系统开启减少动效时，环境光与卡片抬升全部停用 */
+@media (prefers-reduced-motion: reduce) {
+  .site-ambient__blob { animation: none !important; }
+  .card-interactive:hover { transform: none; }
+  .site-entry { display: none; }
+}
+/* 无障碍：系统开启「减少动态效果」时取消页面切换动画 */
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*),
   ::view-transition-new(*),
@@ -430,4 +948,75 @@ h1 {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
   }
+}
+
+/* 用户设置：减弱动画效果（html[data-reduce-motion="1"] 由首帧脚本预置）。
+ * 与系统 prefers-reduced-motion 独立，便于用户在设置里主动选择；
+ * 抽屉、主题切换、入站遮罩、环境光统一降级，Framer Motion 由 MotionConfig 接管。 */
+html[data-reduce-motion="1"] *,
+html[data-reduce-motion="1"] *::before,
+html[data-reduce-motion="1"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}
+html[data-reduce-motion="1"] .site-ambient__blob { animation: none !important; }
+html[data-reduce-motion="1"] .site-entry { display: none; }
+html[data-reduce-motion="1"] ::view-transition-old(*),
+html[data-reduce-motion="1"] ::view-transition-new(*),
+html[data-reduce-motion="1"] ::view-transition-group(*) {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+}
+
+/* =============================================================================
+ * 后台 HIG 交互层（V0.9）
+ * 只作用于 .admin-surface 内部：统一页标题层级、触控目标、表头吸附与移动端留白，
+ * 不改变任何业务结构；具体内容区控件由 components/ui/hig.tsx 提供。
+ * ========================================================================== */
+.admin-surface {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 页面主标题：HIG Large Title（桌面 30px / 移动 22px），覆盖各页 text-2xl 等旧写法 */
+.admin-surface h1 {
+  font-size: 30px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+}
+@media (max-width: 767px) {
+  .admin-surface h1 {
+    font-size: 22px;
+    letter-spacing: -0.015em;
+  }
+}
+
+/* 长列表表头吸附，滚动时始终可见列名 */
+.admin-surface .admin-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+/* 移动端触控目标：复选框放大到 20px，输入类控件不低于 44px */
+@media (max-width: 767px) {
+  .admin-surface input[type="checkbox"],
+  .admin-surface input[type="radio"] {
+    width: 20px;
+    height: 20px;
+  }
+  .admin-surface input:not([type="checkbox"]):not([type="radio"]),
+  .admin-surface select,
+  .admin-surface textarea {
+    font-size: 16px; /* 防 iOS 聚焦自动放大 */
+  }
+}
+
+/* 移动端主内容底部留出安全区，避免批量操作条遮挡最后一行 */
+.admin-surface {
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
 }

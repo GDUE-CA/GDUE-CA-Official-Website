@@ -98,3 +98,25 @@ class NetworkConfigUpdate(BaseModel):
                 raise ValueError(f"无效的域名格式：{d}")
             out.append(d)
         return out
+
+
+class BanOut(BaseModel):
+    policy: str
+    account: str
+    account_label: str
+    dim: str
+    dim_value: str
+    stage: int
+    banned_at: str
+    until: str | None
+    permanent: bool
+    last_fail_at: str
+    ip: str | None = None
+
+
+class BanResetRequest(BaseModel):
+    policy: str
+    account: str
+    dim: str
+    dim_value: str
+

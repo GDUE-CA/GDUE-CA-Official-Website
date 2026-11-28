@@ -105,3 +105,15 @@ class MemberImportOut(BaseModel):
     updated: int
     skipped: int
     errors: list[MemberImportError] = []
+
+
+class MemberGroupOut(BaseModel):
+    role_title: str | None
+    members: list[MemberAdminOut]
+
+
+class MemberGroupedOut(BaseModel):
+    role_titles: list[str]
+    groups: list[MemberGroupOut]
+    truncated: bool
+

@@ -20,8 +20,8 @@ import type { AccessStats, IpSourceStat } from "@/types/api";
 /** 地区徽章配色 */
 const REGION_BADGE: Record<string, string> = {
   loopback: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
-  internal: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
-  public: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  internal: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
+  public: "bg-cyan-500/15 text-cyan-600 dark:text-cyan-400",
   invalid: "bg-muted text-muted-foreground",
 };
 

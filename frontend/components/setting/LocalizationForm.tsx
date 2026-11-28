@@ -1,48 +1,34 @@
 "use client";
 
 /**
- * LocalizationForm —— Tab-2 本地化系统（UI 语言 / 时区 / 区域格式 / 货币）
+ * LocalizationForm —— 本地化系统（UI 语言 / 时区 / 区域格式 / 货币）
  *
  * 三级优先级（规范 localiation-system.md 第二节）：
  *   用户字段非空 → 用户值；用户字段 NULL → 系统全局默认（sys_default_*）
  *
- * 关键约束：
- * - UI 翻译语言（locale）仅控制菜单/按钮文字；
- * - 区域格式（region_code）独立控制日期/货币/数字格式化；
- * - 二者可独立选择，互不强制联动。
- *
- * 下拉「跟随系统」语义：
- *   选项值为 ""（空字符串）→ 提交时后端转为 NULL（user.* 字段存 NULL）；
- *   界面显示「[跟随系统：{当前系统默认实际值}]」。
- *
- * 「恢复为系统默认」按钮：4 字段一次性置空（NULL）。
- * 「切换语言时同步更新区域格式」复选框：默认关闭；勾选后改 locale 会联动 region_code。
- * 「切换语言时保存为我的默认界面语言」复选框：勾选后保存时跳转到新 locale URL。
+ * 操作逻辑（对齐 /admin）：
+ * - 语言 / 时区 / 区域 / 货币四项为成组保存：底部 SettingsSaveBar 承载「保存 / 恢复默认」，
+ *   仅当存在未保存改动时可点；保存结果就地显示在保存条左侧。
+ * - 「同步区域格式」「记住为默认界面语言」用 HIG 开关，改动不单独落库，随保存条提交。
+ * - 不再自带页面标题，由 /setting/display 的 SettingsPage 统一承载。
  */
-import { useEffect, useMemo, useRef, useState } from "react";
-import CheckCircle2 from "@/assets/icons/status/check-circle-2.svg";
-import Loader2 from "@/assets/icons/status/loader-2.svg";
-import RotateCcw from "@/assets/icons/action/rotate-ccw.svg";
+import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  SelectControl,
+  SettingsRow,
+  SettingsSaveBar,
+  SettingsSection,
+  Switch,
+} from "@/components/ui/hig";
 import { useDirtyGuard } from "@/components/setting/SettingGuardContext";
 import { fetchProfile, updateProfile } from "@/lib/api/auth";
 import { fetchPublicSettings } from "@/lib/api/system";
-import {
-  localeDisplayName,
-  localeToRegion,
-} from "@/lib/i18n";
+import { localeDisplayName, localeToRegion } from "@/lib/i18n";
 import { LocaleSelector } from "@/components/locale/LocaleSelector";
 import { COMMON_TIMEZONES } from "@/components/layout/TimezoneSelect";
-import type { AdminUser, PublicSystemSettings } from "@/types/api";
+import type { PublicSystemSettings } from "@/types/api";
 
 const PAGE_KEY = "localization";
 
@@ -102,7 +88,6 @@ export function LocalizationForm() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  const [profile, setProfile] = useState<AdminUser | null>(null);
   const [sysSettings, setSysSettings] = useState<PublicSystemSettings | null>(null);
 
   // 4 个本地化字段（"" = 跟随系统；非空 = 用户持久值）
@@ -111,12 +96,12 @@ export function LocalizationForm() {
   const [userRegion, setUserRegion] = useState<string>("");
   const [userCurrency, setUserCurrency] = useState<string>("");
 
-  // 2 个可选复选框
+  // 2 个可选开关
   const [syncRegionWithLang, setSyncRegionWithLang] = useState(false);
   const [rememberAsDefault, setRememberAsDefault] = useState(false);
 
   // dirty 追踪
-  const initialRef = useRef("");
+  const [initial, setInitial] = useState("");
   const dirty = useMemo(() => {
     const current = JSON.stringify({
       l: userLocale,
@@ -124,8 +109,8 @@ export function LocalizationForm() {
       r: userRegion,
       c: userCurrency,
     });
-    return current !== initialRef.current;
-  }, [userLocale, userTimezone, userRegion, userCurrency]);
+    return current !== initial && initial !== "";
+  }, [userLocale, userTimezone, userRegion, userCurrency, initial]);
 
   useEffect(() => {
     registerDirty(PAGE_KEY, dirty);
@@ -136,18 +121,17 @@ export function LocalizationForm() {
   useEffect(() => {
     Promise.all([fetchProfile(), fetchPublicSettings()])
       .then(([p, s]) => {
-        setProfile(p);
         setSysSettings(s);
         setUserLocale(p.locale ?? "");
         setUserTimezone(p.timezone ?? "");
         setUserRegion(p.region_code ?? "");
         setUserCurrency(p.currency ?? "");
-        initialRef.current = JSON.stringify({
+        setInitial(JSON.stringify({
           l: p.locale ?? "",
           tz: p.timezone ?? "",
           r: p.region_code ?? "",
           c: p.currency ?? "",
-        });
+        }));
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : t("admin.profile.loadFailed"));
@@ -164,7 +148,7 @@ export function LocalizationForm() {
     }
   }
 
-  /** 「同步区域格式」复选框切换：开启时立即把当前 locale 联动到 region */
+  /** 「同步区域格式」开关切换：开启时立即把当前 locale 联动到 region */
   function handleSyncRegionToggle(checked: boolean) {
     setSyncRegionWithLang(checked);
     if (checked && userLocale) {
@@ -190,31 +174,29 @@ export function LocalizationForm() {
     }
   }
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSave() {
     setError(null);
     setSuccess(false);
     setSaving(true);
     try {
-      const updated = await updateProfile({
+      await updateProfile({
         locale: userLocale,
         timezone: userTimezone,
         region_code: userRegion,
         currency: userCurrency,
       });
-      setProfile(updated);
-      initialRef.current = JSON.stringify({
+      setInitial(JSON.stringify({
         l: userLocale,
         tz: userTimezone,
         r: userRegion,
         c: userCurrency,
-      });
+      }));
       setSuccess(true);
-      setTimeout(() => setSuccess(false), 3000);
+      setTimeout(() => setSuccess(false), 2500);
       // 勾选「记住为默认界面语言」且 locale 变化：跳转到新 locale URL
       if (rememberAsDefault && userLocale && userLocale !== locale) {
-        const newPath = `/${userLocale}/setting/localization`;
-        window.location.href = newPath;
+        const newPath = `/${userLocale}/setting/display`;
+        window.location.assign(newPath);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : t("admin.profile.saveError"));
@@ -224,11 +206,7 @@ export function LocalizationForm() {
   }
 
   if (loading) {
-    return (
-      <div className="flex justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
+    return <p className="px-4 text-[13px] text-muted-foreground">{t("common.loading")}</p>;
   }
 
   const isZh = locale.startsWith("zh");
@@ -252,25 +230,16 @@ export function LocalizationForm() {
   })();
 
   return (
-    <form onSubmit={handleSave} className="space-y-6">
-      {/* 免责声明 */}
-      <Card>
-        <CardContent className="pt-6">
-          <p className="text-sm text-muted-foreground">
-            {t("setting.localization.disclaimer")}
-          </p>
-        </CardContent>
-      </Card>
-
-      {/* UI 界面语言 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t("setting.localization.localeTitle")}</CardTitle>
-          <CardDescription>{t("setting.localization.localeDesc")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>{t("setting.localization.uiLanguage")}</Label>
+    <>
+      <SettingsSection
+        title={t("setting.localization.localeTitle")}
+        footer={`${t("setting.localization.localeDesc")} ${t("setting.localization.disclaimer")}`}
+      >
+        <div className="px-4 py-3.5">
+          <div className="text-[15px] font-medium leading-snug text-foreground">
+            {t("setting.localization.uiLanguage")}
+          </div>
+          <div className="mt-2.5">
             <LocaleSelector
               value={userLocale}
               onChange={handleLocaleChange}
@@ -279,153 +248,124 @@ export function LocalizationForm() {
                 value: sysLocaleDisplay,
               })}
             />
-            <p className="text-xs text-muted-foreground">
-              {t("setting.localization.localeHint")}
-            </p>
           </div>
-        </CardContent>
-      </Card>
-
-      {/* 时区 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t("setting.localization.timezoneTitle")}</CardTitle>
-          <CardDescription>{t("setting.localization.timezoneDesc")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>{t("setting.localization.timezone")}</Label>
-            <select
-              value={userTimezone}
-              onChange={(e) => setUserTimezone(e.target.value)}
-              className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm"
-            >
-              <option value={SYS_FOLLOW}>
-                {t("setting.localization.followSystem", { value: sysTzDisplay })}
-              </option>
-              {COMMON_TIMEZONES.map((tzName) => (
-                <option key={tzName} value={tzName}>
-                  {tzName}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleUseBrowserTimezone}
-          >
-            {t("setting.localization.useBrowserTimezone")}
-          </Button>
-        </CardContent>
-      </Card>
-
-      {/* 区域格式 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t("setting.localization.regionTitle")}</CardTitle>
-          <CardDescription>{t("setting.localization.regionDesc")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>{t("setting.localization.regionCode")}</Label>
-            <select
-              value={userRegion}
-              onChange={(e) => setUserRegion(e.target.value)}
-              className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm"
-            >
-              <option value={SYS_FOLLOW}>
-                {t("setting.localization.followSystem", { value: sysRegionDisplay })}
-              </option>
-              {REGION_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {isZh ? o.zh : o.en}
-                </option>
-              ))}
-            </select>
-            <p className="text-xs text-muted-foreground">
-              {t("setting.localization.regionHint")}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 货币 */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t("setting.localization.currencyTitle")}</CardTitle>
-          <CardDescription>{t("setting.localization.currencyDesc")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>{t("setting.localization.currency")}</Label>
-            <select
-              value={userCurrency}
-              onChange={(e) => setUserCurrency(e.target.value)}
-              className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm"
-            >
-              <option value={SYS_FOLLOW}>
-                {t("setting.localization.followSystem", { value: sysCurrencyDisplay })}
-              </option>
-              {CURRENCY_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {isZh ? o.zh : o.en}
-                </option>
-              ))}
-            </select>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 选项区 */}
-      <Card>
-        <CardContent className="pt-6 space-y-3">
-          <label className="flex items-start gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={syncRegionWithLang}
-              onChange={(e) => handleSyncRegionToggle(e.target.checked)}
-              className="h-4 w-4 mt-0.5 cursor-pointer accent-primary"
-            />
-            <span className="text-sm">
-              {t("setting.localization.syncRegionWithLang")}
-            </span>
-          </label>
-          <label className="flex items-start gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={rememberAsDefault}
-              onChange={(e) => setRememberAsDefault(e.target.checked)}
-              className="h-4 w-4 mt-0.5 cursor-pointer accent-primary"
-            />
-            <span className="text-sm">
-              {t("setting.localization.rememberAsDefault")}
-            </span>
-          </label>
-        </CardContent>
-      </Card>
-
-      {/* 操作区 */}
-      <div className="flex items-center gap-3">
-        <Button type="submit" disabled={saving || !dirty}>
-          {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-          {t("setting.save")}
-        </Button>
-        <Button type="button" variant="outline" onClick={handleRestoreDefault}>
-          <RotateCcw className="h-4 w-4 mr-1" />
-          {t("setting.localization.restoreDefault")}
-        </Button>
-        {success && (
-          <p className="flex items-center gap-1 text-sm text-green-600">
-            <CheckCircle2 className="h-4 w-4" />
-            {t("setting.saved")}
+          <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+            {t("setting.localization.localeHint")}
           </p>
-        )}
-      </div>
-      {error && (
-        <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
-      )}
-    </form>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection
+        title={t("setting.localization.timezoneTitle")}
+        footer={t("setting.localization.timezoneDesc")}
+      >
+        <SettingsRow
+          label={t("setting.localization.timezoneRowLabel")}
+          control={
+            <SelectControl
+              value={userTimezone}
+              onChange={setUserTimezone}
+              ariaLabel={t("setting.localization.timezone")}
+              options={[
+                {
+                  value: SYS_FOLLOW,
+                  label: t("setting.localization.followSystem", { value: sysTzDisplay }),
+                },
+                ...COMMON_TIMEZONES.map((tzName) => ({ value: tzName, label: tzName })),
+              ]}
+            />
+          }
+        />
+        <SettingsRow
+          label={t("setting.localization.useBrowserTimezone")}
+          onClick={handleUseBrowserTimezone}
+          chevron
+        />
+      </SettingsSection>
+
+      <SettingsSection
+        title={t("setting.localization.regionTitle")}
+        footer={t("setting.localization.regionDesc")}
+      >
+        <SettingsRow
+          label={t("setting.localization.regionRowLabel")}
+          description={t("setting.localization.regionHint")}
+          control={
+            <SelectControl
+              value={userRegion}
+              onChange={setUserRegion}
+              ariaLabel={t("setting.localization.regionCode")}
+              options={[
+                {
+                  value: SYS_FOLLOW,
+                  label: t("setting.localization.followSystem", { value: sysRegionDisplay }),
+                },
+                ...REGION_OPTIONS.map((o) => ({ value: o.value, label: isZh ? o.zh : o.en })),
+              ]}
+            />
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection
+        title={t("setting.localization.currencyTitle")}
+        footer={t("setting.localization.currencyDesc")}
+      >
+        <SettingsRow
+          label={t("setting.localization.currency")}
+          control={
+            <SelectControl
+              value={userCurrency}
+              onChange={setUserCurrency}
+              ariaLabel={t("setting.localization.currency")}
+              options={[
+                {
+                  value: SYS_FOLLOW,
+                  label: t("setting.localization.followSystem", { value: sysCurrencyDisplay }),
+                },
+                ...CURRENCY_OPTIONS.map((o) => ({ value: o.value, label: isZh ? o.zh : o.en })),
+              ]}
+            />
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection>
+        <SettingsRow
+          label={t("setting.localization.syncRegionWithLang")}
+          control={
+            <Switch
+              checked={syncRegionWithLang}
+              onChange={handleSyncRegionToggle}
+              label={t("setting.localization.syncRegionWithLang")}
+            />
+          }
+        />
+        <SettingsRow
+          label={t("setting.localization.rememberAsDefault")}
+          control={
+            <Switch
+              checked={rememberAsDefault}
+              onChange={setRememberAsDefault}
+              label={t("setting.localization.rememberAsDefault")}
+            />
+          }
+        />
+        <SettingsSaveBar
+          saving={saving}
+          saved={success && !error}
+          error={error}
+          disabled={!dirty}
+          savedLabel={t("setting.saved")}
+          onSave={() => void handleSave()}
+          saveLabel={t("setting.save")}
+          extra={
+            <Button type="button" variant="outline" size="sm" onClick={handleRestoreDefault}>
+              {t("setting.localization.restoreDefault")}
+            </Button>
+          }
+        />
+      </SettingsSection>
+    </>
   );
 }

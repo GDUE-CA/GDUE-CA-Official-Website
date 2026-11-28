@@ -36,14 +36,14 @@ export function UserFilterBar({
   const hasFilter = filters.q !== "" || filters.role !== "all" || filters.active !== "all";
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="relative w-full sm:w-64">
-        <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+      <div className="relative col-span-2 w-full sm:col-span-1 sm:w-64">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={filters.q}
           onChange={(e) => onChange({ ...filters, q: e.target.value })}
           placeholder={t("admin.users.filterSearch")}
-          className="pl-8 h-9"
+          className="h-11 rounded-xl pl-9 sm:h-9 sm:rounded-lg"
         />
       </div>
 
@@ -51,7 +51,10 @@ export function UserFilterBar({
         value={filters.role}
         onValueChange={(v) => onChange({ ...filters, role: v })}
       >
-        <SelectTrigger className="w-[150px] h-9" aria-label={t("admin.users.filterRole")}>
+        <SelectTrigger
+          className="h-11 w-full rounded-xl sm:h-9 sm:w-[150px] sm:rounded-lg"
+          aria-label={t("admin.users.filterRole")}
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -68,7 +71,10 @@ export function UserFilterBar({
         value={filters.active}
         onValueChange={(v) => onChange({ ...filters, active: v })}
       >
-        <SelectTrigger className="w-[130px] h-9" aria-label={t("admin.users.filterStatus")}>
+        <SelectTrigger
+          className="h-11 w-full rounded-xl sm:h-9 sm:w-[130px] sm:rounded-lg"
+          aria-label={t("admin.users.filterStatus")}
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -83,7 +89,7 @@ export function UserFilterBar({
           variant="ghost"
           size="sm"
           onClick={() => onChange({ q: "", role: "all", active: "all" })}
-          className="gap-1 text-muted-foreground"
+          className="col-span-2 h-10 justify-center gap-1 rounded-xl text-muted-foreground sm:col-span-1 sm:h-9 sm:rounded-lg"
         >
           <X className="h-3.5 w-3.5" />
           {t("admin.users.clearFilters")}

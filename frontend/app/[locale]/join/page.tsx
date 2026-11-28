@@ -47,7 +47,7 @@ function RegisterContent() {
   // 入口选择界面
   if (!mode) {
     return (
-      <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-16">
+      <div className="page-shell-md page-section">
         <div className="text-center mb-12">
           {/* 与首页快速导航「加入」卡片标题共享过渡 */}
           <ViewTransition name="page-title-join" share="text-morph" default="none">
@@ -85,9 +85,9 @@ function RegisterContent() {
             className="text-left group"
             onClick={() => setMode("club")}
           >
-            <Card className="h-full hover:shadow-lg hover:-translate-y-1 transition-all cursor-pointer border-2 hover:border-emerald-500">
+            <Card className="h-full hover:shadow-lg hover:-translate-y-1 transition-all cursor-pointer border-2 hover:border-cyan-500">
               <CardContent className="p-6 space-y-4">
-                <div className="inline-flex h-14 w-14 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 group-hover:bg-emerald-500 group-hover:text-white transition-colors">
+                <div className="inline-flex h-14 w-14 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-600 group-hover:bg-cyan-500 group-hover:text-white transition-colors">
                   <Users className="h-7 w-7" />
                 </div>
                 <div>
@@ -105,9 +105,9 @@ function RegisterContent() {
             className="text-left group"
             onClick={() => setMode("query")}
           >
-            <Card className="h-full hover:shadow-lg hover:-translate-y-1 transition-all cursor-pointer border-2 hover:border-violet-500">
+            <Card className="h-full hover:shadow-lg hover:-translate-y-1 transition-all cursor-pointer border-2 hover:border-sky-500">
               <CardContent className="p-6 space-y-4">
-                <div className="inline-flex h-14 w-14 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600 group-hover:bg-violet-500 group-hover:text-white transition-colors">
+                <div className="inline-flex h-14 w-14 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 group-hover:bg-sky-600 group-hover:text-white transition-colors">
                   <Search className="h-7 w-7" />
                 </div>
                 <div>
@@ -126,7 +126,7 @@ function RegisterContent() {
 
   // 表单 / 查询界面
   return (
-    <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-12 space-y-6">
+    <div className="page-shell-md page-section space-y-6">
       <div className="flex items-center justify-between">
         <Button variant="ghost" onClick={() => setMode(null)} size="sm">
           ← {t("common.back")}

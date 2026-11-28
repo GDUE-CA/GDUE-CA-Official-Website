@@ -9,11 +9,17 @@
 向导完成后 system_initialized=true，入口永久隐藏（后台不提供重置开关）。
 """
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field, model_validator
+from app.schemas.system import (
+    BGPasswordHashRequest,
+    BGPasswordVerifyRequest,
+    FirstAdminCreate,
+    SystemInitRequest,
+    SystemInitStatusOut,
+)
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.auth import require_break_glass, security_answer_digest
+from app.api.auth_admin import require_break_glass, security_answer_digest
 from app.core.audit import log_action
 from app.core.config import get_settings
 from app.core.csrf import SESSION_COOKIE
@@ -34,48 +40,14 @@ router = APIRouter(prefix="/api/system-init", tags=["system-init"])
 settings = get_settings()
 
 
-class SystemInitStatusOut(BaseModel):
-    system_initialized: bool
-    default_locale: str | None = None
-    default_timezone: str | None = None
-    default_region: str | None = None
-    default_currency: str | None = None
 
 
-class BGPasswordVerifyRequest(BaseModel):
-    password: str = Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
-    confirm_password: str = Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
 
 
-class BGPasswordHashRequest(BaseModel):
-    password: str = Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
 
 
-class FirstAdminCreate(BaseModel):
-    username: PlainText = Field(min_length=2, max_length=64)
-    display_name: PlainText = Field(min_length=1, max_length=64)
-    email: LooseEmail
-    password: str = Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
-    # 安全问题（per-user 3 个）：初始化向导强制设 3 个
-    security_questions: list[SecurityQuestionItem]
-
-    @model_validator(mode="after")
-    def _validate_security_questions(self) -> "FirstAdminCreate":
-        from app.core.security_questions import SECURITY_QUESTIONS_COUNT
-        if len(self.security_questions) != SECURITY_QUESTIONS_COUNT:
-            raise ValueError(f"必须设置 {SECURITY_QUESTIONS_COUNT} 个安全问题")
-        positions = [q.position for q in self.security_questions]
-        if len(set(positions)) != len(positions):
-            raise ValueError("安全问题 position 不可重复")
-        return self
 
 
-class SystemInitRequest(BaseModel):
-    default_locale: str = Field(min_length=2, max_length=16)    # e.g. zh-cn
-    default_timezone: str = Field(min_length=2, max_length=64)  # IANA, e.g. Asia/Shanghai
-    default_region: str = Field(min_length=2, max_length=16)    # e.g. CN
-    default_currency: str = Field(min_length=3, max_length=8)   # ISO-4217, e.g. CNY
-    admin: FirstAdminCreate
 
 
 @router.get("/status")

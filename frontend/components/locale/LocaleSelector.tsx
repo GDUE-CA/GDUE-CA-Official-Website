@@ -156,9 +156,12 @@ export function LocaleSelector({
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate leading-tight">{o.label}</span>
-                    <span className="truncate text-[11px] leading-tight text-muted-foreground">
-                      {o.subLabel}
-                    </span>
+                    {/* 英文说明与主标签重复时（如 English (UK)）不再渲染第二行 */}
+                    {o.subLabel !== o.label && (
+                      <span className="truncate text-[11px] leading-tight text-muted-foreground">
+                        {o.subLabel}
+                      </span>
+                    )}
                   </span>
                   {active && <Check className="h-4 w-4 shrink-0 text-primary" />}
                 </button>

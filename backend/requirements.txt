@@ -1,6 +1,10 @@
 # 生产依赖：固定精确版本（无哈希），CI 使用 pip-audit 做漏洞门禁。
 # 升级依赖必须同步更新本文件并通过 CI，禁止在部署机上临时 pip install 新版本。
-fastapi==0.115.6
+# N1 修复：代码使用 Depends(scope=...)，该参数自 fastapi 0.118+ 起引入；
+# 0.115.6 在 import 阶段即 TypeError（Depends() got an unexpected keyword argument 'scope'）。
+# 锁定 0.130.0（实测 import app.main 通过，355 条路由）；starlette/httpx 同步到兼容组合。
+fastapi==0.130.0
+starlette==0.46.1
 uvicorn[standard]==0.32.1
 sqlalchemy[asyncio]==2.0.36
 aiosqlite==0.20.0

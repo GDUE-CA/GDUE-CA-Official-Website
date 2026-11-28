@@ -67,3 +67,5 @@ frontend/types/generated.ts
 
 # 本地示例代码目录（非本仓库内容）
 Kirameku/
+# 上游参考仓库（仅本地学习，禁止复制源码，不入库）
+legacy/

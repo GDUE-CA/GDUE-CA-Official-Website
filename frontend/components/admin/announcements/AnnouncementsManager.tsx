@@ -14,17 +14,17 @@ import Plus from "@/assets/icons/action/plus.svg";
 import Pencil from "@/assets/icons/action/pencil.svg";
 import Trash2 from "@/assets/icons/action/trash-2.svg";
 import Upload from "@/assets/icons/action/upload.svg";
-import Megaphone from "@/assets/icons/status/megaphone.svg";
 import FileText from "@/assets/icons/status/file-text.svg";
 import Languages from "@/assets/icons/navigation/languages.svg";
 import ChevronDown from "@/assets/icons/navigation/chevron-down.svg";
+import Search from "@/assets/icons/action/search.svg";
 import { useI18n } from "@/i18n/provider";
 import { LOCALE_LIST } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -32,6 +32,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/admin/review/StatusBadge";
+import { AdminList } from "@/components/admin/shared/AdminList";
+import { SegmentedControl } from "@/components/ui/hig";
 import { FormattedUserActionTime } from "@/components/shared/FormattedUserActionTime";
 import { MarkdownRenderer } from "@/components/blog/MarkdownRenderer";
 import { formatBytes } from "@/lib/utils";
@@ -314,139 +316,187 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button onClick={openCreate}>
-          <Plus className="h-4 w-4 mr-1.5" />
-          {t("admin.announcements.addBtn")}
-        </Button>
-      </div>
-
       {notice && (
-        <p className="text-sm text-emerald-600 bg-emerald-500/10 px-3 py-2 rounded-md">
+        <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-[13px] text-emerald-600">
           {notice}
         </p>
       )}
 
+      {/* 工具栏：搜索 + 状态分段 + 新增（移动端纵向铺满，桌面单行） */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative w-full sm:w-64">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder={t("admin.announcements.searchPlaceholder")}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            className="h-11 rounded-xl pl-9 sm:h-9 sm:rounded-lg"
+          />
+        </div>
+        <SegmentedControl
+          className="sm:w-[300px]"
+          ariaLabel={t("admin.announcements.colEnabled")}
+          value={statusFilter || "all"}
+          onChange={(next) => {
+            setStatusFilter(next === "all" ? "" : (next as AnnouncementStatus));
+            setPage(1);
+          }}
+          options={[
+            { value: "all", label: t("admin.announcements.filterAll") },
+            { value: "published", label: t("admin.announcements.filterEnabled") },
+            { value: "draft", label: t("admin.announcements.filterDisabled") },
+          ]}
+        />
+        <Button className="h-11 w-full sm:ml-auto sm:h-9 sm:w-auto" onClick={openCreate}>
+          <Plus className="mr-1.5 h-4 w-4" />
+          {t("admin.announcements.addBtn")}
+        </Button>
+      </div>
+
       <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Megaphone className="h-4 w-4" />
-              {total} {t("admin.announcements.colTitle")}
-            </CardTitle>
-            <div className="flex items-center gap-2">
-              <select
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value as "" | AnnouncementStatus);
-                  setPage(1);
-                }}
-                className="h-9 rounded-md border border-input bg-background px-2 text-sm"
-                aria-label={t("admin.announcements.colEnabled")}
-              >
-                <option value="">{t("admin.announcements.filterAll")}</option>
-                <option value="published">{t("admin.announcements.filterEnabled")}</option>
-                <option value="draft">{t("admin.announcements.filterDisabled")}</option>
-              </select>
-              <Input
-                placeholder={t("admin.announcements.searchPlaceholder")}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                className="max-w-xs"
-              />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           {loading ? (
-            <div className="flex items-center gap-2 text-muted-foreground py-8 justify-center">
+            <div className="flex items-center justify-center gap-2 py-10 text-[13px] text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
               {t("common.loading")}
             </div>
           ) : error ? (
-            <p className="text-sm text-destructive py-8 text-center">{error}</p>
+            <p className="py-10 text-center text-[13px] text-destructive">{error}</p>
           ) : items.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-8 text-center">
+            <p className="py-10 text-center text-[13px] text-muted-foreground">
               {t("admin.announcements.empty")}
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2">{t("admin.announcements.colTitle")}</th>
-                    <th className="px-3 py-2 hidden md:table-cell">{t("admin.announcements.colContent")}</th>
-                    <th className="px-3 py-2 hidden lg:table-cell">{t("admin.announcements.colLink")}</th>
-                    <th className="px-3 py-2 hidden lg:table-cell">{t("admin.announcements.colStartAt")}</th>
-                    <th className="px-3 py-2 hidden lg:table-cell">{t("admin.announcements.colEndAt")}</th>
-                    <th className="px-3 py-2">{t("admin.announcements.colEnabled")}</th>
-                    <th className="px-3 py-2 hidden sm:table-cell">{t("admin.announcements.colPriority")}</th>
-                    <th className="px-3 py-2 hidden sm:table-cell">{t("admin.announcements.colCreatedAt")}</th>
-                    <th className="px-3 py-2 text-right">{t("admin.activities.actions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((a) => (
-                    <tr key={a.id} className="border-t border-border hover:bg-muted/30">
-                      <td className="px-3 py-2 font-medium max-w-[180px]">
-                        <span className="flex items-center gap-1">
-                          <span className="truncate">{a.title}</span>
-                          {/* 多语言覆盖数徽章（V0.6.1 需求4）：仅已有覆盖时显示 */}
-                          {a.i18n && Object.keys(a.i18n).length > 0 && (
-                            <span
-                              className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-mono text-primary"
-                              title={t("admin.announcements.i18nSection")}
-                            >
-                              <Languages className="h-3 w-3" aria-hidden="true" />
-                              {Object.keys(a.i18n).length}
-                            </span>
-                          )}
+            <AdminList<Announcement>
+              rows={items}
+              rowKey={(a) => a.id}
+              tableClassName="w-full table-fixed text-sm"
+              headerCellBaseClassName="px-3 py-3"
+              cellBaseClassName="px-3 py-3.5"
+              actionsHeader={t("admin.activities.actions")}
+              actionsHeaderClassName="w-[10%]"
+              mobileTitle={(a) => (
+                <span className="flex items-center gap-1">
+                  <span className="truncate">{a.title}</span>
+                  {a.i18n && Object.keys(a.i18n).length > 0 && (
+                    <span
+                      className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-mono text-primary"
+                      title={t("admin.announcements.i18nSection")}
+                    >
+                      <Languages className="h-3 w-3" aria-hidden="true" />
+                      {Object.keys(a.i18n).length}
+                    </span>
+                  )}
+                </span>
+              )}
+              mobileBadge={(a) => (
+                <StatusBadge tone={a.status === "published" ? "success" : "neutral"}>
+                  {a.status === "published"
+                    ? t("admin.announcements.enabledYes")
+                    : t("admin.announcements.enabledNo")}
+                </StatusBadge>
+              )}
+              columns={[
+                {
+                  key: "title",
+                  header: t("admin.announcements.colTitle"),
+                  headerClassName: "w-[26%]",
+                  cellClassName: "font-medium",
+                  render: (a) => (
+                    <span className="flex items-center gap-1">
+                      <span className="truncate">{a.title}</span>
+                      {a.i18n && Object.keys(a.i18n).length > 0 && (
+                        <span
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-mono text-primary"
+                          title={t("admin.announcements.i18nSection")}
+                        >
+                          <Languages className="h-3 w-3" aria-hidden="true" />
+                          {Object.keys(a.i18n).length}
                         </span>
-                      </td>
-                      <td className="px-3 py-2 text-muted-foreground max-w-[200px] truncate hidden md:table-cell">
-                        {a.content}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-xs max-w-[140px] truncate hidden lg:table-cell">
-                        {a.link ?? "—"}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-muted-foreground whitespace-nowrap hidden lg:table-cell">
-                        {a.start_at ? <FormattedUserActionTime utcIso={a.start_at} /> : "—"}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-muted-foreground whitespace-nowrap hidden lg:table-cell">
-                        {a.end_at ? <FormattedUserActionTime utcIso={a.end_at} /> : "—"}
-                      </td>
-                      <td className="px-3 py-2">
-                        <StatusBadge tone={a.status === "published" ? "success" : "neutral"}>
-                          {a.status === "published"
-                            ? t("admin.announcements.enabledYes")
-                            : t("admin.announcements.enabledNo")}
-                        </StatusBadge>
-                      </td>
-                      <td className="px-3 py-2 font-mono text-xs hidden sm:table-cell">{a.priority}</td>
-                      <td className="px-3 py-2 text-xs text-muted-foreground whitespace-nowrap hidden sm:table-cell">
-                        <FormattedUserActionTime utcIso={a.created_at} />
-                      </td>
-                      <td className="px-3 py-2">
-                        <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="icon" onClick={() => openEdit(a)} aria-label={t("admin.announcements.editBtn")}>
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button variant="ghost" size="icon" onClick={() => handleDelete(a.id)} aria-label={t("admin.announcements.deleteBtn")}>
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      )}
+                    </span>
+                  ),
+                },
+                {
+                  key: "content",
+                  header: t("admin.announcements.colContent"),
+                  headerClassName: "w-[22%]",
+                  cellClassName: "truncate text-[13px] text-muted-foreground",
+                  mobileLabel: t("admin.announcements.colContent"),
+                  render: (a) => a.content,
+                },
+                {
+                  key: "link",
+                  header: t("admin.announcements.colLink"),
+                  headerClassName: "w-[12%]",
+                  cellClassName: "truncate font-mono text-xs",
+                  mobileLabel: t("admin.announcements.colLink"),
+                  mobileMono: true,
+                  render: (a) => a.link ?? "—",
+                },
+                {
+                  key: "start_at",
+                  header: t("admin.announcements.colStartAt"),
+                  headerClassName: "w-[11%]",
+                  cellClassName: "whitespace-nowrap text-xs text-muted-foreground",
+                  mobileLabel: t("admin.announcements.colStartAt"),
+                  render: (a) =>
+                    a.start_at ? <FormattedUserActionTime utcIso={a.start_at} /> : "—",
+                },
+                {
+                  key: "end_at",
+                  header: t("admin.announcements.colEndAt"),
+                  headerClassName: "w-[11%]",
+                  cellClassName: "whitespace-nowrap text-xs text-muted-foreground",
+                  mobileLabel: t("admin.announcements.colEndAt"),
+                  render: (a) =>
+                    a.end_at ? <FormattedUserActionTime utcIso={a.end_at} /> : "—",
+                },
+                {
+                  key: "priority",
+                  header: t("admin.announcements.colPriority"),
+                  headerClassName: "w-[6%]",
+                  cellClassName: "font-mono text-xs",
+                  mobileLabel: t("admin.announcements.colPriority"),
+                  mobileMono: true,
+                  render: (a) => a.priority,
+                },
+                {
+                  key: "created_at",
+                  header: t("admin.announcements.colCreatedAt"),
+                  headerClassName: "w-[12%]",
+                  cellClassName: "whitespace-nowrap text-xs text-muted-foreground",
+                  mobileLabel: t("admin.announcements.colCreatedAt"),
+                  render: (a) => <FormattedUserActionTime utcIso={a.created_at} />,
+                },
+              ]}
+              actions={(a) => (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => openEdit(a)}
+                    aria-label={t("admin.announcements.editBtn")}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleDelete(a.id)}
+                    aria-label={t("admin.announcements.deleteBtn")}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </>
+              )}
+            />
           )}
 
           {/* 分页（服务端分页） */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between mt-4 pt-4 border-t border-border">
-              <span className="text-xs text-muted-foreground">
+            <div className="mt-0 flex items-center justify-between border-t border-border/60 px-4 py-3">
+              <span className="text-[13px] text-muted-foreground">
                 {t("admin.security.pageInfo")
                   .replace("{page}", String(page))
                   .replace("{total}", String(totalPages))}
@@ -810,3 +860,4 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
     </div>
   );
 }
+

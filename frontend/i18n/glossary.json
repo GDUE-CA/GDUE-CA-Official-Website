@@ -1,0 +1,51 @@
+{
+  "meta": {
+    "note": "界面术语真值表。同一概念在各 locale 的标准用词，翻译与校对一律以此为准；新增词条禁止直译简繁。",
+    "updatedAt": "2026-11-28",
+    "groups": {
+      "zh-cn": "中国大陆（P.R.C.）",
+      "zh-hk": "香港（香港繁體，港式用語）",
+      "zh-mo": "澳門（澳門繁體，港澳用語同源，個別詞從港）",
+      "zh-tw": "台灣（台灣正體，國語用語）",
+      "ja-jp": "日本",
+      "ko-kr": "韓國",
+      "de-de": "德國",
+      "en-gb": "英國",
+      "en-us": "美國",
+      "es-es": "西班牙",
+      "fr-fr": "法國",
+      "it-it": "意大利",
+      "pt-pt": "葡萄牙"
+    }
+  },
+  "terms": [
+    { "concept": "online", "zh-cn": "在线", "zh-hk": "線上", "zh-mo": "線上", "zh-tw": "線上", "ja": "オンライン", "ko": "온라인", "en": "online", "de": "online", "es": "en línea", "fr": "en ligne", "it": "online", "pt": "online" },
+    { "concept": "offline", "zh-cn": "离线", "zh-hk": "離線", "zh-mo": "離線", "zh-tw": "離線", "ja": "オフライン", "ko": "오프라인", "en": "offline", "de": "offline", "es": "sin conexión", "fr": "hors ligne", "it": "offline", "pt": "offline" },
+    { "concept": "account", "zh-cn": "账号", "zh-hk": "帳戶", "zh-mo": "帳戶", "zh-tw": "帳號", "ja": "アカウント", "ko": "계정", "en": "account", "de": "Konto", "es": "cuenta", "fr": "compte", "it": "account", "pt": "conta" },
+    { "concept": "sign in", "zh-cn": "登录", "zh-hk": "登入", "zh-mo": "登入", "zh-tw": "登入", "ja": "ログイン", "ko": "로그인", "en": "sign in / log in", "de": "anmelden", "es": "iniciar sesión", "fr": "se connecter", "it": "accedi", "pt": "iniciar sessão" },
+    { "concept": "sign out", "zh-cn": "退出登录", "zh-hk": "登出", "zh-mo": "登出", "zh-tw": "登出", "ja": "ログアウト", "ko": "로그아웃", "en": "sign out", "de": "abmelden", "es": "cerrar sesión", "fr": "se déconnecter", "it": "esci", "pt": "terminar sessão" },
+    { "concept": "register", "zh-cn": "注册", "zh-hk": "註冊", "zh-mo": "註冊", "zh-tw": "註冊", "ja": "登録", "ko": "가입", "en": "register", "de": "registrieren", "es": "registrarse", "fr": "s'inscrire", "it": "registrati", "pt": "registar" },
+    { "concept": "network", "zh-cn": "网络", "zh-hk": "網絡", "zh-mo": "網絡", "zh-tw": "網路", "ja": "ネットワーク", "ko": "네트워크", "en": "network", "de": "Netzwerk", "es": "red", "fr": "réseau", "it": "rete", "pt": "rede" },
+    { "concept": "software", "zh-cn": "软件", "zh-hk": "軟件", "zh-mo": "軟件", "zh-tw": "軟體", "ja": "ソフトウェア", "ko": "소프트웨어", "en": "software", "de": "Software", "es": "software", "fr": "logiciel", "it": "software", "pt": "software" },
+    { "concept": "information", "zh-cn": "信息", "zh-hk": "資訊", "zh-mo": "資訊", "zh-tw": "資訊", "ja": "情報", "ko": "정보", "en": "information", "de": "Informationen", "es": "información", "fr": "informations", "it": "informazioni", "pt": "informações" },
+    { "concept": "data", "zh-cn": "数据", "zh-hk": "數據", "zh-mo": "數據", "zh-tw": "資料", "ja": "データ", "ko": "데이터", "en": "data", "de": "Daten", "es": "datos", "fr": "données", "it": "dati", "pt": "dados" },
+    { "concept": "database", "zh-cn": "数据库", "zh-hk": "數據庫", "zh-mo": "數據庫", "zh-tw": "資料庫", "ja": "データベース", "ko": "데이터베이스", "en": "database", "de": "Datenbank", "es": "base de datos", "fr": "base de données", "it": "database", "pt": "base de dados" },
+    { "concept": "file", "zh-cn": "文件", "zh-hk": "檔案", "zh-mo": "檔案", "zh-tw": "檔案", "ja": "ファイル", "ko": "파일", "en": "file", "de": "Datei", "es": "archivo", "fr": "fichier", "it": "file", "pt": "ficheiro" },
+    { "concept": "default", "zh-cn": "默认", "zh-hk": "預設", "zh-mo": "預設", "zh-tw": "預設", "ja": "デフォルト", "ko": "기본값", "en": "default", "de": "Standard", "es": "predeterminado", "fr": "par défaut", "it": "predefinito", "pt": "predefinido" },
+    { "concept": "save", "zh-cn": "保存", "zh-hk": "儲存", "zh-mo": "儲存", "zh-tw": "儲存", "ja": "保存", "ko": "저장", "en": "save", "de": "speichern", "es": "guardar", "fr": "enregistrer", "it": "salva", "pt": "guardar" },
+    { "concept": "search", "zh-cn": "搜索", "zh-hk": "搜尋", "zh-mo": "搜尋", "zh-tw": "搜尋", "ja": "検索", "ko": "검색", "en": "search", "de": "suchen", "es": "buscar", "fr": "rechercher", "it": "cerca", "pt": "pesquisar" },
+    { "concept": "link", "zh-cn": "链接", "zh-hk": "連結", "zh-mo": "連結", "zh-tw": "連結", "ja": "リンク", "ko": "링크", "en": "link", "de": "Link", "es": "enlace", "fr": "lien", "it": "collegamento", "pt": "ligação" },
+    { "concept": "e-mail", "zh-cn": "邮件", "zh-hk": "電郵", "zh-mo": "電郵", "zh-tw": "電子郵件", "ja": "メール", "ko": "이메일", "en": "email", "de": "E-Mail", "es": "correo", "fr": "courriel", "it": "e-mail", "pt": "e-mail" },
+    { "concept": "server", "zh-cn": "服务器", "zh-hk": "伺服器", "zh-mo": "伺服器", "zh-tw": "伺服器", "ja": "サーバー", "ko": "서버", "en": "server", "de": "Server", "es": "servidor", "fr": "serveur", "it": "server", "pt": "servidor" },
+    { "concept": "video", "zh-cn": "视频", "zh-hk": "影片", "zh-mo": "影片", "zh-tw": "影片", "ja": "動画", "ko": "동영상", "en": "video", "de": "Video", "es": "vídeo", "fr": "vidéo", "it": "video", "pt": "vídeo" },
+    { "concept": "audio", "zh-cn": "音频", "zh-hk": "音訊", "zh-mo": "音訊", "zh-tw": "音訊", "ja": "音声", "ko": "오디오", "en": "audio", "de": "Audio", "es": "audio", "fr": "audio", "it": "audio", "pt": "áudio" },
+    { "concept": "mobile", "zh-cn": "移动端", "zh-hk": "流動版", "zh-mo": "流動版", "zh-tw": "行動版", "ja": "モバイル版", "ko": "모바일", "en": "mobile", "de": "mobil", "es": "móvil", "fr": "mobile", "it": "mobile", "pt": "móvel" },
+    { "concept": "upload", "zh-cn": "上传", "zh-hk": "上載", "zh-mo": "上載", "zh-tw": "上傳", "ja": "アップロード", "ko": "업로드", "en": "upload", "de": "hochladen", "es": "subir", "fr": "téléverser", "it": "carica", "pt": "carregar" },
+    { "concept": "download", "zh-cn": "下载", "zh-hk": "下載", "zh-mo": "下載", "zh-tw": "下載", "ja": "ダウンロード", "ko": "다운로드", "en": "download", "de": "herunterladen", "es": "descargar", "fr": "télécharger", "it": "scarica", "pt": "transferir" },
+    { "concept": "settings", "zh-cn": "设置", "zh-hk": "設定", "zh-mo": "設定", "zh-tw": "設定", "ja": "設定", "ko": "설정", "en": "settings", "de": "Einstellungen", "es": "ajustes", "fr": "paramètres", "it": "impostazioni", "pt": "definições" },
+    { "concept": "notification", "zh-cn": "通知", "zh-hk": "通知", "zh-mo": "通知", "zh-tw": "通知", "ja": "通知", "ko": "알림", "en": "notification", "de": "Benachrichtigung", "es": "notificación", "fr": "notification", "it": "notifica", "pt": "notificação" },
+    { "concept": "password", "zh-cn": "密码", "zh-hk": "密碼", "zh-mo": "密碼", "zh-tw": "密碼", "ja": "パスワード", "ko": "비밀번호", "en": "password", "de": "Passwort", "es": "contraseña", "fr": "mot de passe", "it": "password", "pt": "palavra-passe" },
+    { "concept": "comment", "zh-cn": "评论", "zh-hk": "留言", "zh-mo": "留言", "zh-tw": "留言", "ja": "コメント", "ko": "댓글", "en": "comment", "de": "Kommentar", "es": "comentario", "fr": "commentaire", "it": "commento", "pt": "comentário" },
+    { "concept": "phone", "zh-cn": "手机", "zh-hk": "手機", "zh-mo": "手機", "zh-tw": "手機", "ja": "携帯電話", "ko": "휴대폰", "en": "phone", "de": "Telefon", "es": "teléfono", "fr": "téléphone", "it": "telefono", "pt": "telefone" }
+  ]
+}

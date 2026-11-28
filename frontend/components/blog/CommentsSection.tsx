@@ -50,11 +50,11 @@ const DEVICE_ICON: Record<CommentDevice, typeof Smartphone> = {
 /** 匿名头像配色：按昵称稳定取色（同一昵称颜色恒定） */
 const AVATAR_TONES = [
   "bg-sky-500/15 text-sky-700 dark:text-sky-300",
-  "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-  "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-  "bg-rose-500/15 text-rose-700 dark:text-rose-300",
-  "bg-violet-500/15 text-violet-700 dark:text-violet-300",
+  "bg-blue-500/15 text-blue-700 dark:text-blue-300",
+  "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300",
   "bg-teal-500/15 text-teal-700 dark:text-teal-300",
+  "bg-slate-500/15 text-slate-700 dark:text-slate-300",
+  "bg-sky-600/15 text-sky-700 dark:text-sky-300",
 ];
 
 function toneFor(name: string): string {

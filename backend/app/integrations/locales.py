@@ -38,17 +38,33 @@ SUPPORTED_LOCALES: tuple[LocaleMeta, ...] = (
     LocaleMeta("zh-tw", "繁體中文（台灣）", "Traditional Chinese (Taiwan)", None, "TW"),
     LocaleMeta("ja-jp", "日本語", "Japanese (Japan)", None, "JP"),
     LocaleMeta("ko-kr", "한국어", "Korean (South Korea)", None, "KR"),
+    # 欧美组：按语言代码字母序 de → en(GB) → en(US) → es → fr → it → pt
+    LocaleMeta("de-de", "Deutsch", "German (Germany)", None, "DE"),
     LocaleMeta("en-gb", "British English", "British English", None, "GB"),
     LocaleMeta("en-us", "American English", "American English", "en-gb", "US"),
     LocaleMeta("es-es", "Español", "European Spanish", None, "ES"),
     LocaleMeta("fr-fr", "Français", "French (France)", None, "FR"),
-    LocaleMeta("de-de", "Deutsch", "German (Germany)", None, "DE"),
-    LocaleMeta("pt-pt", "Português", "European Portuguese", None, "PT"),
     LocaleMeta("it-it", "Italiano", "Italian (Italy)", None, "IT"),
+    LocaleMeta("pt-pt", "Português", "European Portuguese", None, "PT"),
 )
 
 # 支持的 locale id 列表（用于快速 contains 判断）
 SUPPORTED_LOCALE_IDS: frozenset[str] = frozenset(m.id for m in SUPPORTED_LOCALES)
+
+# 白名单硬锁（V0.6.1 需求1）：集合必须与前端 13 个 messages/*.json 完全一致，
+# 任何增删都会在进程启动导入本模块时直接报错，避免「悄悄多出一门语言」。
+_LOCKED_LOCALE_IDS: frozenset[str] = frozenset({
+    "zh-cn", "zh-hk", "zh-mo", "zh-tw", "ja-jp", "ko-kr",
+    "de-de", "en-gb", "en-us", "es-es", "fr-fr", "it-it", "pt-pt",
+})
+if SUPPORTED_LOCALE_IDS != _LOCKED_LOCALE_IDS:
+    _extra = sorted(SUPPORTED_LOCALE_IDS - _LOCKED_LOCALE_IDS)
+    _missing = sorted(_LOCKED_LOCALE_IDS - SUPPORTED_LOCALE_IDS)
+    raise RuntimeError(
+        "语言白名单已锁定为 13 门（V0.6.1 需求1）："
+        f"多出 {_extra or '无'}，缺少 {_missing or '无'}。"
+        "如需变更请先改规格再同步前后端。"
+    )
 
 # 变体回退映射（前端 i18n 字典深合并用；后端格式化兜底用）
 LOCALE_FALLBACK_MAP: dict[str, str] = {

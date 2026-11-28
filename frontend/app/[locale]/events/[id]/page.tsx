@@ -7,6 +7,7 @@ import Clock from "@/assets/icons/status/clock.svg";
 import Users from "@/assets/icons/user/users.svg";
 import { getDictionary } from "@/i18n/dictionary";
 import { fetchActivityById } from "@/lib/api/activities";
+import { listPublicActivityCategories } from "@/lib/api/activity-categories";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { MarkdownRenderer } from "@/components/blog/MarkdownRenderer";
@@ -35,13 +36,6 @@ export async function generateMetadata({
   };
 }
 
-const TYPE_LABEL_KEYS = {
-  lecture: "filterLecture",
-  competition: "filterCompetition",
-  recruitment: "filterRecruitment",
-  workshop: "filterWorkshop",
-} as const;
-
 export default async function EventDetailPage({
   params,
 }: {
@@ -49,19 +43,22 @@ export default async function EventDetailPage({
 }) {
   const { id, locale } = await params;
   const dict = await getDictionary(locale);
-  const activity = await fetchActivityById(Number(id), locale).catch(() => null);
+  const [activity, categoryResult] = await Promise.all([
+    fetchActivityById(Number(id), locale).catch(() => null),
+    listPublicActivityCategories().catch(() => ({ total: 0, items: [] })),
+  ]);
 
   if (!activity) notFound();
 
   const isArchived = activity.status === "archived";
-  const typeLabel = activity.category
-    ? (TYPE_LABEL_KEYS as Record<string, string>)[activity.category]
-      ? dict.events[TYPE_LABEL_KEYS[activity.category as keyof typeof TYPE_LABEL_KEYS]]
-      : activity.category
-    : null;
+  const category = categoryResult.items.find((item) => item.slug === activity.category);
+  let typeLabel = activity.category || null;
+  if (category) {
+    typeLabel = locale.startsWith("zh") ? category.name_zh : category.name_en;
+  }
 
   return (
-    <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-12">
+    <div className="page-shell-md page-section">
       {/* 返回链接 */}
       <Link
         href={`/${locale}/events`}

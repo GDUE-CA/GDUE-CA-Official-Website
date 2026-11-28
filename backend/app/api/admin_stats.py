@@ -13,10 +13,11 @@
 - invalid：无法解析
 """
 from ipaddress import ip_address
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, Query
+from app.schemas.admin_stats import AccessStatsOut, IpSourceStat, OverviewOut, QqwryInfo, TrendsOut
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,7 +34,6 @@ from app.db.models import (
     RegistrationStatus,
 )
 from app.db.session import get_db
-from app.schemas.common import UTCDatetime
 
 router = APIRouter(prefix="/api/admin-stats", tags=["admin-stats"])
 
@@ -53,48 +53,12 @@ def _region(ip: str | None) -> str:
     return "public"
 
 
-class QqwryInfo(BaseModel):
-    """纯真库属地（中文原文）。"""
-    country: str = ""
-    province: str = ""
-    city: str = ""
-    area: str = ""
 
 
-class IpSourceStat(BaseModel):
-    """单个 IP 的访问来源聚合。"""
-    ip: str
-    region: str
-    total: int
-    admin_actions: int
-    registrations: int
-    bugs: int
-    last_seen: UTCDatetime | None = None
-    # GeoIP 可读属地（离线库缺失/查不到时为 None，前端显示「地区未知」）
-    location_zh: str | None = None
-    location_en: str | None = None
-    # ISO-3166-1 alpha-2 国家代码（大写，前端渲染国旗 + 本地化国名）；非公网 / 查不到为 None
-    country_code: str | None = None
-    asn: str | None = None
-    org: str | None = None
-    # 纯真库属地，存在时前端优先展示，点击国名查看国家 / 省 / 市 / area
-    qqwry: QqwryInfo | None = None
 
 
-class AccessStatsOut(BaseModel):
-    total_events: int
-    unique_ips: int
-    top_ips: list[IpSourceStat]
 
 
-class OverviewOut(BaseModel):
-    """仪表盘聚合：各模块待办计数（首屏单请求替代多全量列表）。"""
-
-    activities_total: int
-    registrations_total: int
-    registrations_pending: int
-    bugs_open: int
-    resets_pending: int
 
 
 @router.get("/overview", response_model=OverviewOut)
@@ -127,6 +91,54 @@ async def get_overview(
         registrations_pending=registrations_pending,
         bugs_open=bugs_open,
         resets_pending=resets_pending,
+    )
+
+
+def _daily_counts(rows, dates: list[str]) -> list[int]:
+    """把 (date, count) 查询结果按 dates 顺序对齐，缺失日期补 0。"""
+    lookup = {}
+    for day, count in rows:
+        key = str(day)[:10]
+        lookup[key] = lookup.get(key, 0) + int(count)
+    return [lookup.get(d, 0) for d in dates]
+
+
+@router.get("/trends", response_model=TrendsOut)
+async def get_trends(
+    user: Annotated[dict, Depends(require_permission("dashboard", "view"))],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
+    days: Annotated[int, Query(ge=7, le=365)] = 90,
+):
+    """按 UTC 自然日聚合报名 / Bug / 后台操作趋势（仪表盘折线与迷你图）。
+
+    一次返回最长 90 天（默认），前端按 7 / 30 / 90 天切片，避免切区间重复请求。
+    """
+    today = datetime.now(timezone.utc).date()
+    dates = [(today - timedelta(days=days - 1 - i)).isoformat() for i in range(days)]
+    start = datetime.combine(today - timedelta(days=days - 1), datetime.min.time(), tzinfo=timezone.utc)
+
+    reg_rows = (await db.execute(
+        select(func.date(Registration.submitted_at), func.count())
+        .where(Registration.submitted_at >= start)
+        .group_by(func.date(Registration.submitted_at))
+    )).all()
+    bug_rows = (await db.execute(
+        select(func.date(BugReport.created_at), func.count())
+        .where(BugReport.created_at >= start)
+        .group_by(func.date(BugReport.created_at))
+    )).all()
+    audit_rows = (await db.execute(
+        select(func.date(AuditLog.created_at), func.count())
+        .where(AuditLog.created_at >= start)
+        .group_by(func.date(AuditLog.created_at))
+    )).all()
+
+    return TrendsOut(
+        days=days,
+        dates=dates,
+        registrations=_daily_counts(reg_rows, dates),
+        bugs=_daily_counts(bug_rows, dates),
+        audit_events=_daily_counts(audit_rows, dates),
     )
 
 

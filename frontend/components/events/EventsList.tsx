@@ -18,10 +18,12 @@ import { cn } from "@/lib/utils";
 import ArrowRight from "@/assets/icons/navigation/arrow-right.svg";
 import { RuntimeStatusBadge } from "@/components/events/RuntimeStatusBadge";
 import { EnrolButton } from "@/components/events/EnrolButton";
-import type { ClubEvent } from "@/types/api";
+import type { ActivityCategory, ClubEvent } from "@/types/api";
 
 interface EventsListProps {
   events: ClubEvent[];
+  /** 后台维护的活动分类标签；为空时只显示「全部活动」 */
+  categories?: ActivityCategory[];
   /** 归档专区模式：隐藏报名按钮，仅可查阅 */
   archived?: boolean;
 }
@@ -46,37 +48,40 @@ function localizedEventField(
 const rowGrid =
   "md:grid md:grid-cols-[130px_100px_minmax(0,1fr)_auto_96px_auto] md:items-center md:gap-x-5";
 
-export function EventsList({ events, archived = false }: EventsListProps) {
+export function EventsList({ events, categories = [], archived = false }: EventsListProps) {
   const { t, locale } = useI18n();
   const [filter, setFilter] = useState<string>("all");
 
   const filters = [
     { key: "all", label: t("events.filterAll") },
-    { key: "lecture", label: t("events.filterLecture") },
-    { key: "competition", label: t("events.filterCompetition") },
-    { key: "recruitment", label: t("events.filterRecruitment") },
-    { key: "workshop", label: t("events.filterWorkshop") },
+    ...categories.map((category) => ({
+      key: category.slug,
+      label: locale.startsWith("zh") ? category.name_zh : category.name_en,
+    })),
   ];
 
   const filtered = filter === "all" ? events : events.filter((e) => e.type === filter);
-  const typeLabel = (type: string) =>
-    t(`events.filter${type.charAt(0).toUpperCase()}${type.slice(1)}`);
+  const categoryLabel = (type: string) => {
+    const category = categories.find((item) => item.slug === type);
+    if (!category) return type;
+    return locale.startsWith("zh") ? category.name_zh : category.name_en;
+  };
 
   return (
     <>
       {/* 归档提示条（P0：归档活动仅可查阅历史记录） */}
       {archived && (
-        <div className="border-b border-border bg-muted/50">
-          <div className="container mx-auto max-w-7xl px-5 sm:px-6 lg:px-8 py-3 text-sm text-muted-foreground">
+        <div className="page-shell pt-2">
+          <div className="glass-chip w-full justify-center rounded-2xl px-4 py-3 text-sm">
             {t("events.archive.notice")}
           </div>
         </div>
       )}
 
-      {/* 通栏筛选条（手机横向滚动，右缘渐隐提示可滑动） */}
-      <div className="border-b border-border">
-        <div className="container mx-auto max-w-7xl px-5 sm:px-6 lg:px-8 py-4 md:h-[72px] md:py-0 flex items-center justify-between gap-4">
-          <div role="group" aria-label={t("events.filterAll")} className="flex gap-2 overflow-x-auto -mx-1 px-1 max-md:pr-6 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]">
+      {/* 筛选条（手机横向滚动，右缘渐隐提示可滑动） */}
+      <div className="page-shell pt-2">
+        <div className="flex items-center justify-between gap-4 py-3">
+          <div role="group" aria-label={t("events.filterAll")} className="-mx-1 flex gap-2 overflow-x-auto px-1 max-md:pr-6 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]">
             {filters.map((f) => {
               const active = filter === f.key;
               return (
@@ -86,10 +91,10 @@ export function EventsList({ events, archived = false }: EventsListProps) {
                   aria-pressed={active}
                   onClick={() => setFilter(f.key)}
                   className={cn(
-                    "h-9 shrink-0 rounded-full border px-3.5 text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                    "h-9 shrink-0 cursor-pointer rounded-full border px-3.5 text-sm backdrop-blur-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                     active
-                      ? "border-primary bg-primary font-semibold text-primary-foreground"
-                      : "border-border bg-card text-muted-foreground hover:text-foreground"
+                      ? "border-transparent bg-gradient-to-r from-sky-500 via-sky-600 to-sky-700 font-semibold text-white shadow-[0_8px_18px_-12px_hsl(199_94%_48%_/_0.6)]"
+                      : "border-border/70 bg-card/55 text-muted-foreground hover:bg-card hover:text-foreground"
                   )}
                 >
                   {f.label}
@@ -97,19 +102,19 @@ export function EventsList({ events, archived = false }: EventsListProps) {
               );
             })}
           </div>
-          <span className="hidden md:inline shrink-0 font-mono text-[13px] text-muted-foreground">
+          <span className="hidden shrink-0 font-mono text-[13px] text-muted-foreground md:inline">
             {t("events.sortByDate")} ↓
           </span>
         </div>
       </div>
 
       {/* 表格式列表 */}
-      <div className="container mx-auto max-w-7xl px-5 sm:px-6 lg:px-8 pt-4 md:pt-8 pb-12 md:pb-[72px]">
-        <div role="table" aria-label={t("events.title")} aria-rowcount={filtered.length + 1}>
+      <div className="page-shell pb-12 pt-2 md:pb-[72px]">
+        <div className="glass-panel overflow-hidden px-4 md:px-6" role="table" aria-label={t("events.title")} aria-rowcount={filtered.length + 1}>
           <div
             role="row"
             className={cn(
-              "hidden h-10 border-b border-border font-mono text-xs text-muted-foreground",
+              "hidden h-11 border-b border-border/60 font-mono text-xs text-muted-foreground",
               filtered.length > 0 && rowGrid
             )}
           >
@@ -123,7 +128,7 @@ export function EventsList({ events, archived = false }: EventsListProps) {
           {filtered.length === 0 && (
             <div
               role="row"
-              className="flex h-40 items-center justify-center rounded-2xl border border-border bg-card text-sm text-muted-foreground"
+              className="flex h-40 items-center justify-center text-sm text-muted-foreground"
             >
               <span role="cell">{t("events.empty")}</span>
             </div>
@@ -133,7 +138,7 @@ export function EventsList({ events, archived = false }: EventsListProps) {
               key={event.slug}
               role="row"
               className={cn(
-                "flex flex-col gap-3 border-b border-border py-5 md:min-h-[92px] md:py-4",
+                "flex flex-col gap-3 border-b border-border/50 py-5 transition-colors last:border-0 hover:bg-card/40 md:min-h-[92px] md:py-4",
                 rowGrid
               )}
             >
@@ -141,20 +146,20 @@ export function EventsList({ events, archived = false }: EventsListProps) {
                 <time
                   role="cell"
                   dateTime={event.date}
-                  className="font-mono text-xs md:text-sm text-muted-foreground md:flex md:items-center"
+                  className="font-mono text-xs text-muted-foreground md:flex md:items-center md:text-sm"
                 >
                   {event.date}
                 </time>
                 <span role="cell" className="md:flex md:items-center">
-                  <span className="inline-flex h-6 items-center rounded-full border border-border px-2.5 text-xs">
-                    {typeLabel(event.type)}
+                  <span className="glass-chip py-0.5 text-[11px]">
+                    {categoryLabel(event.type)}
                   </span>
                 </span>
               </div>
               <div role="cell" className="flex min-w-0 flex-col gap-1 md:justify-center">
                 <Link
                   href={`/${locale}/events/${event.id}`}
-                  className="text-[17px] font-semibold leading-snug md:truncate hover:text-primary transition-colors"
+                  className="text-[17px] font-semibold leading-snug transition-colors hover:text-signal-text md:truncate"
                 >
                   {localizedEventField(t, event.slug, "title", event.title)}
                 </Link>

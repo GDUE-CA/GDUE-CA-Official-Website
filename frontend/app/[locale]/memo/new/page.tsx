@@ -17,7 +17,7 @@ export default function MemoNewPage() {
   const { t, locale } = useI18n();
   const router = useRouter();
   return (
-    <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-10">
+    <div className="page-shell-sm page-section-tight">
       <Link
         href={`/${locale}/memo`}
         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary mb-6"

@@ -6,17 +6,13 @@
  */
 import { useI18n } from "@/i18n/provider";
 import { BlogTagsManager } from "@/components/admin/blog/BlogTagsManager";
+import { AdminPageHeader } from "@/components/admin/shared/AdminPageHeader";
 
 export default function BlogTagsPage() {
   const { t } = useI18n();
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("admin.blog.tagsTitle")}</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          {t("admin.blog.tagsDesc")}
-        </p>
-      </div>
+      <AdminPageHeader title={t("admin.blog.tagsTitle")} description={t("admin.blog.tagsDesc")} />
       <BlogTagsManager />
     </div>
   );

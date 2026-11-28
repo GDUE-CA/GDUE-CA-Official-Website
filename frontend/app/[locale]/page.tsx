@@ -1,4 +1,5 @@
 import { fetchClubEvents } from "@/lib/api/activities";
+import { listPublicActivityCategories } from "@/lib/api/activity-categories";
 import { EMPTY_HERO, fetchHero } from "@/lib/api/hero";
 import { Hero } from "@/components/home/Hero";
 import { EventsPreview } from "@/components/home/EventsPreview";
@@ -22,17 +23,18 @@ export default async function HomePage({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  // lang=locale：后端按显示语言自动翻译活动标题/短描述（失败回退原文）
-  const events = await fetchClubEvents(locale)
-    .then((list) => list.slice(0, 4))
-    .catch(() => []);
+  // 活动与分类并行拉取；分类为空时活动卡回退原始 slug，不影响展示
+  const [events, categoryResult] = await Promise.all([
+    fetchClubEvents(locale).then((list) => list.slice(0, 4)).catch(() => []),
+    listPublicActivityCategories().catch(() => ({ total: 0, items: [] })),
+  ]);
   // Hero 配置：后端按 locale 解析文案（Redis/CDN 缓存）；失败降级空配置，Hero 内部按 i18n 兜底
   const hero = await fetchHero(locale).catch(() => EMPTY_HERO);
 
   return (
     <DirectionalTransition>
       <Hero hero={hero} />
-      <EventsPreview events={events} />
+      <EventsPreview events={events} categories={categoryResult.items} />
       <QuickNav />
       <AnnouncementsPreview />
     </DirectionalTransition>

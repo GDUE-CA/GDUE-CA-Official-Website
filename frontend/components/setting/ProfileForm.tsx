@@ -1,27 +1,18 @@
 "use client";
 
 /**
- * ProfileForm —— Tab-1 基础资料
+ * ProfileForm —— Tab-1 基础资料（HIG 版，操作逻辑对齐 /admin）
  *
- * - 字段：显示昵称 / 真实姓名 / 学号 / 手机号（区号选择 + 号码）/ 邮箱（只读）
+ * - 字段：显示昵称 / 真实姓名 / 学号 / 手机号（区号选择 + 号码）/ 邮箱（只读）/ 性别 / 生日 / 签名
  * - 手机号：区号来自 /api/geo/countries（dial_code 去重升序）；
  *   保存时合并为 "+86 138xxxx"，编辑时按 +区号 号码 拆回
- * - 统一底部【保存更改】按钮一次性 PUT /api/auth/profile（仅 display_name/real_name/student_id/phone）
- * - 头像区 AvatarUploader 独立接口即时生效，不计入 dirty
+ * - 成组保存：底部 SettingsSaveBar 仅在脏态可点，一次性 PUT /api/auth/profile；
+ *   保存结果（成功 / 字段级错误）就地显示，不弹窗、不跳转
+ * - 头像 / 封面独立接口即时生效，不计入 dirty
  * - 永不展示 / 修改 role 字段
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/provider";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { SearchableSelect, type SearchableSelectOption } from "@/components/setting/SearchableSelect";
 import { AvatarUploader } from "@/components/setting/AvatarUploader";
 import { BannerUploader } from "@/components/setting/BannerUploader";
@@ -37,14 +28,19 @@ import { fetchProfile, updateProfile } from "@/lib/api/auth";
 import { fetchPublicProfile } from "@/lib/api/profile";
 import { fetchGeoCountries } from "@/lib/api/geo";
 import type { AdminUser, BadgeOut, GeoCountry } from "@/types/api";
-import CheckCircle2 from "@/assets/icons/status/check-circle-2.svg";
-import Loader2 from "@/assets/icons/status/loader-2.svg";
-import QrCode from "@/assets/icons/action/qr-code.svg";
+import {
+  SelectControl,
+  SettingsPage,
+  SettingsRow,
+  SettingsSaveBar,
+  SettingsSection,
+  SettingsValueRow,
+  TextFieldRow,
+} from "@/components/ui/hig";
 import { QRCodeSVG } from "qrcode.react";
-import { cn } from "@/lib/utils";
 import { utcToLocalInput, localInputToUtcIso } from "@/lib/utils";
+import { isStudentIdFormat, normalizeStudentId } from "@/lib/studentId";
 import { useServerFieldErrors } from "@/lib/hooks/useServerFieldErrors";
-import { FieldError } from "@/components/ui/field-error";
 
 /** 从 "+86 138xxxx" 拆出区号与号码 */
 function parsePhone(phone: string): { dial: string; number: string } {
@@ -88,10 +84,10 @@ export function ProfileForm() {
   // Module D：学校资料（学院/年级/专业/班级外键 ID 联动；仅已验证用户显示）
   const [schoolCascade, setSchoolCascade] = useState<SchoolCascadeValue>({ ...EMPTY_SCHOOL_CASCADE });
 
-  // 初始快照，用于 dirty 判断
-  const initialRef = useRef<string | null>(null);
+  // 初始快照，用于 dirty 判断（用 state，render 中读取不触发 ref 规则）
+  const [initial, setInitial] = useState<string | null>(null);
   // 学校资料初始快照（四个外键 ID；独立对比，只有变化才成组提交）
-  const initialCascadeRef = useRef<string>("");
+  const [initialCascade, setInitialCascade] = useState("");
 
   const isZh = locale.startsWith("zh");
 
@@ -115,7 +111,7 @@ export function ProfileForm() {
             }
           : { ...EMPTY_SCHOOL_CASCADE };
         setSchoolCascade(cascade);
-        initialCascadeRef.current = JSON.stringify(cascade);
+        setInitialCascade(JSON.stringify(cascade));
         // 徽章预览：走公开主页接口（本人视角，含系统徽章动态计算结果）
         fetchPublicProfile(p.username)
           .then((pub) => setBadges(pub.badges ?? []))
@@ -126,7 +122,7 @@ export function ProfileForm() {
         setGender(p.gender ?? "");
         setBirthday(p.birthday ? utcToLocalInput(p.birthday) : "");
         setBio(p.bio ?? "");
-        initialRef.current = JSON.stringify({
+        setInitial(JSON.stringify({
           dn: p.display_name ?? "",
           rn: p.real_name ?? "",
           si: p.student_id ?? "",
@@ -135,7 +131,7 @@ export function ProfileForm() {
           g: p.gender ?? "",
           bd: p.birthday ? utcToLocalInput(p.birthday) : "",
           bio: p.bio ?? "",
-        });
+        }));
       } catch (err) {
         setError(err instanceof Error ? err.message : t("admin.profile.loadFailed"));
       } finally {
@@ -162,10 +158,10 @@ export function ProfileForm() {
   }, [countries, isZh]);
 
   const dirty =
-    initialRef.current !== null &&
+    initial !== null &&
     (JSON.stringify({ dn: displayName, rn: realName, si: studentId, dial, pb: phoneBody, g: gender, bd: birthday, bio }) !==
-      initialRef.current ||
-      JSON.stringify(schoolCascade) !== initialCascadeRef.current);
+      initial ||
+      JSON.stringify(schoolCascade) !== initialCascade);
 
   // 注册 dirty 到离开守卫
   useEffect(() => {
@@ -173,8 +169,7 @@ export function ProfileForm() {
     return () => registerDirty(PAGE_KEY, false);
   }, [dirty, registerDirty]);
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSave() {
     setError(null);
     setSuccess(false);
     setSaving(true);
@@ -186,8 +181,8 @@ export function ProfileForm() {
       // Module D：学号仅已验证用户可写（未验证用户输入框隐藏，state 恒为初始值）
       let studentIdPayload: string | undefined;
       if (verified) {
-        const sid = studentId.trim();
-        if (!/^\d{11}$/.test(sid)) {
+        const sid = normalizeStudentId(studentId);
+        if (!isStudentIdFormat(studentId)) {
           setError(t("setting.school.studentIdInvalid"));
           setSaving(false);
           return;
@@ -196,7 +191,7 @@ export function ProfileForm() {
       }
 
       // 学校资料四 ID：只有变化才成组提交（后端要求成组且严格校验层级）
-      const cascadeDirty = JSON.stringify(schoolCascade) !== initialCascadeRef.current;
+      const cascadeDirty = JSON.stringify(schoolCascade) !== initialCascade;
       let schoolIds: { college_id: number; major_id: number; grade_id: number; class_id: number } | undefined;
       if (verified && cascadeDirty) {
         if (
@@ -235,8 +230,8 @@ export function ProfileForm() {
           }
         : { ...EMPTY_SCHOOL_CASCADE };
       setSchoolCascade(nextCascade);
-      initialCascadeRef.current = JSON.stringify(nextCascade);
-      initialRef.current = JSON.stringify({
+      setInitialCascade(JSON.stringify(nextCascade));
+      setInitial(JSON.stringify({
         dn: displayName.trim(),
         rn: realName.trim(),
         si: studentId.trim(),
@@ -245,7 +240,7 @@ export function ProfileForm() {
         g: gender,
         bd: birthday,
         bio: bio.trim(),
-      });
+      }));
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
     } catch (err) {
@@ -256,231 +251,184 @@ export function ProfileForm() {
   }
 
   if (loading) {
-    return (
-      <div className="flex justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
+    return <p className="px-4 text-[13px] text-muted-foreground">{t("common.loading")}</p>;
   }
 
+  const isVerified = profile?.identity_school_verified === true;
+
   return (
-    <div className="space-y-6">
-      {/* 头像（独立接口即时生效，不计 dirty） */}
+    <SettingsPage
+      title={t("setting.profile.pageTitle")}
+      description={t("profile.personalInfoHint")}
+    >
+      {/* 头像 / 封面：独立接口即时生效，不计入 dirty（媒体控件保持上传器形态） */}
       <AvatarUploader
         avatarUrl={profile?.avatar_url ?? null}
         username={profile?.username ?? ""}
-        onChanged={(url) =>
-          setProfile((p) => (p ? { ...p, avatar_url: url } : p))
-        }
+        onChanged={(url) => setProfile((p) => (p ? { ...p, avatar_url: url } : p))}
       />
-
-      {/* 个人主页封面（V0.5.5 §9.3：图片 / 纯色 / 系统默认；独立接口即时生效） */}
       <BannerUploader
         bannerUrl={profile?.profile_banner ?? null}
         bannerColor={profile?.profile_banner_color ?? null}
         onChanged={({ banner_url, banner_color }) =>
           setProfile((p) =>
-            p
-              ? { ...p, profile_banner: banner_url, profile_banner_color: banner_color }
-              : p
+            p ? { ...p, profile_banner: banner_url, profile_banner_color: banner_color } : p
           )
         }
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{t("setting.profile.title")}</CardTitle>
-          <CardDescription>{t("profile.personalInfoHint")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form {...fieldErrors.rootProps} onSubmit={handleSave} className="space-y-5" noValidate>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2" data-field="display_name">
-                <Label htmlFor="pf-displayName">{t("admin.profile.displayName")}</Label>
-                <Input
-                  id="pf-displayName"
-                  aria-invalid={!!fe.display_name}
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder={t("admin.profile.displayNamePlaceholder")}
-                />
-                <FieldError>{fe.display_name}</FieldError>
-              </div>
-              <div className="space-y-2" data-field="real_name">
-                <Label htmlFor="pf-realName">{t("admin.profile.realName")}</Label>
-                <Input
-                  id="pf-realName"
-                  aria-invalid={!!fe.real_name}
-                  value={realName}
-                  onChange={(e) => setRealName(e.target.value)}
-                  placeholder={t("admin.profile.realNamePlaceholder")}
-                />
-                <FieldError>{fe.real_name}</FieldError>
-              </div>
-              {/* Module D：学号仅学校身份已验证用户可见（社会成员完全隐藏） */}
-              {profile?.identity_school_verified && (
-                <div className="space-y-2" data-field="student_id">
-                  <Label htmlFor="pf-studentId">{t("admin.profile.studentId")}</Label>
-                  <Input
-                    id="pf-studentId"
-                    aria-invalid={!!fe.student_id}
-                    value={studentId}
-                    onChange={(e) => setStudentId(e.target.value.replace(/\D/g, "").slice(0, 11))}
-                    inputMode="numeric"
-                    maxLength={11}
-                    placeholder={t("admin.profile.studentIdPlaceholder")}
-                  />
-                  <FieldError>{fe.student_id}</FieldError>
-                </div>
-              )}
-              <div className="space-y-2" data-field="phone">
-                <Label htmlFor="pf-phone">{t("admin.profile.phone")}</Label>
-                <div className="flex gap-2">
-                  <div className="w-36 shrink-0">
-                    <SearchableSelect
-                      value={dial}
-                      onChange={setDial}
-                      options={dialOptions}
-                      placeholder={t("setting.profile.phoneDialCode")}
-                      ariaLabel={t("setting.profile.phoneDialCode")}
-                    />
-                  </div>
-                  <Input
-                    id="pf-phone"
-                    aria-invalid={!!fe.phone}
-                    type="tel"
-                    className="flex-1"
-                    value={phoneBody}
-                    onChange={(e) => setPhoneBody(e.target.value)}
-                    placeholder={t("setting.profile.phonePlaceholder")}
-                  />
-                </div>
-                <FieldError>{fe.phone}</FieldError>
-              </div>
-              <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="pf-email">{t("admin.profile.email")}</Label>
-                <Input
-                  id="pf-email"
-                  value={profile?.email ?? ""}
-                  disabled
-                  className="cursor-not-allowed bg-muted/50"
-                />
-                <p className="text-xs text-muted-foreground">
-                  {t("admin.profile.emailReadonly")}
-                </p>
-              </div>
-              {/* 规格 §4.1：性别 / 生日 / 个性签名 */}
-              <div className="space-y-2" data-field="gender">
-                <Label htmlFor="pf-gender">{t("setting.profile.gender")}</Label>
-                <select
-                  id="pf-gender"
-                  aria-invalid={!!fe.gender}
-                  value={gender}
-                  onChange={(e) => setGender(e.target.value)}
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                >
-                  <option value="">{t("setting.profile.genderPlaceholder")}</option>
-                  <option value="male">{t("setting.profile.genderMale")}</option>
-                  <option value="female">{t("setting.profile.genderFemale")}</option>
-                  <option value="hidden">{t("setting.profile.genderHidden")}</option>
-                </select>
-                <FieldError>{fe.gender}</FieldError>
-              </div>
-              <div className="space-y-2" data-field="birthday">
-                <Label htmlFor="pf-birthday">{t("setting.profile.birthday")}</Label>
-                <Input
-                  id="pf-birthday"
-                  aria-invalid={!!fe.birthday}
-                  type="date"
-                  value={birthday ? birthday.slice(0, 10) : ""}
-                  onChange={(e) => setBirthday(e.target.value ? `${e.target.value}T00:00` : "")}
-                  placeholder={t("setting.profile.birthdayPlaceholder")}
-                />
-                <FieldError>{fe.birthday}</FieldError>
-              </div>
-              <div className="space-y-2 sm:col-span-2" data-field="bio">
-                <Label htmlFor="pf-bio">{t("setting.profile.bio")}</Label>
-                <Input
-                  id="pf-bio"
-                  aria-invalid={!!fe.bio}
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  placeholder={t("setting.profile.bioPlaceholder")}
-                  maxLength={140}
-                />
-                <FieldError>{fe.bio}</FieldError>
-              </div>
-              {/* 徽章预览：仅展示，不可编辑；维护入口在后台用户详情页 */}
-              <div className="space-y-2 sm:col-span-2">
-                <Label>{t("setting.profile.badgesPreview")}</Label>
-                <div className="flex items-center gap-1.5 flex-wrap rounded-md border border-border bg-muted/30 px-3 py-2.5 min-h-10">
-                  {badges.length > 0 ? (
-                    <BadgeList badges={badges} />
-                  ) : (
-                    <span className="text-xs text-muted-foreground">
-                      {t("setting.profile.badgesEmpty")}
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {t("setting.profile.badgesPreviewHint")}
-                </p>
-              </div>
-              {/* Module D：学校资料编辑（仅已验证用户；四 ID 成组提交，后端严格校验层级） */}
-              {profile?.identity_school_verified && (
-                <div className="space-y-2 sm:col-span-2">
-                  <Label>{t("setting.school.profileSection")}</Label>
-                  <SchoolCascadeSelects value={schoolCascade} onChange={setSchoolCascade} />
-                  <p className="text-xs text-muted-foreground">
-                    {t("setting.school.profileSectionHint")}
-                  </p>
-                </div>
-              )}
-            </div>
+      <SettingsSection title={t("setting.profile.basicInfoTitle")}>
+        <TextFieldRow
+          id="pf-displayName"
+          label={t("admin.profile.displayName")}
+          value={displayName}
+          onChange={setDisplayName}
+          placeholder={t("admin.profile.displayNamePlaceholder")}
+          field="display_name"
+          error={fe.display_name}
+        />
+        <TextFieldRow
+          id="pf-realName"
+          label={t("admin.profile.realName")}
+          value={realName}
+          onChange={setRealName}
+          placeholder={t("admin.profile.realNamePlaceholder")}
+          field="real_name"
+          error={fe.real_name}
+        />
+        {/* Module D：学号仅学校身份已验证用户可见（社会成员完全隐藏） */}
+        {isVerified && (
+          <TextFieldRow
+            id="pf-studentId"
+            label={t("admin.profile.studentId")}
+            value={studentId}
+            onChange={(v) => setStudentId(v.replace(/\D/g, "").slice(0, 11))}
+            placeholder={t("admin.profile.studentIdPlaceholder")}
+            maxLength={11}
+            field="student_id"
+            error={fe.student_id}
+          />
+        )}
 
-            {error && (
-              <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            {success && (
-              <p className="flex items-center gap-2 rounded-md bg-green-50 px-3 py-2 text-sm text-green-600 dark:bg-green-950/20">
-                <CheckCircle2 className="h-4 w-4" />
-                {t("setting.success")}
-              </p>
-            )}
-
-            <div className="flex items-center gap-3 pt-1">
-              <Button type="submit" disabled={saving || !dirty}>
-                {saving ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    {t("setting.saving")}
-                  </>
-                ) : (
-                  t("setting.saveChanges")
-                )}
-              </Button>
+        {/* 手机号：区号选择 + 号码输入，同属一行 HIG 表单行 */}
+        <div
+          data-field="phone"
+          className="px-4 py-3.5 [&:not(:first-child)]:border-t [&:not(:first-child)]:border-border/45"
+        >
+          <div className="text-[15px] font-medium leading-snug text-foreground">
+            {t("admin.profile.phone")}
+          </div>
+          <div className="mt-2 flex items-center gap-2">
+            <div className="w-40 shrink-0">
+              <SearchableSelect
+                value={dial}
+                onChange={setDial}
+                options={dialOptions}
+                placeholder={t("setting.profile.phoneDialCode")}
+                ariaLabel={t("setting.profile.phoneDialCode")}
+              />
             </div>
-          </form>
-        </CardContent>
-      </Card>
+            <input
+              id="pf-phone"
+              type="tel"
+              aria-invalid={!!fe.phone}
+              value={phoneBody}
+              onChange={(e) => setPhoneBody(e.target.value)}
+              placeholder={t("setting.profile.phonePlaceholder")}
+              className="h-9 flex-1 rounded-lg bg-black/[0.045] px-3 text-[15px] text-foreground outline-none ring-1 ring-transparent transition placeholder:text-muted-foreground/60 focus:bg-white focus:ring-sky-400/60 dark:bg-white/[0.06] dark:focus:bg-white/10"
+            />
+          </div>
+          {fe.phone ? <p className="mt-1.5 text-[12px] text-destructive">{fe.phone}</p> : null}
+        </div>
+
+        <SettingsValueRow
+          label={t("admin.profile.email")}
+          value={profile?.email ?? ""}
+          description={t("admin.profile.emailReadonly")}
+        />
+
+        <SettingsRow
+          label={t("setting.profile.gender")}
+          control={
+            <SelectControl
+              value={gender}
+              onChange={setGender}
+              ariaLabel={t("setting.profile.gender")}
+              options={[
+                { value: "", label: t("setting.profile.genderPlaceholder") },
+                { value: "male", label: t("setting.profile.genderMale") },
+                { value: "female", label: t("setting.profile.genderFemale") },
+                { value: "hidden", label: t("setting.profile.genderHidden") },
+              ]}
+            />
+          }
+        />
+        <TextFieldRow
+          id="pf-birthday"
+          label={t("setting.profile.birthday")}
+          value={birthday ? birthday.slice(0, 10) : ""}
+          onChange={(v) => setBirthday(v ? `${v}T00:00` : "")}
+          placeholder={t("setting.profile.birthdayPlaceholder")}
+          type="date"
+          field="birthday"
+          error={fe.birthday}
+        />
+        <TextFieldRow
+          id="pf-bio"
+          label={t("setting.profile.bio")}
+          value={bio}
+          onChange={setBio}
+          placeholder={t("setting.profile.bioPlaceholder")}
+          maxLength={140}
+          field="bio"
+          error={fe.bio}
+        />
+
+        <SettingsSaveBar
+          saving={saving}
+          saved={success && !error}
+          error={error}
+          disabled={!dirty}
+          savedLabel={t("setting.saved")}
+          onSave={() => void handleSave()}
+          saveLabel={t("setting.saveChanges")}
+        />
+      </SettingsSection>
+
+      {/* 徽章预览：仅展示不可编辑；维护入口在后台用户详情页 */}
+      <SettingsSection
+        title={t("setting.profile.badgesPreview")}
+        footer={t("setting.profile.badgesPreviewHint")}
+      >
+        <div className="flex min-h-11 flex-wrap items-center gap-1.5 px-4 py-3.5">
+          {badges.length > 0 ? (
+            <BadgeList badges={badges} />
+          ) : (
+            <span className="text-[13px] text-muted-foreground">{t("setting.profile.badgesEmpty")}</span>
+          )}
+        </div>
+      </SettingsSection>
+
+      {/* Module D：学校资料编辑（仅已验证用户；四 ID 成组提交，后端严格校验层级） */}
+      {isVerified && (
+        <SettingsSection
+          title={t("setting.school.profileSection")}
+          footer={t("setting.school.profileSectionHint")}
+        >
+          <div className="px-4 py-3.5">
+            <SchoolCascadeSelects value={schoolCascade} onChange={setSchoolCascade} />
+          </div>
+        </SettingsSection>
+      )}
 
       {/* Module D：学校身份验证（四态流转；未验证用户提交申请入口） */}
       <SchoolVerifyCard />
 
       {/* 个人主页二维码：扫码直达 /{locale}/u/{username} */}
       {profile?.username && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <QrCode className="h-4 w-4" />
-              {t("setting.profile.qrTitle")}
-            </CardTitle>
-            <CardDescription>{t("setting.profile.qrHint")}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col items-center gap-3 py-4">
-            <div className="rounded-lg border border-border bg-white p-3">
+        <SettingsSection title={t("setting.profile.qrTitle")} footer={t("setting.profile.qrHint")}>
+          <div className="flex flex-col items-center gap-3 px-4 py-5">
+            <div className="rounded-xl bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
               <QRCodeSVG
                 value={`${window.location.origin}/${locale}/u/${encodeURIComponent(profile.username)}`}
                 size={168}
@@ -488,12 +436,12 @@ export function ProfileForm() {
                 includeMargin={false}
               />
             </div>
-            <p className="text-xs text-muted-foreground text-center break-all">
+            <p className="break-all text-center text-[13px] text-muted-foreground">
               {`${window.location.origin}/${locale}/u/${profile.username}`}
             </p>
-          </CardContent>
-        </Card>
+          </div>
+        </SettingsSection>
       )}
-    </div>
+    </SettingsPage>
   );
 }

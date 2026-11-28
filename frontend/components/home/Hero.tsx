@@ -14,6 +14,8 @@ import ArrowRight from "@/assets/icons/navigation/arrow-right.svg";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
 import { CountUp } from "@/components/shared/CountUp";
+import { useSiteConfig } from "@/components/shared/SiteConfigProvider";
+import { pickI18n } from "@/lib/i18n-text";
 import type { HeroPublic, HeroPublicButton } from "@/types/api";
 
 const fadeUp = (delay: number) => ({
@@ -30,6 +32,7 @@ function resolveHref(href: string, locale: string): string {
 
 export function Hero({ hero }: { hero: HeroPublic }) {
   const { locale, t } = useI18n();
+  const { brand } = useSiteConfig();
   const [bgFailed, setBgFailed] = useState(false);
 
   const bgUrl = hero.background_url;
@@ -46,114 +49,166 @@ export function Hero({ hero }: { hero: HeroPublic }) {
         ];
 
   return (
-    <section className="relative overflow-hidden border-b border-border">
-      {/* 背景图：透明度 + 磨砂模糊；加载失败/无图时降级为纯色（section 默认底色） */}
-      {showBg && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{ opacity: Math.min(Math.max(hero.background_opacity, 0), 100) / 100 }}
-        >
-          <img
-            src={bgUrl}
-            alt=""
-            className="h-full w-full object-cover"
-            style={{ filter: `blur(${Math.min(Math.max(hero.background_blur, 0), 24)}px)` }}
-            onError={() => setBgFailed(true)}
+    <section className="relative overflow-hidden">
+      <div className="page-shell pb-10 pt-4 md:pb-16 md:pt-6">
+        <div className="glass-panel relative overflow-hidden rounded-[30px] px-5 py-8 md:px-10 md:py-12 lg:px-14 lg:py-14">
+          <span
+            aria-hidden="true"
+            className="palette-rule pointer-events-none absolute inset-x-8 top-0 md:inset-x-12"
           />
-        </div>
-      )}
-
-      <div className="relative container mx-auto max-w-7xl px-5 sm:px-6 lg:px-8 py-12 md:py-24 grid gap-10 lg:grid-cols-12 lg:gap-20 lg:items-center">
-        <div className="lg:col-span-7 flex flex-col items-start">
-          {/* 眉题：学校 · 校区（成立年份已在右侧数据格展示，不再重复） */}
-          <motion.p
-            {...fadeUp(0)}
-            className="flex items-center gap-3 text-[13px] md:text-sm text-muted-foreground"
-          >
-            <span aria-hidden="true" className="h-px w-6 shrink-0 bg-foreground/30" />
-            {hero.eyebrow || t("home.hero.eyebrow")}
-          </motion.p>
-
-          <motion.h1 {...fadeUp(0.05)} className="hero-display-title mt-5 md:mt-6">
-            {hero.title || t("home.hero.title")}
-          </motion.h1>
-
-          <motion.p
-            {...fadeUp(0.1)}
-            className="mt-3 text-lg md:text-2xl font-medium leading-snug"
-          >
-            {hero.subtitle || t("home.hero.subtitle")}
-          </motion.p>
-
-          <motion.p
-            {...fadeUp(0.15)}
-            className="mt-4 max-w-xl text-[15px] md:text-[17px] leading-relaxed md:leading-[1.7] text-muted-foreground text-pretty"
-          >
-            {hero.description || t("home.hero.description")}
-          </motion.p>
-
-          {buttons.length > 0 && (
-            <motion.div
-              {...fadeUp(0.2)}
-              className="mt-6 md:mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap"
+          {/* 背景图：低透明度 + 模糊，压在玻璃面板下方；加载失败自动降级为环境光 */}
+          {showBg && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{ opacity: Math.min(Math.max(hero.background_opacity, 0), 100) / 100 }}
             >
-              {buttons.map((btn, i) => (
-                <Button
-                  key={btn.id || `hero-btn-${i}`}
-                  asChild
-                  size="lg"
-                  variant={btn.variant === "outline" ? "outline" : "default"}
-                >
-                  <Link href={resolveHref(btn.href, locale)} transitionTypes={["nav-forward"]}>
-                    {btn.label || btn.href}
-                    {i === 0 && btn.variant !== "outline" && <ArrowRight />}
-                  </Link>
-                </Button>
-              ))}
-            </motion.div>
+              <img
+                src={bgUrl}
+                alt=""
+                className="h-full w-full object-cover"
+                style={{ filter: `blur(${Math.min(Math.max(hero.background_blur, 0), 24)}px)` }}
+                onError={() => setBgFailed(true)}
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-background/90 via-background/60 to-background/90" />
+            </div>
           )}
-        </div>
 
-        {/* 数据格：1px 间隙透出分隔线颜色 */}
-        {hero.stats.length > 0 && (
-          <motion.div
-            {...fadeUp(0.25)}
-            className="lg:col-span-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border"
-          >
-            {hero.stats.map((stat, i) => {
-              const value = stat.value ?? "";
-              const isNumeric = /^\d+$/.test(value.trim());
-              return (
-                <div
-                  key={`${stat.label ?? ""}-${i}`}
-                  className="flex h-[104px] md:h-[150px] flex-col justify-between bg-card p-4 md:px-7 md:py-6"
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-24 top-1/4 h-72 w-72 rounded-full bg-signal/15 blur-3xl"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full bg-accent-2/5 blur-3xl"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 right-1/4 h-64 w-64 rounded-full bg-accent-3/12 blur-3xl"
+          />
+
+          <div className="relative grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-14">
+            <div className="flex flex-col items-start lg:col-span-7">
+              {/* 眉题：学校 · 校区 */}
+              <motion.p {...fadeUp(0)} className="glass-chip gap-2.5 pr-3.5 text-[11px] md:text-xs">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-signal shadow-[0_0_0_3px_hsl(var(--signal)/0.18)]" />
+                {hero.eyebrow || t("home.hero.eyebrow")}
+              </motion.p>
+
+              <motion.h1
+                {...fadeUp(0.05)}
+                className="hero-display-title text-gradient mt-5 max-w-[13ch] text-balance md:mt-7"
+              >
+                {hero.title || t("home.hero.title")}
+              </motion.h1>
+
+              <motion.p
+                {...fadeUp(0.1)}
+                className="mt-4 max-w-[34ch] text-lg font-medium leading-snug text-muted-foreground md:mt-5 md:text-2xl"
+              >
+                {hero.subtitle || t("home.hero.subtitle")}
+              </motion.p>
+
+              <motion.p
+                {...fadeUp(0.15)}
+                className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground md:mt-5 md:text-[17px] md:leading-[1.75]"
+              >
+                {hero.description || t("home.hero.description")}
+              </motion.p>
+
+              {buttons.length > 0 && (
+                <motion.div
+                  {...fadeUp(0.2)}
+                  className="mt-7 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap md:mt-9"
                 >
-                  <span aria-hidden="true" className="hidden md:block font-mono text-xs text-muted-foreground">
-                    /0{i + 1}
-                  </span>
-                  <div className="mt-auto flex flex-col gap-1">
-                    {isNumeric ? (
-                      <CountUp
-                        to={Number(value)}
-                        from={stat.from_value ?? 0}
-                        delay={0.3}
-                        className="text-[34px] md:text-[52px] leading-none font-semibold tracking-[-0.03em]"
-                      />
-                    ) : (
-                      <span className="text-[34px] md:text-[52px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
-                        {value}
-                      </span>
-                    )}
-                    <span className="text-[13px] md:text-sm text-muted-foreground">
-                      {stat.label}
-                    </span>
+                  {buttons.map((btn, i) => (
+                    <Button
+                      key={btn.id || `hero-btn-${i}`}
+                      asChild
+                      size="lg"
+                      variant={btn.variant === "outline" ? "outline" : "default"}
+                      className={i === 0 ? "shadow-[0_14px_30px_-16px_hsl(var(--foreground)/0.55)]" : undefined}
+                    >
+                      <Link href={resolveHref(btn.href, locale)} transitionTypes={["nav-forward"]}>
+                        {btn.label || btn.href}
+                        {i === 0 && btn.variant !== "outline" && <ArrowRight />}
+                      </Link>
+                    </Button>
+                  ))}
+                </motion.div>
+              )}
+            </div>
+
+            {/* 右侧：社团名片（品牌来自 site_config，统计来自 Hero 配置） */}
+            <motion.div {...fadeUp(0.25)} className="lg:col-span-5">
+              <div className="glass-panel-strong relative overflow-hidden rounded-[26px] p-3.5">
+                <div className="relative h-44 overflow-hidden rounded-[20px] border border-white/30 bg-[radial-gradient(120%_120%_at_18%_0%,hsl(199_94%_50%_/_0.32),transparent_55%),radial-gradient(110%_120%_at_92%_100%,hsl(198_93%_60%_/_0.28),transparent_58%),linear-gradient(145deg,hsl(199_94%_48%_/_0.14),hsl(201_96%_32%_/_0.08))] dark:border-white/10 md:h-48">
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 opacity-50 [background-image:radial-gradient(circle_at_1px_1px,hsl(0_0%_100%_/_0.24)_1px,transparent_0)] [background-size:18px_18px]"
+                  />
+                  <div className="absolute left-1/2 top-1/2 h-36 w-36 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/40 dark:border-white/15 md:h-40 md:w-40" />
+                  <div className="absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/50 dark:border-white/20 md:h-28 md:w-28" />
+
+                  <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+                    <div className="grid h-20 w-20 place-items-center overflow-hidden rounded-[26px] bg-gradient-to-br from-sky-400 via-sky-500 to-sky-700 text-2xl font-mono font-semibold text-white shadow-[0_18px_44px_-18px_hsl(199_94%_48%_/_0.75)] md:h-24 md:w-24">
+                      {brand.logo_url ? (
+                        <img src={brand.logo_url} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        brand.logo_text || ">_"
+                      )}
+                    </div>
                   </div>
+
+                  <span className="absolute left-[16%] top-[22%] h-2.5 w-2.5 rounded-full bg-sky-400 shadow-[0_0_0_4px_hsl(199_94%_48%_/_0.16)]" />
+                  <span className="absolute right-[15%] top-[28%] h-2 w-2 rounded-full bg-accent-3 shadow-[0_0_0_3px_hsl(var(--accent-3)/0.14)]" />
+                  <span className="absolute bottom-[18%] right-[24%] h-1.5 w-1.5 rounded-full bg-accent-2/80" />
+                  <span className="absolute bottom-3 left-3 rounded-full border border-white/40 bg-white/55 px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] text-foreground/70 backdrop-blur-md dark:border-white/15 dark:bg-white/10">
+                    {brand.short_name || "GDUECA"}
+                  </span>
                 </div>
-              );
-            })}
-          </motion.div>
-        )}
+
+                <div className="px-1 pb-1 pt-4 text-center">
+                  <p className="text-base font-semibold tracking-tight">{brand.short_name || "GDUECA"}</p>
+                  <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-muted-foreground">
+                    {pickI18n(brand.tagline, locale)}
+                  </p>
+                </div>
+
+                {hero.stats.length > 0 && (
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    {hero.stats.map((stat, i) => {
+                      const value = stat.value ?? "";
+                      const isNumeric = /^\d+$/.test(value.trim());
+                      return (
+                        <div
+                          key={`${stat.label ?? ""}-${i}`}
+                          className="rounded-2xl border border-white/35 bg-white/38 px-3.5 py-3 backdrop-blur-md dark:border-white/10 dark:bg-white/6"
+                        >
+                          {isNumeric ? (
+                            <CountUp
+                              to={Number(value)}
+                              from={stat.from_value ?? 0}
+                              delay={0.3}
+                              className="text-[24px] font-semibold leading-none tracking-[-0.03em] md:text-[28px]"
+                            />
+                          ) : (
+                            <span className="text-[24px] font-semibold leading-none tracking-[-0.03em] tabular-nums md:text-[28px]">
+                              {value}
+                            </span>
+                          )}
+                          <span className="mt-1.5 block truncate text-[11px] text-muted-foreground">
+                            {stat.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </div>
+        </div>
       </div>
     </section>
   );

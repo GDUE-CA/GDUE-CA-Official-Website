@@ -11,7 +11,6 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
-import ShieldBan from "@/assets/icons/status/shield-ban.svg";
 import ShieldAlert from "@/assets/icons/status/shield-alert.svg";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
@@ -19,10 +18,9 @@ import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
+import { AdminList } from "@/components/admin/shared/AdminList";
+import { AdminPageHeader } from "@/components/admin/shared/AdminPageHeader";
 import { fetchBans, resetBanStage, unbanBan } from "@/lib/api/security";
 import type { BanEntry } from "@/types/api";
 
@@ -110,18 +108,10 @@ export default function BansPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2">
-        <ShieldBan className="h-6 w-6 text-primary" />
-        <h1 className="text-2xl font-bold">{t("admin.bans.title")}</h1>
-      </div>
-      <p className="text-sm text-muted-foreground -mt-3">{t("admin.bans.subtitle")}</p>
+      <AdminPageHeader title={t("admin.bans.title")} description={t("admin.bans.subtitle")} />
 
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t("admin.bans.title")}</CardTitle>
-          <CardDescription>{t("admin.bans.subtitle")}</CardDescription>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           {loading ? (
             <div className="flex items-center gap-2 text-muted-foreground py-8 justify-center">
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -136,87 +126,122 @@ export default function BansPage() {
               {t("admin.bans.empty")}
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                    <th className="py-2 px-2 font-medium">{t("admin.bans.account")}</th>
-                    <th className="py-2 px-2 font-medium">{t("admin.bans.policy")}</th>
-                    <th className="py-2 px-2 font-medium">{t("admin.bans.dim")}</th>
-                    <th className="py-2 px-2 font-medium">{t("admin.bans.dimValue")}</th>
-                    <th className="py-2 px-2 font-medium">{t("admin.bans.stage")}</th>
-                    <th className="py-2 px-2 font-medium">{t("admin.bans.bannedAt")}</th>
-                    <th className="py-2 px-2 font-medium">{t("admin.bans.until")}</th>
-                    <th className="py-2 px-2 font-medium">{t("admin.bans.permanent")}</th>
-                    <th className="py-2 px-2 font-medium text-right">
-                      {t("admin.bans.actions")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {bans.map((b, i) => (
-                    <tr
-                      key={`${b.policy}-${b.account}-${b.dim}-${b.dim_value}-${i}`}
-                      className="border-b border-border/60 hover:bg-muted/40 transition-colors"
-                    >
-                      <td className="py-2 px-2 font-medium">{b.account_label || b.account}</td>
-                      <td className="py-2 px-2">
-                        {b.policy === "break_glass" ? (
-                          <Badge variant="destructive" className="text-xs">
-                            Break-Glass
-                          </Badge>
-                        ) : (
-                          <Badge variant="secondary" className="text-xs">
-                            Normal
-                          </Badge>
-                        )}
-                      </td>
-                      <td className="py-2 px-2 text-xs text-muted-foreground">
-                        {b.dim === "IP" ? "IP" : "Fingerprint"}
-                      </td>
-                      <td className="py-2 px-2 font-mono text-xs">
-                        {maskValue(b.dim_value)}
-                      </td>
-                      <td className="py-2 px-2 font-mono tabular-nums">{b.stage}</td>
-                      <td className="py-2 px-2 text-xs text-muted-foreground">
-                        {formatTime(b.banned_at, locale)}
-                      </td>
-                      <td className="py-2 px-2 text-xs text-muted-foreground">
-                        {b.permanent || !b.until
-                          ? t("admin.bans.permanent")
-                          : formatTime(b.until, locale)}
-                      </td>
-                      <td className="py-2 px-2">
-                        {b.permanent && (
-                          <Badge variant="destructive" className="text-xs">
-                            <ShieldAlert className="h-3 w-3 mr-1" />
-                            {t("admin.bans.permanent")}
-                          </Badge>
-                        )}
-                      </td>
-                      <td className="py-2 px-2 text-right">
-                        <div className="inline-flex gap-1">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setConfirm({ type: "unban", entry: b })}
-                          >
-                            {t("admin.bans.unban")}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setConfirm({ type: "reset", entry: b })}
-                          >
-                            {t("admin.bans.resetStage")}
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <AdminList<BanEntry>
+              rows={bans}
+              rowKey={(b) => `${b.policy}-${b.account}-${b.dim}-${b.dim_value}-${b.stage}-${b.banned_at}`}              tableClassName="w-full table-fixed text-sm"
+              headerCellBaseClassName="px-3 py-3"
+              cellBaseClassName="px-3 py-3.5"
+              actionsHeader={t("admin.bans.actions")}
+              actionsHeaderClassName="w-[14%]"
+              mobileTitle={(b) => b.account_label || b.account}
+              mobileBadge={(b) =>
+                b.permanent ? (
+                  <Badge variant="destructive" className="text-xs">
+                    <ShieldAlert className="mr-1 h-3 w-3" />
+                    {t("admin.bans.permanent")}
+                  </Badge>
+                ) : b.policy === "break_glass" ? (
+                  <Badge variant="destructive" className="text-xs">
+                    Break-Glass
+                  </Badge>
+                ) : (
+                  <Badge variant="secondary" className="text-xs">
+                    Normal
+                  </Badge>
+                )
+              }
+              columns={[
+                {
+                  key: "account",
+                  header: t("admin.bans.account"),
+                  headerClassName: "w-[16%]",
+                  cellClassName: "font-medium",
+                  mobileLabel: t("admin.bans.account"),
+                  render: (b) => b.account_label || b.account,
+                },
+                {
+                  key: "policy",
+                  header: t("admin.bans.policy"),
+                  headerClassName: "w-[12%]",
+                  mobileLabel: t("admin.bans.policy"),
+                  mobileRender: (b) => (b.policy === "break_glass" ? "Break-Glass" : "Normal"),
+                  render: (b) =>
+                    b.policy === "break_glass" ? (
+                      <Badge variant="destructive" className="text-xs">
+                        Break-Glass
+                      </Badge>
+                    ) : (
+                      <Badge variant="secondary" className="text-xs">
+                        Normal
+                      </Badge>
+                    ),
+                },
+                {
+                  key: "dim",
+                  header: t("admin.bans.dim"),
+                  headerClassName: "w-[12%]",
+                  cellClassName: "text-xs text-muted-foreground",
+                  mobileLabel: t("admin.bans.dim"),
+                  render: (b) => (b.dim === "IP" ? "IP" : "Fingerprint"),
+                },
+                {
+                  key: "dim_value",
+                  header: t("admin.bans.dimValue"),
+                  headerClassName: "w-[16%]",
+                  cellClassName: "font-mono text-xs",
+                  mobileLabel: t("admin.bans.dimValue"),
+                  mobileMono: true,
+                  render: (b) => maskValue(b.dim_value),
+                },
+                {
+                  key: "stage",
+                  header: t("admin.bans.stage"),
+                  headerClassName: "w-[8%]",
+                  cellClassName: "font-mono tabular-nums",
+                  mobileLabel: t("admin.bans.stage"),
+                  mobileMono: true,
+                  render: (b) => b.stage,
+                },
+                {
+                  key: "banned_at",
+                  header: t("admin.bans.bannedAt"),
+                  headerClassName: "w-[13%]",
+                  cellClassName: "text-xs text-muted-foreground",
+                  mobileLabel: t("admin.bans.bannedAt"),
+                  render: (b) => formatTime(b.banned_at, locale),
+                },
+                {
+                  key: "until",
+                  header: t("admin.bans.until"),
+                  headerClassName: "w-[13%]",
+                  cellClassName: "text-xs text-muted-foreground",
+                  mobileLabel: t("admin.bans.until"),
+                  render: (b) =>
+                    b.permanent || !b.until
+                      ? t("admin.bans.permanent")
+                      : formatTime(b.until, locale),
+                },
+              ]}
+              actions={(b) => (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setConfirm({ type: "unban", entry: b })}
+                  >
+                    {t("admin.bans.unban")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setConfirm({ type: "reset", entry: b })}
+                  >
+                    {t("admin.bans.resetStage")}
+                  </Button>
+                </>
+              )}
+            />
+
           )}
         </CardContent>
       </Card>
@@ -277,3 +302,5 @@ export default function BansPage() {
     </div>
   );
 }
+
+

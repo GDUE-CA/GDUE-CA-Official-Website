@@ -5,7 +5,8 @@
   学院→年级→专业→班级组合必须存在且 is_disabled=0。
 - 管理员：审核队列；通过 → 开启 identity_school_verified 并写入学校外键；
   驳回 → 不修改用户主表；两者均发送站内信 + 审计。
-- 学号校验以后端服务器系统时间为准（11 位数字 + 入学年份区间 server_year-8 ~ server_year）。
+- 学号校验以后端服务器系统时间为准（11 位数字 + 入学年份区间，见
+  app/utils/student_id.py 的 COHORT_WINDOW_YEARS）。
 """
 from datetime import datetime, timezone
 
@@ -35,8 +36,8 @@ from app.schemas.school_verify import (
     SchoolVerifyStatusOut,
     SchoolVerifySubmit,
 )
+from app.services.student_identity import require_student_id
 from app.utils.crud import paginate
-from app.utils.school import validate_student_id_year  # noqa: F401  兼容历史导入路径
 
 router = APIRouter(prefix="/api/setting/school-verify", tags=["school-verify"])
 admin_router = APIRouter(prefix="/api/admin/school-verify", tags=["school-verify-admin"])
@@ -166,8 +167,8 @@ async def submit_school_verify(
     if pending:
         raise HTTPException(status_code=409, detail="已有申请正在审核中，请耐心等待审核结果")
 
-    # 学号双重校验（11 位格式 schema 已验；此处验年份区间，后端服务器时间）
-    validate_student_id_year(req.student_id)
+    # 学号双重校验（11 位格式 schema 已验；此处按服务端时间验年份区间）
+    require_student_id(req.student_id)
     # 整套组合严格校验（学院→年级→专业→班级联动一致 + 全部启用）
     college, major, grade, cls = await _validate_combo(
         db, req.college_id, req.major_id, req.grade_id, req.class_id

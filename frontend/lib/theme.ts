@@ -43,7 +43,42 @@ export function applyThemeMode(mode: ThemeMode) {
     mode === "system"
       ? window.matchMedia("(prefers-color-scheme: dark)").matches
       : mode === "dark";
-  document.documentElement.classList.toggle("dark", dark);
+
+  const root = document.documentElement;
+  const commit = () => root.classList.toggle("dark", dark);
+
+  // 没有 View Transition 的浏览器：给根节点挂 380ms 的 color/background 过渡，
+  // 让整站颜色至少是渐变而不是闪切；减少动态效果时仍然直接落位。
+  const commitWithFade = () => {
+    root.classList.add("theme-fade");
+    commit();
+    window.setTimeout(() => root.classList.remove("theme-fade"), 380);
+  };
+
+  // 深浅色切换走整页交叉淡入，避免背景与卡片颜色硬跳。
+  // View Transition 不可用（旧浏览器 / 已有一场过渡未结束）时回退到 CSS 颜色过渡；
+  // 系统或用户设置开启「减少动态效果」时不播放动画。
+  const reduceMotion =
+    document.documentElement.dataset.reduceMotion === "1" ||
+    document.documentElement.classList.contains("reduce-motion") ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduceMotion) {
+    commit();
+    return;
+  }
+  const doc = document as unknown as {
+    startViewTransition?: (callback: () => void) => { finished: Promise<void> };
+  };
+  if (typeof doc.startViewTransition === "function") {
+    try {
+      const transition = doc.startViewTransition(commit);
+      transition.finished.catch(() => {});
+      return;
+    } catch {
+      /* 过渡被浏览器跳过时回退到 CSS 颜色过渡 */
+    }
+  }
+  commitWithFade();
 }
 
 /** 供组件监听系统主题变化：仅在 system 模式下跟随切换 */

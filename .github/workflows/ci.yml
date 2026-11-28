@@ -27,6 +27,16 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r backend/requirements-dev.txt
 
+      # N1：依赖矩阵冒烟。compileall 只查语法，查不出签名不兼容（如 Depends(scope=)）；
+      # 装完依赖立刻 import，比 pytest/openapi 更早暴露"代码要的版本 ≠ 锁定版本"。
+      - name: Dependency matrix smoke (import app.main)
+        working-directory: backend
+        env:
+          ENVIRONMENT: dev
+          JWT_SECRET_KEY: ci-only-secret-do-not-use-in-production-0123456789
+          SUPER_ADMIN_ENABLED: 'false'
+        run: python -c "import app.main; print('routes:', len(app.main.app.routes))"
+
       - name: Syntax check
         run: python -m compileall -q backend/app backend/alembic
 
@@ -40,6 +50,21 @@ jobs:
 
       - name: Dependency vulnerability audit
         run: python -m pip_audit -r backend/requirements.txt --strict
+
+      # 中文 error detail 不得新增：非中文界面无法翻译（审计项 P1-06）
+      - name: Error i18n guard (no new CJK HTTPException detail)
+        working-directory: backend
+        run: python scripts/check_error_i18n.py
+
+      # router 内禁止声明 Pydantic 模型：统一放 app/schemas/<domain>.py（审计项 P2-05）
+      - name: Inline model guard (no BaseModel in routers)
+        working-directory: backend
+        run: python scripts/check_inline_models.py --verbose
+
+      # 成功响应壳覆盖率棘轮：新端点必须走 ok()，老端点按域分批迁移（审计项 P2-01）
+      - name: Response envelope ratchet (ok() coverage must not drop)
+        working-directory: backend
+        run: python scripts/check_response_envelope.py
 
       - name: Export OpenAPI schema
         working-directory: backend
@@ -56,6 +81,9 @@ jobs:
 
   frontend:
     name: Frontend · lint + types + build
+    # N3：前端要下载 backend 上传的 openapi-schema artifact，必须等 backend 完成；
+    # 并行启动会在 artifact 尚未存在时 download-artifact 直接报错退出。
+    needs: backend
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

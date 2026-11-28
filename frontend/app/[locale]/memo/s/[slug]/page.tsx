@@ -50,7 +50,7 @@ export default function SharedMemoPage() {
   }
 
   return (
-    <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-10">
+    <div className="page-shell-sm page-section-tight">
       <div className="text-xs text-muted-foreground mb-3">
         <Share2 className="inline h-3 w-3 mr-1" />
         公开分享 Memo · 匿名访问

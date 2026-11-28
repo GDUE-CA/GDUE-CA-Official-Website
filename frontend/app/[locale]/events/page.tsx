@@ -1,5 +1,6 @@
 import { getDictionary } from "@/i18n/dictionary";
 import { fetchClubEvents } from "@/lib/api/activities";
+import { listPublicActivityCategories } from "@/lib/api/activity-categories";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { DirectionalTransition } from "@/components/shared/DirectionalTransition";
 import { EventsChart } from "@/components/events/EventsChart";
@@ -20,8 +21,11 @@ export default async function EventsPage({
 }) {
   const { locale } = await params;
   const dict = await getDictionary(locale);
-  // lang=locale：后端按显示语言自动翻译活动标题/短描述（失败回退原文）
-  const events = await fetchClubEvents(locale).catch(() => []);
+  // 分类标签完全由后台维护；接口失败或无配置时，前台只显示「全部活动」
+  const [events, categoryResult] = await Promise.all([
+    fetchClubEvents(locale).catch(() => []),
+    listPublicActivityCategories().catch(() => ({ total: 0, items: [] })),
+  ]);
   const total = events.reduce((sum, e) => sum + e.participants, 0);
 
   return (
@@ -44,23 +48,21 @@ export default async function EventsPage({
         </p>
       </PageHeader>
 
-      <EventsList events={events} />
+      <EventsList events={events} categories={categoryResult.items} />
 
       {/* 参与人数统计图 */}
       <section
         aria-labelledby="events-chart-title"
-        className="border-t border-border"
+        className="page-shell page-section"
       >
-        <div className="container mx-auto max-w-7xl px-5 sm:px-6 lg:px-8 py-12 md:py-[72px]">
-          <div className="mb-6 flex flex-col gap-1.5">
-            <h2 id="events-chart-title" className="text-[28px] md:text-[32px] leading-tight">
-              {dict.events.chartTitle}
-            </h2>
-            <p className="text-[15px] md:text-base text-muted-foreground">{dict.events.chartSubtitle}</p>
-          </div>
-          <div className="rounded-2xl border border-border bg-card p-4 md:p-6">
-            <EventsChart events={events} />
-          </div>
+        <div className="section-head">
+          <h2 id="events-chart-title" className="section-title">
+            {dict.events.chartTitle}
+          </h2>
+          <p className="section-sub">{dict.events.chartSubtitle}</p>
+        </div>
+        <div className="glass-panel p-4 md:p-6">
+          <EventsChart events={events} />
         </div>
       </section>
     </DirectionalTransition>

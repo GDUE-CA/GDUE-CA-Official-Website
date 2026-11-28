@@ -58,6 +58,7 @@ export function RegisterWizard() {
   const [cooldown, setCooldown] = useState(0);
   const [sending, setSending] = useState(false);
   const [codeTip, setCodeTip] = useState<string | null>(null);
+  const [devBypass, setDevBypass] = useState(false);
 
   // Step2：账号信息
   const [username, setUsername] = useState("");
@@ -120,6 +121,18 @@ export function RegisterWizard() {
         setServerError(res.message || t("auth.register.error"));
         return;
       }
+      if (res.dev_bypass) {
+        // 开发环境没有真实邮件：后端回传 dev_bypass，前端直接进入第二步。
+        // code 仅用于满足生产环境的请求结构，dev 后端不会核销。
+        setCode("000000");
+        setDevBypass(true);
+        setCodeSent(true);
+        setCodeTip(res.message || "开发环境：已跳过邮箱验证码");
+        setCooldown(0);
+        setStep(2);
+        return;
+      }
+      setDevBypass(false);
       setCodeSent(true);
       setCodeTip(res.message || t("auth.register.wizard.codeSentTip"));
       setCooldown(RESEND_COOLDOWN_SECONDS);
@@ -142,7 +155,7 @@ export function RegisterWizard() {
       setServerError(t("auth.register.wizard.sendCodeFirst"));
       return;
     }
-    if (!/^\d{6}$/.test(code.trim())) {
+    if (!devBypass && !/^\d{6}$/.test(code.trim())) {
       setServerError(t("auth.register.wizard.codeRequired"));
       return;
     }
@@ -326,6 +339,7 @@ export function RegisterWizard() {
                         setCode("");
                         setCodeTip(null);
                         setCooldown(0);
+                        setDevBypass(false);
                       }
                     }}
                   />
@@ -346,21 +360,23 @@ export function RegisterWizard() {
                   </Button>
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="reg-code">{t("auth.register.wizard.emailCode")}</Label>
-                <Input
-                  id="reg-code"
-                  inputMode="numeric"
-                  maxLength={6}
-                  autoComplete="one-time-code"
-                  placeholder={t("auth.register.wizard.codePlaceholder")}
-                  value={code}
-                  onChange={(e) => {
-                    setCode(e.target.value.replace(/\D/g, ""));
-                    setServerError(null);
-                  }}
-                />
-              </div>
+              {!devBypass && (
+                <div className="space-y-2">
+                  <Label htmlFor="reg-code">{t("auth.register.wizard.emailCode")}</Label>
+                  <Input
+                    id="reg-code"
+                    inputMode="numeric"
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                    placeholder={t("auth.register.wizard.codePlaceholder")}
+                    value={code}
+                    onChange={(e) => {
+                      setCode(e.target.value.replace(/\D/g, ""));
+                      setServerError(null);
+                    }}
+                  />
+                </div>
+              )}
               {codeTip && (
                 <p className="text-sm text-muted-foreground bg-muted/60 px-3 py-2 rounded-md">
                   {codeTip}

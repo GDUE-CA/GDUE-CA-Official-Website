@@ -147,7 +147,7 @@ export default function MemoPage() {
         )}
       </PageHeader>
 
-      <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10">
+      <div className="page-shell page-section-tight">
         <div className="grid lg:grid-cols-[1fr_320px] gap-6">
           {/* 左：列表 */}
           <div>

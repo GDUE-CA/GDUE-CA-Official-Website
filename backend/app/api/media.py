@@ -9,7 +9,6 @@ import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,7 +17,7 @@ from app.core.middleware import get_client_ip
 from app.core.permissions import require_permission
 from app.db.models import AuditLog, MediaCategory, MediaFile, User
 from app.db.session import get_db
-from app.schemas.common import UTCDatetime
+from app.schemas.media import MediaFileOut
 from app.utils.crud import apply_eq, apply_search, paginate
 
 router = APIRouter(prefix="/api/admin/media", tags=["media"])
@@ -68,22 +67,6 @@ async def _read_upload_bounded(file: UploadFile, request: Request) -> bytes:
         return tmp.read_bytes()
     finally:
         tmp.unlink(missing_ok=True)
-
-
-class MediaFileOut(BaseModel):
-    """文件资源输出（uploader_name 由列表接口回填）。"""
-    model_config = {"from_attributes": True}
-
-    id: int
-    filename: str
-    original_name: str | None = None
-    mime: str
-    size: int
-    storage_path: str
-    uploader_id: int | None = None
-    uploader_name: str | None = None
-    category: str
-    created_at: UTCDatetime
 
 
 def _out(m: MediaFile, uploader_name: str | None) -> dict:

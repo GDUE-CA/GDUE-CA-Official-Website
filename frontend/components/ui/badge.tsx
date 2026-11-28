@@ -17,9 +17,9 @@ const badgeVariants = cva(
           "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
         destructive:
           "border-transparent bg-destructive text-destructive-foreground shadow hover:bg-destructive/80",
-        outline: "border-border text-foreground",
+        outline: "border-border/70 bg-card/60 text-foreground backdrop-blur-sm",
         /** 技术栈 / 标签：中性浅底胶囊 */
-        accent: "border-border bg-secondary text-secondary-foreground",
+        accent: "border-border/70 bg-card/70 text-muted-foreground backdrop-blur-sm",
       },
     },
     defaultVariants: {
