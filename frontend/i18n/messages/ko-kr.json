@@ -784,24 +784,52 @@
     "updatedAt": "Last updated: September 2026",
     "items": [
       {
-        "title": "Acceptance of Terms",
-        "content": "By accessing or using this website, you accept these terms. If you do not agree, please stop using the site."
+        "title": "약관 동의",
+        "content": "본 사이트에 접속하거나 열람하거나 어떤 방식으로든 이용(회원가입, 양식 제출, 콘텐츠 게시 포함)하면 본 약관을 읽고 이해했으며 이에 동의함을 확인합니다. 동의하지 않는 경우 즉시 사이트 이용을 중단하십시오."
       },
       {
-        "title": "Lawful Use",
-        "content": "Users must not use this website for any illegal, malicious, harmful, or unauthorized purpose, including but not limited to attacks, scraping forms, or harassment."
+        "title": "합법적 이용",
+        "content": "관련 법률, 규정 및 학교 규칙을 준수하여 사이트를 이용해야 합니다. 악의적 공격, 파괴적 취약점 스캔, 크롤러를 통한 대량 양식 제출, 대량 가입, 타인 괴롭힘, 불법 콘텐츠 유포 등은 금지됩니다."
       },
       {
-        "title": "Content Licence",
-        "content": "Content you submit (bug reports, registration info) is licensed to the club for activity management and site optimisation. It will not be publicly disclosed without your consent."
+        "title": "계정과 보안",
+        "content": "계정과 비밀번호를 안전하게 보관해야 하며, 본인 계정으로 이루어지는 모든 활동에 대한 책임은 본인에게 있습니다. 계정 대여·양도 및 타인 명의로 가입하는 행위는 금지됩니다. 계정 도용이 의심되면 즉시 동아리 관리자에게 알려 주십시오. 규정을 위반한 계정은 동아리가 정지 또는 비활성화할 수 있습니다."
       },
       {
-        "title": "Prohibited Conduct",
-        "content": "Unauthorized bulk scraping of site content or malicious form submissions to block others is prohibited. Violators may have their access revoked."
+        "title": "소스 공개 및 지식재산권",
+        "content": "본 웹사이트 프로젝트는 자체적인 '소스 공개(source-available)' 라이선스로 배포됩니다. 소스 코드는 공식 저장소에서 투명성, 학습 및 연구 목적으로만 공개 열람할 수 있습니다. OSI 정의에 따른 오픈소스(open source) 프로젝트가 아니며, 어떤 언어나 맥락에서도 '오픈소스'로 지칭하거나 홍보해서는 안 됩니다. 프로젝트에 관한 모든 권리는 광둥제2사범학원 컴퓨터학회에 있으며, 명시적으로 부여되지 않은 권리는 보유됩니다."
       },
       {
-        "title": "Changes to Terms",
-        "content": "The club may modify site content, suspend or terminate service, or revise these terms at any time. Changes will be posted on the website."
+        "title": "공개 배포 및 재배포 금지",
+        "content": "동아리의 사전 서면 동의 없이 프로젝트나 2차 저작물을 인터넷에서 접근 가능한 웹사이트·서비스 형태로 공개할 수 없으며, 수정 여부를 불문하고 소스 코드나 빌드 산출물을 전부 또는 일부 공개 배포할 수 없습니다. 본인 기기나 사설 인트라넷에서의 학습, 연구, 개발 및 교육 시연은 허용됩니다."
+      },
+      {
+        "title": "상업적 이용 금지",
+        "content": "동아리의 사전 서면 동의 없이 프로젝트를 전부 또는 일부 상업적 목적으로 이용할 수 없습니다. 상업적 라이선스 문의는 공식 GitHub 저장소 또는 기타 공식 채널을 통해 할 수 있습니다."
+      },
+      {
+        "title": "이용자 콘텐츠 라이선스",
+        "content": "사이트에 게시한 콘텐츠(가입 정보, 버그 신고, 블로그 글, 모멘트, 댓글 포함)에 대해 동아리는 운영, 활동 관리 및 기능 개선에 필요한 범위에서 비독점적 이용 허가를 부여받은 것으로 봅니다. 게시한 콘텐츠가 진실하고 합법이며 타인의 권리를 침해하지 않음을 보증해야 합니다. 불법 콘텐츠나 타인의 사생활을 침해하는 콘텐츠 게시는 금지됩니다."
+      },
+      {
+        "title": "콘텐츠 관리",
+        "content": "동아리는 법률, 본 약관 또는 커뮤니티 규칙에 위반되는 콘텐츠를 숨김, 삭제 또는 제거할 수 있으며, 위반 정도에 따라 해당 계정에 경고하거나 이용을 정지할 수 있습니다."
+      },
+      {
+        "title": "서비스 변경 및 중단",
+        "content": "동아리는 기능과 콘텐츠를 언제든지 변경할 수 있고, 사전 공지 없이 서비스 전부 또는 일부를 일시 중단하거나 종료할 수 있습니다. 점검, 업데이트 또는 불가항력으로 인한 중단에 대해 동아리는 책임지지 않습니다."
+      },
+      {
+        "title": "책임 제한",
+        "content": "사이트는 '있는 그대로' 제공되며, 적합성, 정확성, 중단 없는 운영에 대한 명시적 또는 묵시적 보증을 하지 않습니다. 법률이 허용하는 최대 범위에서 동아리는 사이트 접속이나 이용으로 발생한 직접·간접 손해에 대해 책임지지 않습니다."
+      },
+      {
+        "title": "약관 변경",
+        "content": "동아리는 본 약관을 주기적으로 개정할 수 있으며, 개정된 버전은 갱신된 날짜와 함께 이 페이지에 게시됩니다. 게시 후 계속 이용하면 개정 약관에 동의한 것으로 봅니다."
+      },
+      {
+        "title": "법적 텍스트 우선",
+        "content": "본 이용 약관은 저장소 루트의 LICENSE 파일(소스 공개 라이선스, 영문판)을 온라인에서 읽을 수 있도록 요약한 것입니다. 해석상 차이가 있을 경우 모든 법적 권리와 의무에 대해 저장소 루트의 LICENSE 영문 원문이 우선하며, 이 페이지의 한국어판은 정보 제공 목적입니다."
       }
     ]
   },
@@ -811,28 +839,28 @@
     "updatedAt": "최종 수정: 2026년 9월",
     "items": [
       {
-        "title": "Information We Collect",
-        "content": "When you submit an activity registration, we collect your name, college, major, student ID, phone number, and email. Bug reports collect the contact information you provide. We also automatically record the source IP address (private, public, or IPv6) at submission time, solely for security auditing and abuse prevention; it is never made public."
+        "title": "수집하는 정보",
+        "content": "활동 신청 시 이름, 단과대학, 전공, 학번, 전화번호, 이메일을 수집하며, 버그 신고 시 입력한 연락처를 수집합니다. 제출 시 원본 IP(내부 네트워크, 공인 네트워크 또는 IPv6)가 자동으로 기록되며, 보안 검증과 악용 방지 목적으로만 사용되고 공개되지 않습니다."
       },
       {
-        "title": "How We Use It",
-        "content": "Used solely for registration review, activity notifications, bug follow-up, and site maintenance. We do not sell or rent your information to third parties."
+        "title": "처리 목적",
+        "content": "가입 심사, 활동 알림 발송, 버그 신고 처리, 사이트 유지 관리 목적으로만 사용합니다. 제3자에게 데이터를 판매하거나 임대하지 않습니다."
       },
       {
-        "title": "Data Storage",
-        "content": "Data is stored on club-managed servers, accessible only to club administrators. After an activity ends, data is retained or purged according to club rules."
+        "title": "데이터 보존",
+        "content": "데이터는 동아리 서버에 저장되며 동아리 관리자만 접근할 수 있습니다. 활동 종료 후 가입 데이터는 동아리 내부 규정에 따라 보존하거나 삭제합니다."
       },
       {
-        "title": "Your Rights",
-        "content": "You may contact club administrators to request access to or deletion of your submitted records."
+        "title": "이용자의 권리",
+        "content": "동아리 관리자에게 요청하여 본인이 제출한 가입 정보의 열람 또는 삭제를 요구할 수 있습니다."
       },
       {
-        "title": "Security",
-        "content": "We use password-protected access and IP blacklists to protect data, but cannot guarantee absolute security."
+        "title": "보안 조치",
+        "content": "비밀번호 기반 접근 제어와 IP 블랙리스트로 데이터를 보호하지만, 절대적인 보안을 보장할 수는 없습니다."
       },
       {
-        "title": "Cookies",
-        "content": "This site may use essential cookies to maintain login sessions. No tracking cookies are used."
+        "title": "쿠키 사용",
+        "content": "본 사이트는 로그인 상태 유지에 필요한 쿠키를 사용할 수 있으며, 추가적인 추적 정보는 수집하지 않습니다."
       }
     ]
   },
@@ -842,28 +870,28 @@
     "updatedAt": "최종 수정: 2026년 9월",
     "items": [
       {
-        "title": "Non-Official Statement",
-        "content": "This website is a non-official, non-profit public-interest site maintained by the GDUE Computer Association student club. All content is for learning and communication only and does not constitute professional advice."
+        "title": "비공식 선언",
+        "content": "본 사이트는 광둥제2사범학원 컴퓨터학회가 운영하는 비공식·비영리 페이지입니다. 모든 내용은 교육 및 정보 제공 목적이며 전문적인 조언에 해당하지 않습니다."
       },
       {
-        "title": "Content Accuracy",
-        "content": "Activity information, tutorials, and materials published here are for reference only. The club reserves the right to correct any errors."
+        "title": "정보의 정확성",
+        "content": "활동 정보, 안내 및 자료는 참고용이며, 차이가 있을 경우 동아리가 수정할 권리를 보유합니다."
       },
       {
-        "title": "User Responsibility",
-        "content": "Users are responsible for the accuracy of the information they submit. Consequences of providing false information are borne by the user."
+        "title": "이용자의 책임",
+        "content": "정보(가입 신청, 버그 신고)를 제출한 사람은 그 정확성에 책임이 있으며, 부정확한 정보로 인한 결과를 감수해야 합니다."
       },
       {
-        "title": "Service Availability",
-        "content": "We take reasonable measures to protect data security, but do not guarantee the site is fault-free or vulnerability-free. The club is not liable for indirect losses arising from access to or use of this website."
+        "title": "서비스 가용성",
+        "content": "데이터 보안을 위해 합리적 조치를 취하지만, 장애나 취약점이 전혀 없는 운영을 보장하지 않습니다. 사이트 접속이나 이용으로 발생한 간접 손해에 대해 동아리는 책임지지 않습니다."
       },
       {
-        "title": "External Links",
-        "content": "Links to external websites are not under the club's control, and we are not responsible for their content."
+        "title": "외부 링크",
+        "content": "연결된 외부 사이트의 내용은 동아리의 통제를 벗어나며, 이에 대한 책임을 지지 않습니다."
       },
       {
-        "title": "Objections",
-        "content": "If you object to this disclaimer, please stop using this website."
+        "title": "동의하지 않는 경우",
+        "content": "본 면책 조항에 동의하지 않으면 사이트 이용을 중단하십시오."
       }
     ]
   },
@@ -3504,15 +3532,15 @@
     }
   },
   "sq": {
-    "sq.first_pet": "What was the name of your first pet?",
-    "sq.childhood_hero": "Who was your childhood hero?",
-    "sq.favorite_teacher": "What was the name of your favorite primary school teacher?",
-    "sq.birth_city": "In which city were you born?",
-    "sq.first_school": "What was the name of your first school?",
-    "sq.mother_maiden": "What is your mother's maiden name?",
-    "sq.first_car": "What was the model of your first car?",
-    "sq.childhood_friend": "What was the name of your childhood best friend?",
-    "sq.first_job": "What was your first job?",
-    "sq.favorite_book": "What is your favorite book?"
+    "sq.first_pet": "첫 번째 반려동물의 이름은 무엇이었나요?",
+    "sq.childhood_hero": "어린 시절의 영웅은 누구였나요?",
+    "sq.favorite_teacher": "초등학교 때 가장 좋아했던 선생님의 이름은 무엇인가요?",
+    "sq.birth_city": "태어난 도시는 어디인가요?",
+    "sq.first_school": "첫 번째 학교의 이름은 무엇이었나요?",
+    "sq.mother_maiden": "어머니의 결혼 전 성(姓)은 무엇인가요?",
+    "sq.first_car": "첫 차의 차종은 무엇이었나요?",
+    "sq.childhood_friend": "어린 시절 가장 친한 친구의 이름은 무엇이었나요?",
+    "sq.first_job": "첫 직장은 어디였나요?",
+    "sq.favorite_book": "가장 좋아하는 책은 무엇인가요?"
   }
 }
