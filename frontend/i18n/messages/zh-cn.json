@@ -778,6 +778,33 @@
     "privacy": "隐私政策",
     "disclaimer": "免责声明"
   },
+  "friends": {
+    "title": "友情链接",
+    "subtitle": "与协会并肩的校内部门、技术社区与开源伙伴",
+    "countUnit": "个伙伴",
+    "groups": {
+      "campus": "校内部门与组织",
+      "community": "技术社区与开源伙伴"
+    },
+    "introTitle": "我们愿意与谁交换链接",
+    "intro": "这里收录与广东第二师范学院计算机协会长期协作的校内部门、技术社区与开源伙伴。我们只保留真实可访问、内容对同学有用的站点，名单由协会维护，随时接受增补与移除。",
+    "criteriaTitle": "收录标准",
+    "rules": [
+      "站点内容与计算机技术、校园服务或开源生态相关，且持续更新半年以上。",
+      "首页可直接访问，无强制登录、无恶意跳转，也不放弹窗广告。",
+      "已在贵站放置本站链接，或承诺审核通过后一周内添加。"
+    ],
+    "applyTitle": "申请友链",
+    "applyDesc": "把站点名称、网址、一句话简介和 logo（SVG 或 200KB 以内的 PNG）发到下方邮箱，主题写明「友链申请」。",
+    "applyCta": "发送申请邮件",
+    "empty": "暂无友链，名单整理中",
+    "groupHint": {
+      "campus": "校内部门、实验室与兄弟社团",
+      "community": "技术社区、开源项目与开发者组织"
+    },
+    "visit": "访问",
+    "note": "友链仅代表彼此认可，不代表本站对其内容的背书；失效或长期未更新的链接会被定期清理。"
+  },
   "terms": {
     "title": "使用条款",
     "subtitle": "访问或使用本网站即代表您同意以下条款",
@@ -1753,14 +1780,14 @@
       "siteGlobalSettings": "站点全局设置",
       "statsActivities": "活动总数",
       "statsRegistrations": "报名总数",
-    "metricWindow": "近 {days} 天",
-    "seriesRegistrations": "新增报名",
-    "seriesBugs": "新增反馈",
-    "seriesAudit": "后台操作",
-    "trendTitle": "数据趋势",
-    "regionTitle": "来源地区构成",
-    "updatedAt": "更新于",
-    "deltaVsPrev": "较上期",
+      "metricWindow": "近 {days} 天",
+      "seriesRegistrations": "新增报名",
+      "seriesBugs": "新增反馈",
+      "seriesAudit": "后台操作",
+      "trendTitle": "数据趋势",
+      "regionTitle": "来源地区构成",
+      "updatedAt": "更新于",
+      "deltaVsPrev": "较上期",
       "statsPending": "待审报名",
       "statsBugs": "未处理 Bug",
       "subtitle": "站点运营与待办一览，重要数据一屏掌握",

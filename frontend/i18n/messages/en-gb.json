@@ -778,6 +778,33 @@
     "privacy": "Privacy Policy",
     "disclaimer": "Disclaimer"
   },
+  "friends": {
+    "title": "Friend links",
+    "subtitle": "Campus departments, tech communities and open-source partners we work with",
+    "countUnit": "partners",
+    "groups": {
+      "campus": "Campus departments & organisations",
+      "community": "Tech communities & open-source partners"
+    },
+    "introTitle": "Who we link with",
+    "intro": "Here we list the campus departments, tech communities and open-source partners the Computer Association of Guangdong University of Education works with long term. We only keep sites that are genuinely reachable and useful to students; the list is maintained by the association and updated as needed.",
+    "criteriaTitle": "What we accept",
+    "rules": [
+      "The site covers computing, campus services or the open-source ecosystem, and has been updated for at least six months.",
+      "Its home page loads without a forced login, malicious redirects or pop-up ads.",
+      "You already link to us, or will add our link within a week of being listed."
+    ],
+    "applyTitle": "Request a link",
+    "applyDesc": "Email the site name, URL, a one-line description and a logo (SVG or PNG under 200 KB) to the address below, with “Friend link request” as the subject.",
+    "applyCta": "Send request by email",
+    "empty": "No links yet — the list is being put together",
+    "groupHint": {
+      "campus": "Departments, labs and fellow campus societies",
+      "community": "Tech communities, open-source projects and developer groups"
+    },
+    "visit": "Visit",
+    "note": "A link means mutual recognition, not an endorsement of the other site's content; dead or long-dormant links are cleared regularly."
+  },
   "terms": {
     "title": "Terms of Use",
     "subtitle": "By accessing or using this website, you agree to the following terms",
@@ -1753,14 +1780,14 @@
       "siteGlobalSettings": "Site Global Settings",
       "statsActivities": "Total Activities",
       "statsRegistrations": "Total Registrations",
-    "metricWindow": "Last {days} days",
-    "seriesRegistrations": "New sign-ups",
-    "seriesBugs": "New reports",
-    "seriesAudit": "Admin actions",
-    "trendTitle": "Trend",
-    "regionTitle": "Traffic by region",
-    "updatedAt": "Updated",
-    "deltaVsPrev": "vs previous period",
+      "metricWindow": "Last {days} days",
+      "seriesRegistrations": "New sign-ups",
+      "seriesBugs": "New reports",
+      "seriesAudit": "Admin actions",
+      "trendTitle": "Trend",
+      "regionTitle": "Traffic by region",
+      "updatedAt": "Updated",
+      "deltaVsPrev": "vs previous period",
       "statsPending": "Pending Reviews",
       "statsBugs": "Open Bugs",
       "subtitle": "Site activity and pending work at a glance",

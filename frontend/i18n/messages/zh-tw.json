@@ -778,6 +778,33 @@
     "privacy": "隱私政策",
     "disclaimer": "免責宣告"
   },
+  "friends": {
+    "title": "友站連結",
+    "subtitle": "與協會並肩的校內單位、技術社群與開源夥伴",
+    "countUnit": "個夥伴",
+    "groups": {
+      "campus": "校內單位與組織",
+      "community": "技術社群與開源夥伴"
+    },
+    "introTitle": "我們願意與誰交換連結",
+    "intro": "這裡收錄與廣東第二師範學院計算機協會長期合作的校內單位、技術社群與開源夥伴。我們只保留真實可造訪、內容對同學有用的網站，名單由協會維護，隨時接受新增與移除。",
+    "criteriaTitle": "收錄標準",
+    "rules": [
+      "網站內容與計算機技術、校園服務或開源生態相關，且持續更新半年以上。",
+      "首頁可直接開啟，沒有強制登入、惡意轉址，也不放彈出式廣告。",
+      "已在貴站放置本站連結，或承諾審核通過後一週內加入。"
+    ],
+    "applyTitle": "申請友站連結",
+    "applyDesc": "把網站名稱、網址、一句話簡介和標誌（SVG 或 200KB 以內的 PNG）寄到下方信箱，主旨寫明「友站連結申請」。",
+    "applyCta": "寄送申請信件",
+    "empty": "尚無友站連結，名單整理中",
+    "groupHint": {
+      "campus": "校內單位、實驗室與姊妹社團",
+      "community": "技術社群、開源專案與開發者組織"
+    },
+    "visit": "前往",
+    "note": "友站連結僅代表彼此認可，不代表本站對其內容的背書；失效或長期未更新的連結會被定期清理。"
+  },
   "terms": {
     "title": "使用條款",
     "subtitle": "訪問或使用本網站即代表您同意以下條款",
@@ -1753,14 +1780,14 @@
       "siteGlobalSettings": "站點全域性設定",
       "statsActivities": "活動總數",
       "statsRegistrations": "報名總數",
-    "metricWindow": "近 {days} 天",
-    "seriesRegistrations": "新增報名",
-    "seriesBugs": "新增回饋",
-    "seriesAudit": "後台操作",
-    "trendTitle": "資料趨勢",
-    "regionTitle": "來源地區構成",
-    "updatedAt": "更新於",
-    "deltaVsPrev": "較上期",
+      "metricWindow": "近 {days} 天",
+      "seriesRegistrations": "新增報名",
+      "seriesBugs": "新增回饋",
+      "seriesAudit": "後台操作",
+      "trendTitle": "資料趨勢",
+      "regionTitle": "來源地區構成",
+      "updatedAt": "更新於",
+      "deltaVsPrev": "較上期",
       "statsPending": "待審報名",
       "statsBugs": "未處理 Bug",
       "subtitle": "站點營運與待辦一覽，重要數據一屏掌握",

@@ -778,6 +778,33 @@
     "privacy": "Política de privacidad",
     "disclaimer": "Aviso legal"
   },
+  "friends": {
+    "title": "Enlaces amigos",
+    "subtitle": "Departamentos del campus, comunidades técnicas y socios de código abierto con quienes colaboramos",
+    "countUnit": "socios",
+    "groups": {
+      "campus": "Departamentos y organizaciones del campus",
+      "community": "Comunidades técnicas y socios de código abierto"
+    },
+    "introTitle": "Con quién intercambiamos enlaces",
+    "intro": "Aquí reunimos los departamentos del campus, comunidades técnicas y socios de código abierto con quienes la Asociación de Informática de la Universidad de Educación de Guangdong colabora a largo plazo. Solo mantenemos sitios realmente accesibles y útiles para el alumnado; la lista la mantiene la asociación y se actualiza cuando hace falta.",
+    "criteriaTitle": "Criterios de inclusión",
+    "rules": [
+      "El sitio trata de informática, servicios del campus o el ecosistema de código abierto, y lleva al menos seis meses actualizándose.",
+      "Su portada abre sin inicio de sesión obligatorio, sin redirecciones maliciosas ni anuncios emergentes.",
+      "Ya enlazas a nuestro sitio, o lo harás en la semana siguiente a la inclusión."
+    ],
+    "applyTitle": "Solicitar un enlace",
+    "applyDesc": "Envía el nombre del sitio, la URL, una descripción de una línea y el logo (SVG o PNG de menos de 200 KB) al correo de abajo, con «Solicitud de enlace amigo» en el asunto.",
+    "applyCta": "Enviar solicitud por correo",
+    "empty": "Aún no hay enlaces: la lista se está preparando",
+    "groupHint": {
+      "campus": "Departamentos, laboratorios y asociaciones hermanas",
+      "community": "Comunidades técnicas, proyectos de código abierto y colectivos de desarrolladores"
+    },
+    "visit": "Visitar",
+    "note": "Un enlace significa reconocimiento mutuo, no un aval del contenido del otro sitio; los enlaces caídos o inactivos se limpian con regularidad."
+  },
   "terms": {
     "title": "Términos de uso",
     "subtitle": "Al acceder o usar este sitio web aceptas los siguientes términos",

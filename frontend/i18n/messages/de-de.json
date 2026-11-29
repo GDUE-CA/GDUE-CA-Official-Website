@@ -778,6 +778,33 @@
     "privacy": "Datenschutzerklärung",
     "disclaimer": "Haftungsausschluss"
   },
+  "friends": {
+    "title": "Linkliste",
+    "subtitle": "Campus-Abteilungen, Tech-Communities und Open-Source-Partner, mit denen wir zusammenarbeiten",
+    "countUnit": "Partner",
+    "groups": {
+      "campus": "Abteilungen und Organisationen auf dem Campus",
+      "community": "Tech-Communities und Open-Source-Partner"
+    },
+    "introTitle": "Mit wem wir Links tauschen",
+    "intro": "Hier sammeln wir Campus-Abteilungen, Tech-Communities und Open-Source-Partner, mit denen der Informatikverein der Guangdong University of Education langfristig zusammenarbeitet. Wir behalten nur Seiten, die wirklich erreichbar sind und Studierenden weiterhelfen; die Liste pflegt der Verein und ergänzt oder entfernt sie laufend.",
+    "criteriaTitle": "Aufnahmekriterien",
+    "rules": [
+      "Die Seite behandelt Informatik, Campus-Dienste oder das Open-Source-Ökosystem und wird seit mindestens einem halben Jahr gepflegt.",
+      "Die Startseite ist ohne Anmeldung erreichbar, ohne bösartige Weiterleitungen und ohne Pop-up-Werbung.",
+      "Auf eurer Seite ist bereits ein Link zu uns gesetzt, oder ihr fügt ihn innerhalb einer Woche nach der Aufnahme hinzu."
+    ],
+    "applyTitle": "Link beantragen",
+    "applyDesc": "Schickt Seitenname, Adresse, eine kurze Beschreibung und das Logo (SVG oder PNG bis 200 KB) an die unten stehende Adresse und schreibt „Linkanfrage“ in den Betreff.",
+    "applyCta": "Anfrage per E-Mail senden",
+    "empty": "Noch keine Links – die Liste wird gerade überarbeitet",
+    "groupHint": {
+      "campus": "Abteilungen, Labore und befreundete Hochschulgruppen",
+      "community": "Tech-Communities, Open-Source-Projekte und Entwicklerorganisationen"
+    },
+    "visit": "Besuchen",
+    "note": "Ein Link bedeutet gegenseitige Anerkennung, keine Fürsprache für die Inhalte der anderen Seite; tote oder lange nicht aktualisierte Links räumen wir regelmäßig auf."
+  },
   "terms": {
     "title": "Nutzungsbedingungen",
     "subtitle": "Mit dem Zugriff auf oder der Nutzung dieser Website stimmst du den folgenden Bedingungen zu",

@@ -778,6 +778,33 @@
     "privacy": "Politique de confidentialité",
     "disclaimer": "Avertissement"
   },
+  "friends": {
+    "title": "Liens amis",
+    "subtitle": "Services du campus, communautés techniques et partenaires open source avec lesquels nous travaillons",
+    "countUnit": "partenaires",
+    "groups": {
+      "campus": "Services et organisations du campus",
+      "community": "Communautés techniques et partenaires open source"
+    },
+    "introTitle": "Avec qui nous échangeons des liens",
+    "intro": "Nous recensons ici les services du campus, communautés techniques et partenaires open source avec lesquels l'association informatique de l'université d'éducation du Guangdong collabore durablement. Nous ne gardons que des sites réellement accessibles et utiles aux étudiants ; la liste est tenue par l'association et mise à jour au fil de l'eau.",
+    "criteriaTitle": "Critères d'inscription",
+    "rules": [
+      "Le site traite d'informatique, de services du campus ou de l'écosystème open source, et il est mis à jour depuis au moins six mois.",
+      "Sa page d'accueil s'ouvre sans connexion obligatoire, sans redirection malveillante ni publicité surgissante.",
+      "Vous pointez déjà vers notre site, ou vous ajouterez notre lien dans la semaine suivant l'inscription."
+    ],
+    "applyTitle": "Demander un lien",
+    "applyDesc": "Envoyez le nom du site, l'URL, une description en une ligne et le logo (SVG ou PNG de moins de 200 Ko) à l'adresse ci-dessous, avec « Demande de lien ami » en objet.",
+    "applyCta": "Envoyer la demande par e-mail",
+    "empty": "Aucun lien pour l'instant — la liste est en cours de constitution",
+    "groupHint": {
+      "campus": "Services, laboratoires et associations sœurs",
+      "community": "Communautés techniques, projets open source et collectifs de développeurs"
+    },
+    "visit": "Visiter",
+    "note": "Un lien traduit une reconnaissance mutuelle, pas une caution du contenu de l'autre site ; les liens morts ou dormants sont retirés régulièrement."
+  },
   "terms": {
     "title": "Conditions d'utilisation",
     "subtitle": "En accédant à ce site ou en l'utilisant, vous acceptez les conditions suivantes",

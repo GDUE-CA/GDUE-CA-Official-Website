@@ -778,6 +778,33 @@
     "privacy": "Política de privacidade",
     "disclaimer": "Exclusão de responsabilidade"
   },
+  "friends": {
+    "title": "Ligações amigas",
+    "subtitle": "Departamentos do campus, comunidades técnicas e parceiros de código aberto com quem colaboramos",
+    "countUnit": "parceiros",
+    "groups": {
+      "campus": "Departamentos e organizações do campus",
+      "community": "Comunidades técnicas e parceiros de código aberto"
+    },
+    "introTitle": "Com quem trocamos ligações",
+    "intro": "Aqui reunimos os departamentos do campus, comunidades técnicas e parceiros de código aberto com quem a Associação de Informática da Universidade de Educação de Guangdong colabora a longo prazo. Só mantemos sítios realmente acessíveis e úteis para os estudantes; a lista é mantida pela associação e atualizada sempre que necessário.",
+    "criteriaTitle": "Critérios de inclusão",
+    "rules": [
+      "O sítio aborda informática, serviços do campus ou o ecossistema de código aberto, e é atualizado há pelo menos seis meses.",
+      "A página inicial abre sem início de sessão obrigatório, sem redirecionamentos maliciosos nem publicidade pop-up.",
+      "Já tem uma ligação para o nosso sítio, ou irá adicioná-la na semana seguinte à inclusão."
+    ],
+    "applyTitle": "Pedir uma ligação",
+    "applyDesc": "Envie o nome do sítio, o endereço, uma descrição de uma linha e o logótipo (SVG ou PNG com menos de 200 KB) para o e-mail abaixo, com «Pedido de ligação amiga» no assunto.",
+    "applyCta": "Enviar pedido por e-mail",
+    "empty": "Ainda não há ligações — a lista está a ser preparada",
+    "groupHint": {
+      "campus": "Departamentos, laboratórios e associações irmãs",
+      "community": "Comunidades técnicas, projetos de código aberto e grupos de programadores"
+    },
+    "visit": "Visitar",
+    "note": "Uma ligação significa reconhecimento mútuo, não um aval do conteúdo do outro sítio; as ligações inativas são limpas periodicamente."
+  },
   "terms": {
     "title": "Termos de utilização",
     "subtitle": "Ao aceder ou utilizar este site aceita os termos seguintes",

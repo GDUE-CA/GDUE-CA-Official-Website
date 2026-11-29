@@ -778,6 +778,33 @@
     "privacy": "Informativa sulla privacy",
     "disclaimer": "Esclusione di responsabilità"
   },
+  "friends": {
+    "title": "Link amici",
+    "subtitle": "Dipartimenti del campus, community tecniche e partner open source con cui collaboriamo",
+    "countUnit": "partner",
+    "groups": {
+      "campus": "Dipartimenti e organizzazioni del campus",
+      "community": "Community tecniche e partner open source"
+    },
+    "introTitle": "Con chi scambiamo i link",
+    "intro": "Qui raccogliamo i dipartimenti del campus, le community tecniche e i partner open source con cui l'Associazione Informatica dell'Università di Formazione del Guangdong collabora da anni. Teniamo solo siti davvero raggiungibili e utili agli studenti; l'elenco è curato dall'associazione e aggiornato quando serve.",
+    "criteriaTitle": "Criteri di inserimento",
+    "rules": [
+      "Il sito tratta di informatica, servizi del campus o ecosistema open source ed è aggiornato da almeno sei mesi.",
+      "La home si apre senza login obbligatorio, senza redirect malevoli e senza annunci pop-up.",
+      "Avete già un link al nostro sito, oppure lo aggiungerete entro una settimana dall'inserimento."
+    ],
+    "applyTitle": "Richiedi un link",
+    "applyDesc": "Invia nome del sito, URL, una descrizione di una riga e il logo (SVG o PNG sotto i 200 KB) all'indirizzo qui sotto, con «Richiesta di link amico» nell'oggetto.",
+    "applyCta": "Invia richiesta via e-mail",
+    "empty": "Nessun link per ora: l'elenco è in preparazione",
+    "groupHint": {
+      "campus": "Dipartimenti, laboratori e associazioni gemelle",
+      "community": "Community tecniche, progetti open source e collettivi di sviluppatori"
+    },
+    "visit": "Visita",
+    "note": "Un link significa riconoscimento reciproco, non un avallo dei contenuti dell'altro sito; i link morti o inattivi vengono rimossi periodicamente."
+  },
   "terms": {
     "title": "Termini di utilizzo",
     "subtitle": "Accedendo o utilizzando questo sito accetti i termini seguenti",
