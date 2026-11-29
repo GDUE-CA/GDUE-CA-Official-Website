@@ -755,6 +755,13 @@ nav button,
  * 预渲染即存在，根 layout 的 beforeInteractive 脚本按 sessionStorage 标记
  * 在首帧前加 data-entry="skip"，回访不会闪一次遮罩。
  * 纯 CSS 完成进入/退出，JS 只负责最终卸载，脚本失败也能自动散场。
+ *
+ * 时序（与 SiteEntryOverlay.tsx 的卸载定时一一对应，改一处要同步改另一处）：
+ *   0.12s logo / 0.36s eyebrow / 0.58s 站名 / 0.86s 时间问候
+ *   1.16s 进度线展开 → 1.24s 进度跑满（2.24s 满格）
+ *   2.24s–3.10s 满格停留，让人看清站名与问候
+ *   3.10s 开始散场 → 3.72s 淡完 → 3.80s 卸载
+ * 点击该层或按 Esc/Enter/空格会走 .site-entry--fast 提前散场。
  * ========================================================================== */
 .site-entry {
   position: fixed;
@@ -763,12 +770,13 @@ nav button,
   display: grid;
   place-items: center;
   overflow: hidden;
-  pointer-events: none;
+  /* 接收点击以便"点一下就进站"，代价是这 3.8s 内不吃穿透事件 */
+  pointer-events: auto;
   background:
     radial-gradient(900px 520px at 50% 34%, hsl(var(--primary) / 0.16), transparent 65%),
     radial-gradient(700px 420px at 78% 78%, hsl(var(--accent-3) / 0.10), transparent 68%),
     hsl(var(--background));
-  animation: site-entry-out 420ms cubic-bezier(0.4, 0, 0.2, 1) 1350ms forwards;
+  animation: site-entry-out 620ms cubic-bezier(0.4, 0, 0.2, 1) 3100ms forwards;
 }
 html[data-entry="skip"] .site-entry,
 .site-entry[data-skip="true"] {
@@ -781,8 +789,8 @@ html[data-entry="skip"] .site-entry,
     linear-gradient(180deg, hsl(0 0% 100% / 0.06), transparent 42%),
     radial-gradient(60% 46% at 50% 50%, hsl(var(--primary) / 0.06), transparent 70%);
   animation:
-    site-entry-veil 420ms cubic-bezier(0.22, 1, 0.36, 1) both,
-    site-entry-veil-out 420ms cubic-bezier(0.4, 0, 0.2, 1) 1350ms forwards;
+    site-entry-veil 620ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    site-entry-veil-out 620ms cubic-bezier(0.4, 0, 0.2, 1) 3100ms forwards;
 }
 .site-entry__content {
   position: relative;
@@ -793,8 +801,8 @@ html[data-entry="skip"] .site-entry,
   padding: 2rem 1.5rem;
   text-align: center;
   animation:
-    site-entry-content-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both,
-    site-entry-content-out 360ms cubic-bezier(0.4, 0, 0.2, 1) 1410ms forwards;
+    site-entry-content-in 620ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    site-entry-content-out 520ms cubic-bezier(0.4, 0, 0.2, 1) 3100ms forwards;
 }
 .site-entry__logo {
   position: relative;
@@ -813,7 +821,7 @@ html[data-entry="skip"] .site-entry,
   font-size: 1.2rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  animation: site-entry-logo 320ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both;
+  animation: site-entry-logo 460ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
 }
 .site-entry__logo::after {
   content: "";
@@ -829,7 +837,7 @@ html[data-entry="skip"] .site-entry,
   font-weight: 600;
   letter-spacing: 0.26em;
   text-transform: uppercase;
-  animation: site-entry-rise 300ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
+  animation: site-entry-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) 360ms both;
 }
 .site-entry__title {
   margin-top: 0.55rem;
@@ -837,14 +845,14 @@ html[data-entry="skip"] .site-entry,
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.15;
-  animation: site-entry-title 400ms cubic-bezier(0.22, 1, 0.36, 1) 440ms both;
+  animation: site-entry-title 560ms cubic-bezier(0.22, 1, 0.36, 1) 580ms both;
 }
 .site-entry__greeting {
   margin-top: 0.75rem;
   color: hsl(var(--muted-foreground));
   font-size: 0.78rem;
   letter-spacing: 0.08em;
-  animation: site-entry-rise 340ms cubic-bezier(0.22, 1, 0.36, 1) 660ms both;
+  animation: site-entry-rise 470ms cubic-bezier(0.22, 1, 0.36, 1) 860ms both;
 }
 .site-entry__track {
   position: relative;
@@ -855,7 +863,7 @@ html[data-entry="skip"] .site-entry,
   border-radius: 999px;
   background: hsl(var(--foreground) / 0.10);
   /* 从中心向两侧展开，接住 Kirameku 那条装饰线的观感 */
-  animation: site-entry-track 520ms cubic-bezier(0.22, 1, 0.36, 1) 900ms both;
+  animation: site-entry-track 620ms cubic-bezier(0.22, 1, 0.36, 1) 1160ms both;
 }
 .site-entry__track::after {
   content: "";
@@ -863,14 +871,14 @@ html[data-entry="skip"] .site-entry,
   inset: 0;
   transform-origin: left center;
   background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--accent-3)) 58%, hsl(var(--accent-2)));
-  /* 展开完成后立刻跑满，正好在 1350ms 整层散场前跑完 */
-  animation: site-entry-progress 520ms cubic-bezier(0.4, 0, 0.2, 1) 940ms both;
+  /* 展开后先冲一段再收尾，2.24s 满格，留到 3.10s 散场 */
+  animation: site-entry-progress 1000ms cubic-bezier(0.2, 0.9, 0.2, 1) 1240ms both;
 }
 .site-entry__dots {
   display: inline-flex;
   gap: 0.4rem;
   margin-top: 1.15rem;
-  animation: site-entry-rise 340ms cubic-bezier(0.22, 1, 0.36, 1) 1000ms both;
+  animation: site-entry-rise 440ms cubic-bezier(0.22, 1, 0.36, 1) 1320ms both;
 }
 .site-entry__dots span {
   width: 5px;
@@ -924,13 +932,23 @@ html[data-entry="skip"] .site-entry,
   22% { opacity: 1; }
   100% { width: min(13rem, 58vw); opacity: 1; }
 }
+/* 先快后慢：中段冲到 86%，最后一段收窄，满格时看着像"到位"而不是滑停 */
 @keyframes site-entry-progress {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
+  0% { transform: scaleX(0); }
+  70% { transform: scaleX(0.86); }
+  100% { transform: scaleX(1); }
 }
 @keyframes site-entry-dot {
   0%, 100% { opacity: 0.3; transform: translateY(0); }
   50% { opacity: 1; transform: translateY(-2px); }
+}
+
+/* 点击或按键跳过：整层（含内部内容）立刻走一次短淡出，
+   不打断愿意看完的人，也不让手快的人干等 3.8 秒 */
+.site-entry--fast,
+.site-entry--fast .site-entry__veil,
+.site-entry--fast .site-entry__content {
+  animation: site-entry-out 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 /* 主题切换：整页快照交叉淡入，替代颜色硬跳 */
