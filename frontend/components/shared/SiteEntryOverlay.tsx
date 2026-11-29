@@ -10,8 +10,10 @@
  *   而是 logo → eyebrow → 站名 → 时间问候 → 进度线依次登场，
  *   每一段都在推进，所以整段 3 秒看着不空。
  * - 时间轴（与 globals.css 的 animation-delay 一一对应，改一处要同步改另一处）：
- *     0.16s logo / 0.50s eyebrow / 0.80s 站名 / 1.20s 时间问候
- *     1.65s 进度线展开并跑到满 → 2.40s 开始散场 → 3.00s 淡完
+ *     0.10s logo / 0.26s eyebrow / 0.44s 站名 / 0.66s 时间问候
+ *     0.90s 进度线展开并跑到满 → 1.35s 开始散场 → 1.77s 淡完
+ * - 全程压到 1.3s 左右：原来 3s 的全程会在首屏盖住页面，用户体感就是"刚进来卡住"，
+ *   首访仪式感保留，但不再让遮罩挡住首屏交互。
  * - 视觉走 sky 主色：品牌方块、站点名、三色呼吸点。
  * - 动画由 CSS 完成，JS 仅负责最终卸载，脚本抛错也能自动散场。
  * - 系统开启「减少动态效果」时由 CSS 直接隐藏。
@@ -57,9 +59,9 @@ export function SiteEntryOverlay() {
       return;
     }
 
-    // 遮罩在 2400ms 开始淡出、3000ms 淡完；这里留到 3150ms 再卸载，
+    // 遮罩在 1350ms 开始淡出、1770ms 淡完；这里留到 1900ms 再卸载，
     // 一是避免提前截断退出动画，二是让这段时间继续兜住首屏加载
-    const timer = window.setTimeout(() => setMounted(false), 3150);
+    const timer = window.setTimeout(() => setMounted(false), 1900);
     return () => window.clearTimeout(timer);
   }, []);
 

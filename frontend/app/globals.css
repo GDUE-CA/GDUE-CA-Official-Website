@@ -64,7 +64,8 @@
   --glass-border-soft: 204 50% 25% / 0.09;
   --glass-shadow: 0 1px 0 hsl(0 0% 100% / 0.65) inset, 0 22px 55px -30px hsl(204 55% 25% / 0.30);
   --glass-shadow-hover: 0 1px 0 hsl(0 0% 100% / 0.8) inset, 0 30px 70px -34px hsl(204 55% 22% / 0.38);
-  --glass-blur: 24px;
+  /* 24px 的高斯采样在集显/低分辨率下每帧都吃满带宽，13px 观感几乎一致但成本约减半 */
+  --glass-blur: 13px;
   --radius-card: 22px;
   --radius-panel: 28px;
   /* 上游四色融合：sky 为绝对主色，violet / ice / cyan 只做低剂量点缀。
@@ -503,30 +504,47 @@ nav button,
 }
 .site-ambient__blob {
   position: absolute;
-  width: min(46vw, 620px);
+  /* 半径比原来的纯色圆放大一档，用来补偿取消 blur 后边缘向内收掉的观感 */
+  width: min(58vw, 780px);
   aspect-ratio: 1;
   border-radius: 50%;
-  filter: blur(90px);
   opacity: 0.34;
-  will-change: transform;
+  /* 这里原来有 filter: blur(90px) + will-change: transform：
+     90px 高斯在 620px 圆上每帧都要重新栅格化，will-change 还让它常驻一个大合成层，
+     是滚动和首屏卡顿的主要来源。软边改由各变体的 radial-gradient 直接画，成本接近免费 */
 }
 .site-ambient__blob--a {
   top: -18%;
   left: -8%;
-  background: hsl(var(--ambient-1) / 0.42);
+  background: radial-gradient(
+    circle at 50% 50%,
+    hsl(var(--ambient-1) / 0.42) 0%,
+    hsl(var(--ambient-1) / 0.42) 32%,
+    hsl(var(--ambient-1) / 0) 72%
+  );
   animation: ambient-drift-a 22s var(--ease-out) infinite alternate;
 }
 .site-ambient__blob--b {
   top: -10%;
   right: -10%;
-  background: hsl(var(--ambient-2) / 0.32);
+  background: radial-gradient(
+    circle at 50% 50%,
+    hsl(var(--ambient-2) / 0.32) 0%,
+    hsl(var(--ambient-2) / 0.32) 32%,
+    hsl(var(--ambient-2) / 0) 72%
+  );
   animation: ambient-drift-b 26s var(--ease-out) infinite alternate;
 }
 .site-ambient__blob--c {
   bottom: -30%;
   left: 38%;
-  width: min(38vw, 520px);
-  background: hsl(var(--ambient-3) / 0.18);
+  width: min(48vw, 660px);
+  background: radial-gradient(
+    circle at 50% 50%,
+    hsl(var(--ambient-3) / 0.18) 0%,
+    hsl(var(--ambient-3) / 0.18) 30%,
+    hsl(var(--ambient-3) / 0) 70%
+  );
   animation: ambient-drift-c 30s var(--ease-out) infinite alternate;
 }
 .site-ambient__grid {
@@ -541,17 +559,18 @@ nav button,
 }
 .dark .site-ambient__grid { opacity: 0.35; }
 
+/* 只动 transform / opacity，纯合成属性，不触发重栅格化 */
 @keyframes ambient-drift-a {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(6vw, 3vh, 0) scale(1.12); }
+  from { transform: translate3d(0, 0, 0); opacity: 0.30; }
+  to { transform: translate3d(6vw, 3vh, 0); opacity: 0.40; }
 }
 @keyframes ambient-drift-b {
-  from { transform: translate3d(0, 0, 0) scale(1.05); }
-  to { transform: translate3d(-5vw, 4vh, 0) scale(0.95); }
+  from { transform: translate3d(0, 0, 0); opacity: 0.34; }
+  to { transform: translate3d(-5vw, 4vh, 0); opacity: 0.44; }
 }
 @keyframes ambient-drift-c {
-  from { transform: translate3d(-3vw, 0, 0) scale(1); }
-  to { transform: translate3d(4vw, -4vh, 0) scale(1.08); }
+  from { transform: translate3d(-3vw, 0, 0); opacity: 0.30; }
+  to { transform: translate3d(4vw, -4vh, 0); opacity: 0.38; }
 }
 
 /* 玻璃面板：全站唯一的「卡片材质」 */
@@ -749,7 +768,7 @@ nav button,
     radial-gradient(900px 520px at 50% 34%, hsl(var(--primary) / 0.16), transparent 65%),
     radial-gradient(700px 420px at 78% 78%, hsl(var(--accent-3) / 0.10), transparent 68%),
     hsl(var(--background));
-  animation: site-entry-out 600ms cubic-bezier(0.4, 0, 0.2, 1) 2400ms forwards;
+  animation: site-entry-out 420ms cubic-bezier(0.4, 0, 0.2, 1) 1350ms forwards;
 }
 html[data-entry="skip"] .site-entry,
 .site-entry[data-skip="true"] {
@@ -762,8 +781,8 @@ html[data-entry="skip"] .site-entry,
     linear-gradient(180deg, hsl(0 0% 100% / 0.06), transparent 42%),
     radial-gradient(60% 46% at 50% 50%, hsl(var(--primary) / 0.06), transparent 70%);
   animation:
-    site-entry-veil 620ms cubic-bezier(0.22, 1, 0.36, 1) both,
-    site-entry-veil-out 600ms cubic-bezier(0.4, 0, 0.2, 1) 2400ms forwards;
+    site-entry-veil 420ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    site-entry-veil-out 420ms cubic-bezier(0.4, 0, 0.2, 1) 1350ms forwards;
 }
 .site-entry__content {
   position: relative;
@@ -774,8 +793,8 @@ html[data-entry="skip"] .site-entry,
   padding: 2rem 1.5rem;
   text-align: center;
   animation:
-    site-entry-content-in 700ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both,
-    site-entry-content-out 440ms cubic-bezier(0.4, 0, 0.2, 1) 2460ms forwards;
+    site-entry-content-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both,
+    site-entry-content-out 360ms cubic-bezier(0.4, 0, 0.2, 1) 1410ms forwards;
 }
 .site-entry__logo {
   position: relative;
@@ -794,7 +813,7 @@ html[data-entry="skip"] .site-entry,
   font-size: 1.2rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  animation: site-entry-logo 420ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
+  animation: site-entry-logo 320ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both;
 }
 .site-entry__logo::after {
   content: "";
@@ -810,7 +829,7 @@ html[data-entry="skip"] .site-entry,
   font-weight: 600;
   letter-spacing: 0.26em;
   text-transform: uppercase;
-  animation: site-entry-rise 380ms cubic-bezier(0.22, 1, 0.36, 1) 500ms both;
+  animation: site-entry-rise 300ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
 }
 .site-entry__title {
   margin-top: 0.55rem;
@@ -818,14 +837,14 @@ html[data-entry="skip"] .site-entry,
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.15;
-  animation: site-entry-title 460ms cubic-bezier(0.22, 1, 0.36, 1) 800ms both;
+  animation: site-entry-title 400ms cubic-bezier(0.22, 1, 0.36, 1) 440ms both;
 }
 .site-entry__greeting {
   margin-top: 0.75rem;
   color: hsl(var(--muted-foreground));
   font-size: 0.78rem;
   letter-spacing: 0.08em;
-  animation: site-entry-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) 1200ms both;
+  animation: site-entry-rise 340ms cubic-bezier(0.22, 1, 0.36, 1) 660ms both;
 }
 .site-entry__track {
   position: relative;
@@ -836,7 +855,7 @@ html[data-entry="skip"] .site-entry,
   border-radius: 999px;
   background: hsl(var(--foreground) / 0.10);
   /* 从中心向两侧展开，接住 Kirameku 那条装饰线的观感 */
-  animation: site-entry-track 700ms cubic-bezier(0.22, 1, 0.36, 1) 1650ms both;
+  animation: site-entry-track 520ms cubic-bezier(0.22, 1, 0.36, 1) 900ms both;
 }
 .site-entry__track::after {
   content: "";
@@ -844,14 +863,14 @@ html[data-entry="skip"] .site-entry,
   inset: 0;
   transform-origin: left center;
   background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--accent-3)) 58%, hsl(var(--accent-2)));
-  /* 展开完成后立刻跑满，正好在 2400ms 整层散场前跑完 */
-  animation: site-entry-progress 700ms cubic-bezier(0.4, 0, 0.2, 1) 1700ms both;
+  /* 展开完成后立刻跑满，正好在 1350ms 整层散场前跑完 */
+  animation: site-entry-progress 520ms cubic-bezier(0.4, 0, 0.2, 1) 940ms both;
 }
 .site-entry__dots {
   display: inline-flex;
   gap: 0.4rem;
   margin-top: 1.15rem;
-  animation: site-entry-rise 400ms cubic-bezier(0.22, 1, 0.36, 1) 1750ms both;
+  animation: site-entry-rise 340ms cubic-bezier(0.22, 1, 0.36, 1) 1000ms both;
 }
 .site-entry__dots span {
   width: 5px;

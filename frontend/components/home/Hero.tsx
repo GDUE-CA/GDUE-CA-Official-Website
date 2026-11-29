@@ -163,7 +163,7 @@ export function Hero({ hero }: { hero: HeroPublic }) {
                   <span className="absolute left-[16%] top-[22%] h-2.5 w-2.5 rounded-full bg-sky-400 shadow-[0_0_0_4px_hsl(199_94%_48%_/_0.16)]" />
                   <span className="absolute right-[15%] top-[28%] h-2 w-2 rounded-full bg-accent-3 shadow-[0_0_0_3px_hsl(var(--accent-3)/0.14)]" />
                   <span className="absolute bottom-[18%] right-[24%] h-1.5 w-1.5 rounded-full bg-accent-2/80" />
-                  <span className="absolute bottom-3 left-3 rounded-full border border-white/40 bg-white/55 px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] text-foreground/70 backdrop-blur-md dark:border-white/15 dark:bg-white/10">
+                  <span className="absolute bottom-3 left-3 rounded-full border border-white/40 bg-white/55 px-2.5 py-1 font-mono text-[10px] tracking-[0.08em] text-foreground/70 dark:border-white/15 dark:bg-white/10">
                     {brand.short_name || "GDUECA"}
                   </span>
                 </div>
@@ -183,7 +183,7 @@ export function Hero({ hero }: { hero: HeroPublic }) {
                       return (
                         <div
                           key={`${stat.label ?? ""}-${i}`}
-                          className="rounded-2xl border border-white/35 bg-white/38 px-3.5 py-3 backdrop-blur-md dark:border-white/10 dark:bg-white/6"
+                          className="rounded-2xl border border-white/35 bg-white/38 px-3.5 py-3 dark:border-white/10 dark:bg-white/6"
                         >
                           {isNumeric ? (
                             <CountUp
