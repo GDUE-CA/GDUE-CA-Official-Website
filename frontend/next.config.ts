@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -24,6 +25,37 @@ function localInterfaceHosts(): string[] {
       for (const net of list ?? []) {
         if (!net.internal) hosts.push(net.address);
       }
+    }
+    return hosts;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 本机 Tailscale 地址（100.x + MagicDNS 域名 + 同 tailnet 的 *.ts.net 通配）。
+ * Windows 上 100.64.0.0/10 这一段不一定会出现在 os.networkInterfaces()
+ * （网卡常只报 APIPA 169.254.x 与 fe80），但 dev 联调常用它从手机/外网回连，
+ * 所以单独问一次 tailscaled；没装、未登录、命令超时都只是返回空数组。
+ */
+function tailscaleHosts(): string[] {
+  if (process.env.NODE_ENV === "production") return [];
+  try {
+    const raw = execFileSync("tailscale", ["status", "--json"], {
+      timeout: 2500,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    const data = JSON.parse(raw) as {
+      TailscaleIPs?: string[];
+      Self?: { DNSName?: string };
+    };
+    const hosts = [...(data.TailscaleIPs ?? [])];
+    const dns = (data.Self?.DNSName ?? "").replace(/\.$/, "");
+    if (dns) {
+      hosts.push(dns);
+      const suffix = dns.split(".").slice(1).join(".");
+      if (suffix) hosts.push(`*.${suffix}`);
     }
     return hosts;
   } catch {
@@ -111,6 +143,7 @@ const nextConfig: NextConfig = {
     "127.0.0.1",
     "localhost",
     ...localInterfaceHosts(),
+    ...tailscaleHosts(),
     ...(process.env.DEV_ALLOWED_ORIGINS?.split(",")
       .map((s) => s.trim())
       .filter(Boolean) ?? []),
