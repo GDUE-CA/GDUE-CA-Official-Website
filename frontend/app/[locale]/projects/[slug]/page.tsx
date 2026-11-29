@@ -5,6 +5,7 @@ import ArrowLeft from "@/assets/icons/navigation/arrow-left.svg";
 import Github from "@/assets/icons/brand/github.svg";
 import ExternalLink from "@/assets/icons/navigation/external-link.svg";
 import { getDictionary } from "@/i18n/dictionary";
+import { OptimizedImg } from "@/components/shared/OptimizedImg";
 import { getPublicProject } from "@/lib/api/projects";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -102,13 +103,13 @@ export default async function ProjectDetailPage({
             {project.screenshots.map((screenshot, i) => (
               <div
                 key={i}
-                className="aspect-video rounded-lg overflow-hidden border border-border bg-muted"
+                className="relative aspect-video rounded-lg overflow-hidden border border-border bg-muted"
               >
-                <img
+                <OptimizedImg
                   src={screenshot}
                   alt={`${project.title} screenshot ${i + 1}`}
-                  className="w-full h-full object-cover"
-                  loading="lazy"
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  className="object-cover"
                 />
               </div>
             ))}

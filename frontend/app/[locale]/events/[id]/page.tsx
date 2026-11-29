@@ -6,6 +6,7 @@ import CalendarDays from "@/assets/icons/status/calendar-days.svg";
 import Clock from "@/assets/icons/status/clock.svg";
 import Users from "@/assets/icons/user/users.svg";
 import { getDictionary } from "@/i18n/dictionary";
+import { OptimizedImg } from "@/components/shared/OptimizedImg";
 import { fetchActivityById } from "@/lib/api/activities";
 import { listPublicActivityCategories } from "@/lib/api/activity-categories";
 import { Badge } from "@/components/ui/badge";
@@ -70,11 +71,13 @@ export default async function EventDetailPage({
 
       {/* 封面图 */}
       {activity.cover_url && (
-        <div className="mb-8 aspect-video rounded-xl overflow-hidden border border-border bg-muted">
-          <img
+        <div className="relative mb-8 aspect-video rounded-xl overflow-hidden border border-border bg-muted">
+          <OptimizedImg
             src={activity.cover_url}
             alt={activity.title}
-            className="w-full h-full object-cover"
+            sizes="(max-width: 768px) 100vw, 768px"
+            priority
+            className="object-cover"
           />
         </div>
       )}

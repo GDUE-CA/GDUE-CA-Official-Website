@@ -33,6 +33,7 @@ import ClipboardList from "@/assets/icons/action/clipboard-list.svg";
 import { useI18n } from "@/i18n/provider";
 import { useLocalizedPath } from "@/lib/navigation";
 import { BadgeList } from "@/components/user/BadgeChip";
+import { OptimizedImg } from "@/components/shared/OptimizedImg";
 import { ReportDialog } from "@/components/user/ReportDialog";
 import { Button } from "@/components/ui/button";
 import { API_BASE_URL, ApiError } from "@/lib/api/client";
@@ -207,12 +208,15 @@ export default function UserProfilePage() {
   return (
     <div className="min-h-screen bg-muted/10">
       {/* 1. 顶部全屏宽度 Banner 封面（图 / 自定义纯色 / 系统默认） */}
-      <div className="w-full h-40 sm:h-56 overflow-hidden">
+      <div className="relative w-full h-40 sm:h-56 overflow-hidden">
         {bannerUrl ? (
-          <img
+          <OptimizedImg
             src={bannerUrl}
             alt=""
-            className="h-full w-full object-cover"
+            sizes="100vw"
+            priority
+            decorative
+            className="object-cover"
           />
         ) : (
           <div
@@ -239,6 +243,8 @@ export default function UserProfilePage() {
                 src={avatarUrl}
                 alt={profile.display_name}
                 className="h-20 w-20 sm:h-24 sm:w-24 rounded-full object-cover bg-secondary ring-4 ring-background"
+                decoding="async"
+                fetchPriority="high"
               />
             ) : (
               <UserCircle className="h-20 w-20 sm:h-24 sm:w-24 text-muted-foreground ring-4 ring-background rounded-full bg-muted" />
