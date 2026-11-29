@@ -87,7 +87,7 @@ class ChatRequest(BaseModel):
     pet_id: int
     conversation_id: int | None = None
     content: str = Field(default="", max_length=4000)
-    images: list[PetImageIn] = Field(default_factory=list, max_length=4)
+    images: list[PetImageIn] = Field(default_factory=list, max_length=8)
     force: bool = False
     confirm_contacts: bool = False
     pathname: str | None = Field(default=None, max_length=512)

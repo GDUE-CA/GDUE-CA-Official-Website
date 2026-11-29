@@ -61,7 +61,7 @@ from app.schemas.pet import (
     PetOut,
     PetUpdate,
 )
-from app.services.pet_gateway import GatewayError, estimate_tokens, gateway
+from app.services.pet_gateway import GatewayError, GatewayUsage, estimate_tokens, gateway
 from app.services.pet_safety import (
     anger_increment,
     classify,
@@ -325,6 +325,80 @@ PUBLIC_PAGES = [
     {"title": "个人中心", "path": "/account", "keywords": "个人中心 资料 设备 安全"},
     {"title": "设置", "path": "/setting", "keywords": "设置 主题 语言 显示"},
 ]
+
+# 模型可调用的站内工具。只暴露公开页面、公告、活动和用户自己的设置，
+# 不提供任何管理后台能力。
+CHAT_TOOLS: list[dict[str, Any]] = [
+    {
+        "type": "function",
+        "function": {
+            "name": "search_site",
+            "description": "在社团官网里查公告、活动或页面入口；需要站内事实时先调用它，不要凭空猜。",
+            "parameters": {
+                "type": "object",
+                "properties": {"query": {"type": "string", "description": "要查的关键词，例如 公告、招新、活动、通讯录、设置"}},
+                "required": ["query"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_announcements",
+            "description": "读取最近启用的公开公告，返回标题和站内链接。",
+            "parameters": {
+                "type": "object",
+                "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 6, "default": 3}},
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_activities",
+            "description": "读取近期已发布的活动，返回标题、时间和站内链接。",
+            "parameters": {
+                "type": "object",
+                "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 6, "default": 3}},
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "ask_user",
+            "description": "当用户的话有歧义、或需要用户在几个方向里选一个时，用这个工具提问；不要自己替用户选。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "question": {"type": "string", "description": "一句简短问题"},
+                    "options": {
+                        "type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 4,
+                        "description": "2-4 个可直接点击的答案",
+                    },
+                },
+                "required": ["question", "options"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "confirm_open_page",
+            "description": "准备打开一个站内页面时，先让用户确认；只能打开公开页面或用户设置，不能打开 /admin。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "站内路径，例如 /announcements"},
+                    "label": {"type": "string", "description": "按钮上的短文案，例如 打开公告"},
+                },
+                "required": ["path", "label"],
+            },
+        },
+    },
+]
+
+_CHAT_TOOL_PATHS = {p["path"] for p in PUBLIC_PAGES if not p["path"].startswith(("/auth", "/admin"))} | {"/setting/display"}
 
 MCP_TOOLS = [
     {
@@ -632,6 +706,88 @@ async def _site_context(db, text: str) -> str:
     return "\n".join(parts)
 
 
+async def _run_chat_tool(db, name: str, args: dict) -> dict:
+    """执行模型选的站内工具。
+
+    `ask_user` / `confirm_open_page` 会返回 `ui`，调用方应立刻结束这一轮，
+    把问题交给前端渲染，而不是继续让模型猜答案。
+    """
+    if name == "search_site":
+        query = str(args.get("query") or "").strip()[:80]
+        if not query:
+            return {"content": "query 不能为空"}
+        pages = [p for p in PUBLIC_PAGES if query in p["title"] or any(k in query for k in p["keywords"].split())][:5]
+        anns = list((await db.execute(
+            select(Announcement).where(Announcement.enabled.is_(True), Announcement.title.contains(query))
+            .order_by(Announcement.created_at.desc()).limit(3)
+        )).scalars())
+        acts = list((await db.execute(
+            select(Activity).where(Activity.status == "published", Activity.is_deleted.is_(False),
+                                  Activity.title.contains(query)).limit(3)
+        )).scalars())
+        return {"content": json.dumps({
+            "pages": pages,
+            "announcements": [{"title": a.title, "link": a.link or "/announcements"} for a in anns],
+            "activities": [{"title": a.title, "link": "/events"} for a in acts],
+        }, ensure_ascii=False)}
+
+    if name == "list_announcements":
+        try:
+            limit = int(args.get("limit", 3))
+        except (TypeError, ValueError):
+            limit = 3
+        limit = min(6, max(1, limit))
+        rows = list((await db.execute(
+            select(Announcement).where(Announcement.enabled.is_(True))
+            .order_by(Announcement.priority.desc(), Announcement.created_at.desc()).limit(limit)
+        )).scalars())
+        return {"content": json.dumps([
+            {"title": r.title, "link": r.link or "/announcements", "category": r.category}
+            for r in rows
+        ], ensure_ascii=False)}
+
+    if name == "list_activities":
+        try:
+            limit = int(args.get("limit", 3))
+        except (TypeError, ValueError):
+            limit = 3
+        limit = min(6, max(1, limit))
+        rows = list((await db.execute(
+            select(Activity).where(Activity.status == "published", Activity.is_deleted.is_(False))
+            .order_by(Activity.start_at.desc()).limit(limit)
+        )).scalars())
+        return {"content": json.dumps([
+            {"title": r.title, "start_at": r.start_at.isoformat() if r.start_at else None, "link": "/events"}
+            for r in rows
+        ], ensure_ascii=False)}
+
+    if name == "ask_user":
+        question = str(args.get("question") or "").strip()[:160]
+        raw = args.get("options") or []
+        options = [str(item).strip()[:40] for item in raw if str(item).strip()][:4]
+        if not question or len(options) < 2:
+            return {"content": "ask_user 需要 question 和 2-4 个 options"}
+        return {
+            "content": "问题已经展示给用户，等用户选择后再继续。",
+            "ui": {"type": "ask", "question": question, "options": options},
+        }
+
+    if name == "confirm_open_page":
+        path = str(args.get("path") or "").strip()
+        label = str(args.get("label") or "打开页面").strip()[:24]
+        if path not in _CHAT_TOOL_PATHS or path.startswith("/admin"):
+            return {
+                "content": "只能打开公开页面或用户设置，管理后台不向桌宠开放。",
+                "final": "这个页面我不能打开。想逛站内公告、活动或你自己的设置，我可以带你去。",
+            }
+        return {
+            "content": f"已让用户确认是否打开 {path}。",
+            "ui": {"type": "confirm", "question": f"要{label}吗？", "label": label, "path": path},
+        }
+
+    return {"content": f"未知工具：{name}"}
+
+
 def _system_prompt(
     pet: PetInstance, nickname: str | None = None, persona: str | None = None,
     figure: str | None = None,
@@ -649,6 +805,9 @@ def _system_prompt(
         "回答要短，1-3 句话，语气像坐在网页角落的小伙伴；不要编造站内事实，不确定就说不知道。"
         "你看不到后台、看不到其他用户的数据，也不能承诺替用户执行报名、登录、支付等操作。"
         "管理后台 /admin 只对管理员开放，你不能打开、读取或操作后台；用户自己的设置页可以引导对方去改形象、装扮、声音等个人设置。"
+        "你可以使用站内工具：问公告/活动先用 list_announcements 或 list_activities；找页面入口用 search_site。"
+        "只有需要用户在几个方向里做选择时才调用 ask_user，并给 2-4 个短选项；"
+        "准备打开站内页面时先调用 confirm_open_page 让用户确认，不能打开 /admin。"
         "遇到明显超出站点范围的话题，就温和地说「这个我不太好聊，换个轻松点的吧」。"
         f"当前角色设定：{profile['tagline']}。{profile['prompt']}"
         + persona_line
@@ -1214,26 +1373,36 @@ async def chat(
     ]
     tools = (["site"] if context else []) + (["image"] if payload.images else [])
 
+    # 模型驱动的站内工具循环：最多 3 轮，工具结果回填后再生成最终回答。
+    # 在这里先跑完，再统一落库并流式回放文本，避免工具调用中途留下半句话。
+    try:
+        text, usage, mock, executed, ui = await _generate_with_tools(
+            db, messages, pet_cfg, payload, user_text,
+        )
+    except GatewayError:
+        text = "我刚刚走神了。你再说一遍，我认真听。"
+        usage = GatewayUsage()
+        mock = False
+        executed = []
+        ui = None
+    tool_labels: list[str] = []
+    for name in executed:
+        label = "site" if name in {"search_site", "list_announcements", "list_activities"} else name
+        if label not in tool_labels:
+            tool_labels.append(label)
+    if context and "site" not in tool_labels:
+        tool_labels.insert(0, "site")
+    if payload.images and "image" not in tool_labels:
+        tool_labels.append("image")
+    tools = tool_labels
+
     if stream:
         return StreamingResponse(
-            _chat_stream(db, conv, pet, uid, messages, quota_row, payload, user_text, tools),
+            _chat_stream(db, conv, pet, uid, quota_row, payload, text, usage, mock, tools, ui),
             media_type="text/event-stream",
         )
 
     # 非流式：给不支持 SSE 的客户端 / 前端降级用
-    try:
-        text, usage, mock = await gateway.complete(
-            messages,
-            fallback_name=_figure_profile(payload.figure)["name"],
-            page_title=payload.page_title,
-            user_text=user_text,
-            model=pet_cfg.get("model_name") or None,
-            base_url=pet_cfg.get("model_base_url") or None,
-        )
-    except GatewayError:
-        text = "我刚刚走神了。你再说一遍，我认真听。"
-        usage = None
-        mock = False
     tokens = usage.estimated if usage else estimate_tokens(text)
     assistant = await _add_message(db, conv, uid, "assistant", text, tokens=tokens,
                                     safety="forced" if payload.force else "ok")
@@ -1246,6 +1415,8 @@ async def chat(
         "reply": text,
         "message_id": assistant.id,
         "tools": tools,
+        "ask": (ui or {}).get("type") == "ask" and ui or None,
+        "confirm": (ui or {}).get("type") == "confirm" and ui or None,
         "pet": _pet_out(pet).model_dump(mode="json"),
         "quota": _quota_snapshot(
             quota_row.requests if quota_row else 0,
@@ -1269,35 +1440,83 @@ async def _text_stream(text: str, pet: PetInstance, quota_row: PetQuota | None,
     })
 
 
-async def _chat_stream(db, conv: PetConversation, pet: PetInstance, uid: int,
-                       messages: list[dict], quota_row: PetQuota | None,
-                       payload: ChatRequest, user_text: str, tools: list[str]):
-    yield _sse("meta", {"type": "meta", "conversation_id": conv.id, "tools": tools})
-    collected: list[str] = []
-    usage = None
+async def _generate_with_tools(db, messages: list[dict], pet_cfg: dict,
+                               payload: ChatRequest, user_text: str):
+    """最多 3 轮模型工具循环。
+
+    返回值：(最终文本, 累计用量, 是否 mock, 实际执行的工具名, 需要前端渲染的 ui)
+    `ui` 出现时立刻停轮，把问题/确认交给用户，不让模型自问自答。
+    """
+    executed: list[str] = []
+    ui: dict | None = None
+    usage = GatewayUsage()
     mock = False
-    stream_cfg = await _pet_settings(db)
-    try:
-        async for chunk in gateway.stream(
+    text = ""
+    for _ in range(3):
+        result = await gateway.complete_with_tools(
             messages,
+            tools=CHAT_TOOLS,
             fallback_name=_figure_profile(payload.figure)["name"],
             page_title=payload.page_title,
             user_text=user_text,
-            model=stream_cfg.get("model_name") or None,
-            base_url=stream_cfg.get("model_base_url") or None,
-        ):
-            if chunk["type"] == "delta":
-                collected.append(chunk["text"])
-                yield _sse("delta", {"text": chunk["text"]})
-            elif chunk["type"] == "done":
-                usage = chunk.get("usage")
-                mock = bool(chunk.get("mock"))
-    except GatewayError:
-        fallback = "我刚刚走神了。你再说一遍，我认真听。"
-        collected = [fallback]
-        yield _sse("delta", {"text": fallback})
+            model=pet_cfg.get("model_name") or None,
+            base_url=pet_cfg.get("model_base_url") or None,
+        )
+        mock = result.mock
+        usage.prompt_tokens += result.usage.prompt_tokens
+        usage.completion_tokens += result.usage.completion_tokens
+        usage.total_tokens += result.usage.total_tokens
+        if not result.tool_calls:
+            text = result.text
+            break
 
-    text = "".join(collected).strip() or "我在呢。"
+        messages.append({
+            "role": "assistant",
+            "content": result.text,
+            "tool_calls": [{
+                "id": call.id,
+                "type": "function",
+                "function": {
+                    "name": call.name,
+                    "arguments": json.dumps(call.arguments, ensure_ascii=False),
+                },
+            } for call in result.tool_calls],
+        })
+        for call in result.tool_calls:
+            outcome = await _run_chat_tool(db, call.name, call.arguments)
+            if outcome.get("ui"):
+                ui = outcome["ui"]
+                text = result.text or ui.get("question", "")
+                break
+            if outcome.get("final"):
+                # 拒绝类结果直接作为定稿返回，不能再拿“只有 tool_calls、没有 tool 结果”的
+                # 消息去请求上游，否则 OpenAI 兼容网关会 400，用户反而看到兜底话术。
+                return str(outcome["final"]), usage, mock, executed, None
+            messages.append({
+                "role": "tool",
+                "tool_call_id": call.id,
+                "content": str(outcome.get("content") or "")[:4000],
+            })
+            executed.append(call.name)
+        if ui:
+            break
+    if not text:
+        text = "我在呢。你再说具体一点，我帮你查站内公告、活动或者页面入口。"
+    return text, usage, mock, executed, ui
+
+
+async def _chat_stream(db, conv: PetConversation, pet: PetInstance, uid: int,
+                       quota_row: PetQuota | None, payload: ChatRequest,
+                       text: str, usage: GatewayUsage | None, mock: bool,
+                       tools: list[str], ui: dict | None = None):
+    yield _sse("meta", {
+        "type": "meta", "conversation_id": conv.id, "tools": tools,
+        "ask": ui if (ui or {}).get("type") == "ask" else None,
+        "confirm": ui if (ui or {}).get("type") == "confirm" else None,
+    })
+    for i in range(0, len(text), 16):
+        yield _sse("delta", {"text": text[i:i + 16]})
+
     tokens = usage.estimated if usage else estimate_tokens(text)
     msg = await _add_message(db, conv, uid, "assistant", text, tokens=tokens,
                              safety="forced" if payload.force else "ok")

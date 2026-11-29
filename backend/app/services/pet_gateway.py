@@ -33,6 +33,21 @@ class GatewayUsage:
         return max(self.total_tokens, self.prompt_tokens + self.completion_tokens)
 
 
+@dataclass
+class GatewayToolCall:
+    id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+@dataclass
+class GatewayCompletion:
+    text: str
+    usage: GatewayUsage
+    mock: bool
+    tool_calls: list[GatewayToolCall]
+
+
 def estimate_tokens(text: str) -> int:
     """粗略 token 估算：中文约 1 字 1 token，英文约 4 字符 1 token。
 
@@ -64,22 +79,34 @@ def mock_reply(character_name: str, user_text: str, page_title: str | None = Non
 
 
 def _normalize_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """裁掉过长历史，同时保留 OpenAI vision 的 content 分块。
+    """裁掉过长历史，同时保留 OpenAI vision 的 content 分块和工具调用。
 
-    系统/历史消息仍是纯文本；最后一条用户消息可能带 `image_url` 分块，
-    这里只做长度裁剪，不改结构。
+    系统/历史消息通常是纯文本；最后一条用户消息可能带 `image_url` 分块，
+    工具循环里还会有 `tool` 消息与 assistant 的 `tool_calls`，都必须原样保留。
     """
     cleaned: list[dict[str, Any]] = []
     for item in messages:
         role = str(item.get("role", "user"))
-        if role not in {"system", "user", "assistant"}:
+        if role not in {"system", "user", "assistant", "tool"}:
+            continue
+        if role == "tool":
+            content = item.get("content")
+            if isinstance(content, str) and content:
+                cleaned.append({
+                    "role": "tool",
+                    "tool_call_id": item.get("tool_call_id"),
+                    "content": content[:4000],
+                })
             continue
         content = item.get("content")
         if isinstance(content, str):
             text = content[:8000]
-            if not text:
+            if not text and not item.get("tool_calls"):
                 continue
-            cleaned.append({"role": role, "content": text})
+            msg: dict[str, Any] = {"role": role, "content": text}
+            if role == "assistant" and item.get("tool_calls"):
+                msg["tool_calls"] = item["tool_calls"]
+            cleaned.append(msg)
             continue
         if not isinstance(content, list):
             continue
@@ -121,8 +148,9 @@ class AIGateway:
             return base
         return f"{base}/chat/completions"
 
-    def _payload(self, messages: list[dict[str, Any]], stream: bool, model: str | None = None) -> dict[str, Any]:
-        return {
+    def _payload(self, messages: list[dict[str, Any]], stream: bool, model: str | None = None,
+                 tools: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        payload: dict[str, Any] = {
             "model": (model or self.settings.PET_AI_MODEL).strip(),
             "messages": _normalize_messages(messages),
             "stream": stream,
@@ -130,6 +158,10 @@ class AIGateway:
             "max_tokens": 600,
             "stream_options": {"include_usage": True} if stream else None,
         }
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = "auto"
+        return payload
 
     async def complete(
         self,
@@ -175,6 +207,75 @@ class AIGateway:
         if not text:
             raise GatewayError("上游返回空内容")
         return text, usage, False
+
+    async def complete_with_tools(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        tools: list[dict[str, Any]],
+        fallback_name: str = "桌宠",
+        page_title: str | None = None,
+        user_text: str = "",
+        model: str | None = None,
+        base_url: str | None = None,
+    ) -> GatewayCompletion:
+        """带工具的非流式补全，供聊天循环逐轮调用。"""
+        if not self._configured(base_url):
+            text = mock_reply(fallback_name, user_text, page_title)
+            return GatewayCompletion(
+                text=text,
+                usage=GatewayUsage(total_tokens=estimate_tokens(text)),
+                mock=True,
+                tool_calls=[],
+            )
+
+        payload = self._payload(messages, stream=False, model=model, tools=tools)
+        payload.pop("stream_options", None)
+        headers = {
+            "Authorization": f"Bearer {self.settings.PET_AI_API_KEY.strip()}",
+            "Content-Type": "application/json",
+        }
+        try:
+            async with httpx.AsyncClient(timeout=self.settings.PET_AI_TIMEOUT_SECONDS) as client:
+                resp = await client.post(self.endpoint(base_url), json=payload, headers=headers)
+                if resp.status_code >= 400:
+                    raise GatewayError(f"upstream {resp.status_code}: {resp.text[:200]}")
+                data = resp.json()
+        except (httpx.HTTPError, ValueError, GatewayError) as exc:
+            raise GatewayError(str(exc)) from exc
+
+        try:
+            choice = data["choices"][0]
+            message = choice["message"]
+            text = (message.get("content") or "").strip()
+            raw_calls = message.get("tool_calls") or []
+            usage_raw = data.get("usage") or {}
+            usage = GatewayUsage(
+                prompt_tokens=int(usage_raw.get("prompt_tokens") or 0),
+                completion_tokens=int(usage_raw.get("completion_tokens") or 0),
+                total_tokens=int(usage_raw.get("total_tokens") or 0),
+            )
+        except (KeyError, IndexError, TypeError) as exc:
+            raise GatewayError("上游返回结构不认识") from exc
+
+        calls: list[GatewayToolCall] = []
+        for item in raw_calls:
+            fn = item.get("function") or {}
+            raw_args = fn.get("arguments") or "{}"
+            try:
+                args = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
+            except (ValueError, TypeError):
+                args = {}
+            if not isinstance(args, dict):
+                args = {}
+            calls.append(GatewayToolCall(
+                id=str(item.get("id") or ""),
+                name=str(fn.get("name") or ""),
+                arguments=args,
+            ))
+        if not text and not calls:
+            raise GatewayError("上游返回空内容")
+        return GatewayCompletion(text=text, usage=usage, mock=False, tool_calls=calls)
 
     async def stream(
         self,

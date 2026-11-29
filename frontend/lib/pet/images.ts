@@ -10,6 +10,8 @@ export const IMAGE_MIMES = ["image/jpeg", "image/png", "image/webp", "image/gif"
 export const IMAGE_EDGE = 2048;
 export const IMAGE_BYTES = 6 * 1024 * 1024;
 export const BOX_IMAGES = 4;
+/** 完整对话页按 Coopanion：一次最多 8 张。 */
+export const CHAT_IMAGES = 8;
 
 export type PetImageAttachment = {
   name: string;

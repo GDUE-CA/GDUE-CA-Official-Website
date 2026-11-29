@@ -105,7 +105,7 @@
 
 ## 4. 前端现状
 
-已落地（未提交）：
+已落地：
 
 - **总层 `PetLayer`**：整页 free roam，位置持久化；桌面最多 3 只、手机只显示 1 只；打开聊天/设置/导航时暂停漫游；页面切换、登录、公告/活动更新、表单成功/失败会触发表情与气泡。
 - **游客模式**：未登录也能显示一只游客桌宠，位置存 `localStorage`；登录后切换到账号宠物，并播放“你回来啦”。
@@ -121,12 +121,14 @@
 - **Coopanion 内联对话**：聊天优先走头顶 `PetInlineChat`，完整面板只作展开后的历史视图。游客先出确认卡（去登录领养 / 先在这里聊）；输入卡支持文字、粘贴/拖入最多 4 张图、快捷问法（按 1/2/3 发送）、等待进度、回复中排队、32ms 逐字吐字、Web Speech 朗读与语音直入；额度 429 出额度确认卡；`site` / `image` 状态标成“查站内 / 看图片”。图片只缩不放，长边 2048、6MB 上限，前端压成 JPEG；后端按 OpenAI vision 分块转发。用户可调 50–300% 大小、40–100% 透明度，偏好存 `gdueca:pet:tts`、`gdueca:pet:scale`、`gdueca:pet:fade`。
 - **内联卡定位**：头顶空间够时贴着头部向上展开并带尾巴；头顶被导航挡住时优先挪到身体左侧，左侧不够再放右侧，卡片底部不压住脸。
 - **页面准入**：`lib/pet/access.ts` 统一判断——整站公开页是桌宠的桌面，`/setting` 用户设置可进；`/admin`、`/auth`、`/realname`、`/api` 一律不渲染桌宠。设置面板只提供“打开用户设置”，没有后台入口，并明确写“管理后台不向桌宠开放”。`/setting` 不在 `[locale]` 布局里，登录校验通过后由 `SettingProviders` 单独挂 `PetLayer`。
+- **模型驱动站内工具**：后端 `CHAT_TOOLS` 提供 `search_site`、`list_announcements`、`list_activities`、`ask_user`、`confirm_open_page`。`_generate_with_tools` 最多跑 3 轮 function calling，把工具结果回填给模型再生成回答；`ask_user` / `confirm_open_page` 一旦出现就停轮，由前端渲染可点击选项或页面确认卡，模型不能替用户选。`confirm_open_page` 只允许公开页和 `/setting/display`，`/admin` 在工具层直接拒绝。`ask` / `confirm` 通过 SSE `meta` 下发；非流式响应同名字段返回。mock 网关没有工具调用，仍走原来的拟人兜底。
+- **完整对话页图片**：`PetChatPanel` 增加图片托盘、粘贴/拖入、最多 8 图、4000 字上限，发送与降级请求都带 `images`；后端 `ChatRequest` 图片上限同步到 8。前端乐观消息直接显示本地缩略图，历史接口不保存 base64。内联卡仍按 Coopanion 的 4 图、500 字打字上限。
 
 仍未完成：
 
 - **13 语种**：`lib/pet/strings.ts` 只有中/英两套，其他 locale 回落英文；`PetAuditManager` 与 `/admin/pet` 也只做 zh/en。
-- **内联对话的模型驱动部分**：ask 选项、确认卡、工具标签目前是前端规则 + 站内上下文检索，不是模型 function calling；Coopanion 的 World 工具、电脑操作和截图尚未接入。
-- **图片真实链路**：前端托盘、payload 和后端 vision 分块已通，单测覆盖只发图；仍需配真实多模态模型做“发图→模型看见→回复”的端到端验收，上游不认图时当前只走文本兜底。
+- **模型驱动剩余项**：站内 World 工具、ask、confirm 已接 function calling；Coopanion 的电脑操作、截图、World 扩展市场属于桌面端能力，按“网站即桌面”口径不做。仍需配真实模型确认上游对 `tools` / `tool_calls` 的兼容性。
+- **图片真实链路**：完整对话页 8 图、内联卡 4 图与后端 vision 分块已通；仍需配真实多模态模型做“发图→模型看见→回复”的端到端验收，上游不认图时当前只走文本兜底。
 - **真实模型**：`PET_AI_BASE_URL` / `PET_AI_API_KEY` 为空时走 mock，界面会显示 mock 回复；需要配置 DeepSeek 或其他兼容网关后做真实联调。
 - **登录态浏览器验收**：游客态已验收；普通用户额度、管理员封禁、多宠物同屏的登录态视觉验收仍需真实账号。
 - **移动端实机**：浏览器工具当前无法切换到 390px 视口，手机只显示 1 只的逻辑只做了代码层校验。
@@ -139,8 +141,8 @@
 **P0：先把当前实现跑通并验收**
 
 1. ✅ 开发库迁移已到 `0011 (head)`。
-2. ✅ `next build`、`tsc --noEmit`、`tests/test_zpet.py` 已通过；游客态浏览器已验收整页站位、游客聊天、五个面板入口、拖动/抛掷、隐藏/召回；悬浮栏默认聊天/语音、右键菜单、气泡队列与用户气泡已验收。
-3. ⬜ 配置真实 `PET_AI_BASE_URL` / `PET_AI_API_KEY`，确认 mock 与真实回复的切换提示。
+2. ✅ `next build`、`tsc --noEmit`、`tests/test_zpet.py`、`tests/test_pet_tools.py` 已通过；游客态浏览器已验收整页站位、游客聊天、五个面板入口、拖动/抛掷、隐藏/召回；悬浮栏默认聊天/语音、右键菜单、气泡队列与用户气泡已验收。模型 `ask` / `confirm_open_page` 卡片用假 SSE 验收，`search_site` 工具回填用假网关直连数据库验收。
+3. ⬜ 配置真实 `PET_AI_BASE_URL` / `PET_AI_API_KEY`，确认上游是否支持 `tools` / `tool_calls`，以及 mock 与真实回复的切换提示。
 4. ⬜ 登录态逐项检查多宠物布局、手机 1 只、收起/归位/自动行走。
 
 **P1：补齐产品边界**

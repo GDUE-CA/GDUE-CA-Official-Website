@@ -22,11 +22,14 @@ import {
   type PetBootstrap,
   type PetConversation,
   type PetImageInput,
+  type PetAsk,
+  type PetConfirm,
   type Quota,
 } from "@/lib/api/pet";
 import {
   BOX_IMAGES, IMAGE_MIMES, PetImageError, fitImage, type PetImageAttachment,
 } from "@/lib/pet/images";
+import { petAllowedOnPath } from "@/lib/pet/access";
 import { petStrings } from "@/lib/pet/strings";
 import { createPetTts, type PetTts } from "@/lib/pet/tts";
 
@@ -144,6 +147,8 @@ export function PetInlineChat({
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState<"guest" | "quota" | null>(null);
+  const [modelAsk, setModelAsk] = useState<PetAsk | null>(null);
+  const [modelConfirm, setModelConfirm] = useState<PetConfirm | null>(null);
   const [busy, setBusy] = useState(false);
   const [queueLen, setQueueLen] = useState(0);
   const [progress, setProgress] = useState(0);
@@ -172,7 +177,7 @@ export function PetInlineChat({
   const quick = isZh
     ? ["今天有什么公告？", "最近有什么活动？", "网站怎么加入？"]
     : ["Any notices today?", "What events are coming?", "How do I join?"];
-  const showQuick = !confirm && !busy && (!saidUser || shown === t.guestBody);
+  const showQuick = !confirm && !modelAsk && !modelConfirm && !busy && (!saidUser || shown === t.guestBody);
 
   useEffect(() => { conversationRef.current = conversationId; }, [conversationId]);
 
@@ -202,6 +207,8 @@ export function PetInlineChat({
       recognitionRef.current?.abort();
       recognitionRef.current = null;
       setVoiceOn(false);
+      setModelAsk(null);
+      setModelConfirm(null);
       queueRef.current = [];
       setQueueLen(0);
       return;
@@ -323,6 +330,8 @@ export function PetInlineChat({
     setBusy(true);
     setError("");
     setConfirm(null);
+    setModelAsk(null);
+    setModelConfirm(null);
     setTools([]);
     setSaidUser(item.text || t.imageOnly);
     setTyping("");
@@ -371,6 +380,23 @@ export function PetInlineChat({
           onMeta: (data) => {
             const list = data.tools;
             if (Array.isArray(list)) setTools(list.filter((value): value is string => typeof value === "string"));
+            const ask = data.ask;
+            if (ask && typeof ask === "object" && (ask as PetAsk).type === "ask") {
+              const options = Array.isArray((ask as PetAsk).options) ? (ask as PetAsk).options.filter((v) => typeof v === "string") : [];
+              if (options.length) setModelAsk({ type: "ask", question: String((ask as PetAsk).question || ""), options });
+            }
+            const confirmation = data.confirm;
+            if (confirmation && typeof confirmation === "object" && (confirmation as PetConfirm).type === "confirm") {
+              const path = String((confirmation as PetConfirm).path || "");
+              if (petAllowedOnPath(path)) {
+                setModelConfirm({
+                  type: "confirm",
+                  question: String((confirmation as PetConfirm).question || ""),
+                  label: String((confirmation as PetConfirm).label || "打开"),
+                  path,
+                });
+              }
+            }
           },
           onDone: (data) => {
             if (typeof data.conversation_id === "number") {
@@ -632,6 +658,38 @@ export function PetInlineChat({
     </div>
   ) : null;
 
+  const modelCard = modelAsk ? (
+    <div data-pet-ui="inline-ask" className="mb-1.5 rounded-xl border border-sky-200/80 bg-sky-50/80 p-2 text-[11px] leading-5 text-slate-600 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-slate-300">
+      <p className="font-medium text-slate-700 dark:text-slate-200">{modelAsk.question}</p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {modelAsk.options.map((option) => (
+          <button key={option} type="button" onClick={() => { setModelAsk(null); submit(option); }}
+            className="rounded-lg border border-sky-300/80 bg-white/80 px-2 py-1 text-[10px] text-sky-700 hover:bg-sky-100 dark:border-sky-400/30 dark:bg-slate-800/70 dark:text-sky-200">
+            {option}
+          </button>
+        ))}
+      </div>
+    </div>
+  ) : modelConfirm ? (
+    <div data-pet-ui="inline-page-confirm" className="mb-1.5 rounded-xl border border-sky-200/80 bg-sky-50/80 p-2 text-[11px] leading-5 text-slate-600 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-slate-300">
+      <p className="font-medium text-slate-700 dark:text-slate-200">{modelConfirm.question}</p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <button type="button" onClick={() => {
+          const path = modelConfirm.path;
+          setModelConfirm(null);
+          router.push(path.startsWith(`/${locale}`) ? path : `/${locale}${path}`);
+        }}
+          className="rounded-lg bg-sky-500 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-sky-600">
+          {modelConfirm.label}
+        </button>
+        <button type="button" onClick={() => { setModelConfirm(null); setSaidUser(""); setTyping(isZh ? "好，先不打开。" : "Okay, not now."); }}
+          className="rounded-lg border border-slate-300/80 bg-white/70 px-2.5 py-1 text-[10px] text-slate-600 hover:bg-white dark:border-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
+          {isZh ? "先不打开" : "Not now"}
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   const busyBar = busy ? (
     <div className="flex items-center gap-1.5 text-[10px] text-sky-600 dark:text-sky-300">
       <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-400" />
@@ -687,8 +745,9 @@ export function PetInlineChat({
       ) : null}
 
       {confirmCard}
+      {modelCard}
 
-      {!confirm && (shown || busy) ? (
+      {!confirm && !modelAsk && !modelConfirm && (shown || busy) ? (
         <div data-pet-ui="inline-reply" className="mb-1.5">
           {tools.length ? (
             <div className="mb-1 flex flex-wrap gap-1">
@@ -744,7 +803,7 @@ export function PetInlineChat({
           rows={1}
           value={text}
           placeholder={voiceOn ? t.listening : loadingConversation ? t.sending : t.placeholder}
-          onChange={(event) => setText(event.target.value.slice(0, 1200))}
+          onChange={(event) => setText(event.target.value.slice(0, 500))}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();

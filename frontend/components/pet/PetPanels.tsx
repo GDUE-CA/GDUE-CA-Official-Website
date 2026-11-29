@@ -16,6 +16,7 @@ import type {
   PetConversation,
   PetMemory,
   PetMessage,
+  PetImageInput,
   Quota,
 } from "@/lib/api/pet";
 import {
@@ -37,6 +38,7 @@ import { petUserSettingsPath } from "@/lib/pet/access";
 import { COOPANION_FIGURE_OPTIONS, COOPANION_OUTFITS, COOPANION_SCHEME_OPTIONS, type CoopanionFigure, type CoopanionOutfit, type CoopanionScheme } from "@/lib/pet/outfits";
 import { actionLabel, MAX_HOVER_ACTIONS, PET_HOVER_ACTIONS, type PetHoverAction, type PetRoamMode } from "@/lib/pet/interactions";
 import { readPetPrefs } from "@/lib/pet/prefs";
+import { CHAT_IMAGES, IMAGE_MIMES, PetImageError, fitImage, type PetImageAttachment } from "@/lib/pet/images";
 import { petStrings } from "@/lib/pet/strings";
 
 type PetStatus = { kind: "think" | "listen" | "work"; text: string } | null;
@@ -123,6 +125,8 @@ export function PetChatPanel({
   const [conversations, setConversations] = useState<PetConversation[]>([]);
   const [messages, setMessages] = useState<PetMessage[]>([]);
   const [input, setInput] = useState("");
+  const [images, setImages] = useState<PetImageAttachment[]>([]);
+  const [imageNotice, setImageNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [forceAvailable, setForceAvailable] = useState(false);
@@ -131,6 +135,7 @@ export function PetChatPanel({
   const [listening, setListening] = useState(false);
   const [voiceHint, setVoiceHint] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<Recognition | null>(null);
   useEffect(() => () => recognitionRef.current?.abort(), []);
@@ -252,6 +257,32 @@ export function PetChatPanel({
     el.scrollTop = el.scrollHeight;
   }, [messages]);
 
+  async function addImages(files: FileList | File[]) {
+    setImageNotice("");
+    const room = CHAT_IMAGES - images.length;
+    const picked = Array.from(files).filter((file) => IMAGE_MIMES.includes(file.type as typeof IMAGE_MIMES[number]));
+    if (!picked.length) return;
+    if (room <= 0) {
+      setImageNotice(`最多 ${CHAT_IMAGES} 张图片`);
+      return;
+    }
+    if (picked.length > room) setImageNotice(`最多 ${CHAT_IMAGES} 张图片，多出的没有加进来`);
+    const prepared: PetImageAttachment[] = [];
+    for (const file of picked.slice(0, room)) {
+      try {
+        prepared.push(await fitImage(file));
+      } catch (err) {
+        const code = err instanceof PetImageError ? err.code : "unreadable";
+        setImageNotice(
+          code === "too-large"
+            ? (locale.startsWith("zh") ? "这张图太大了" : "That image is too large")
+            : (locale.startsWith("zh") ? "读不了这张图" : "Can't read that image"),
+        );
+      }
+    }
+    if (prepared.length) setImages((prev) => [...prev, ...prepared].slice(0, CHAT_IMAGES));
+  }
+
   function guestReply(text: string): string {
     const raw = text.trim();
     if (/公告|通知|announcement/i.test(raw)) {
@@ -275,16 +306,20 @@ export function PetChatPanel({
 
   async function send(force = false, override?: string) {
     const text = (override ?? input).trim();
-    if (!text || busy) return;
+    const sendingImages = images;
+    if ((!text && !sendingImages.length) || busy) return;
     setInput("");
+    setImages([]);
+    setImageNotice("");
     setError("");
     setAdoptPrompt(false);
-    onUserBubble?.(text);
+    const displayText = text || t.imageOnly;
+    onUserBubble?.(displayText);
     if (guest) {
       const reply = guestReply(text);
       setMessages((prev) => [
         ...prev,
-        { id: tempId.current--, role: "user", content: text, token_count: 0, safety: "ok", deleted_by_user: false },
+        { id: tempId.current--, role: "user", content: displayText, token_count: 0, safety: "ok", deleted_by_user: false },
         { id: tempId.current--, role: "assistant", content: reply, token_count: 0, safety: "guest", deleted_by_user: false },
       ]);
       onBubble?.(reply);
@@ -296,8 +331,9 @@ export function PetChatPanel({
     onStatus?.({ kind: "think", text: t.statusThinking });
     let fullReply = "";
     const userMsg: PetMessage = {
-      id: tempId.current--, role: "user", content: text, token_count: 0,
+      id: tempId.current--, role: "user", content: displayText, token_count: 0,
       safety: "ok", deleted_by_user: false,
+      local_images: sendingImages.map((image) => ({ name: image.name, mime: image.mime, base64: image.base64 })),
     };
     const assistantId = tempId.current--;
     const assistantMsg: PetMessage = {
@@ -307,11 +343,19 @@ export function PetChatPanel({
     setMessages((prev) => [...prev, userMsg, assistantMsg]);
     const controller = new AbortController();
     abortRef.current = controller;
+    const payloadImages: PetImageInput[] = sendingImages.map((image) => ({
+      name: image.name,
+      mime: image.mime as PetImageInput["mime"],
+      base64: image.base64,
+      width: image.width,
+      height: image.height,
+    }));
     try {
       await streamPetChat({
         pet_id: pet.id,
         conversation_id: conversationId,
         content: text,
+        images: payloadImages.length ? payloadImages : undefined,
         force,
         pathname: typeof window !== "undefined" ? window.location.pathname : undefined,
         page_title: typeof document !== "undefined" ? document.title.slice(0, 200) : undefined,
@@ -348,6 +392,7 @@ export function PetChatPanel({
             pet_id: pet.id,
             conversation_id: conversationId,
             content: text,
+            images: payloadImages.length ? payloadImages : undefined,
             force,
             pathname: typeof window !== "undefined" ? window.location.pathname : undefined,
             page_title: typeof document !== "undefined" ? document.title.slice(0, 200) : undefined,
@@ -515,6 +560,18 @@ export function PetChatPanel({
                   ? "bg-sky-500 text-white"
                   : "border border-slate-200/80 bg-white/80 text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200"
               }`}>
+                {m.local_images?.length ? (
+                  <div className={`mb-1 grid gap-1 ${m.local_images.length > 4 ? "grid-cols-4" : "grid-cols-2"}`}>
+                    {m.local_images.map((image, index) => (
+                      <img
+                        key={`${image.name}-${index}`}
+                        src={`data:${image.mime};base64,${image.base64}`}
+                        alt={image.name}
+                        className="h-14 w-full rounded-lg object-cover"
+                      />
+                    ))}
+                  </div>
+                ) : null}
                 {m.content || (busy ? "…" : "")}
               </div>
             </div>
@@ -534,11 +591,65 @@ export function PetChatPanel({
       ) : null}
       {error ? <div className="mx-2 mb-1 rounded-lg bg-rose-50 px-2 py-1 text-[10px] text-rose-600 dark:bg-rose-500/10 dark:text-rose-300">{error}</div> : null}
       {voiceHint ? <div className="mx-2 mb-1 rounded-lg bg-sky-50 px-2 py-1 text-[10px] text-sky-700 dark:bg-sky-400/10 dark:text-sky-200">{voiceHint}</div> : null}
+      {imageNotice ? <div className="mx-2 mb-1 rounded-lg bg-amber-50 px-2 py-1 text-[10px] text-amber-700 dark:bg-amber-400/10 dark:text-amber-200">{imageNotice}</div> : null}
+      {!guest && images.length ? (
+        <div className="mx-2 mb-1 flex flex-wrap gap-1">
+          {images.map((image, index) => (
+            <div key={`${image.name}-${index}`} className="group relative h-10 w-10 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
+              <img src={`data:${image.mime};base64,${image.base64}`} alt={image.name} className="h-full w-full object-cover" />
+              <button
+                type="button"
+                title={locale.startsWith("zh") ? "移除" : "Remove"}
+                onClick={() => setImages((prev) => prev.filter((_, i) => i !== index))}
+                className="absolute right-0 top-0 flex h-4 w-4 items-center justify-center rounded-bl-md bg-slate-900/70 text-[10px] text-white opacity-0 transition group-hover:opacity-100"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <span className="self-center text-[9px] text-slate-400">{images.length}/{CHAT_IMAGES}</span>
+        </div>
+      ) : null}
       <div className="border-t border-slate-200/70 p-2 dark:border-slate-700/70">
         <div className="flex items-end gap-1.5">
+          {!guest ? (
+            <>
+              <input
+                ref={fileRef}
+                type="file"
+                accept={IMAGE_MIMES.join(",")}
+                multiple
+                hidden
+                onChange={(event) => {
+                  if (event.target.files) void addImages(event.target.files);
+                  event.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={busy}
+                title={t.attach}
+                aria-label={t.attach}
+                className="rounded-xl bg-slate-100 px-2 py-2 text-slate-500 hover:bg-sky-50 hover:text-sky-600 disabled:opacity-50 dark:bg-slate-800 dark:text-slate-300"
+              >
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="8.5" cy="9" r="1.5" /><path d="M21 15l-5-5L5 20" />
+                </svg>
+              </button>
+            </>
+          ) : null}
           <textarea
             value={input}
+            maxLength={4000}
             onChange={(e) => setInput(e.target.value)}
+            onPaste={(event) => {
+              const files = event.clipboardData?.files;
+              if (!guest && files?.length) {
+                event.preventDefault();
+                void addImages(files);
+              }
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
@@ -570,7 +681,7 @@ export function PetChatPanel({
           </button>
           <button
             onClick={() => void send()}
-            disabled={busy || !input.trim()}
+            disabled={busy || (!input.trim() && !images.length)}
             className="rounded-xl bg-sky-500 px-2.5 py-2 text-[12px] font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
           >
             {busy ? "…" : t.send}

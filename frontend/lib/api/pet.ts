@@ -94,6 +94,8 @@ export type PetMessage = {
   safety: string;
   deleted_by_user: boolean;
   created_at?: string | null;
+  /** 仅本地乐观消息用来预览刚发出的图片，后端历史不返回 base64。 */
+  local_images?: { name: string; mime: string; base64: string }[];
 };
 
 export type PetConversation = {
@@ -201,6 +203,19 @@ export async function hideConversation(conversationId: number) {
     method: "DELETE",
   });
 }
+
+export type PetAsk = {
+  type: "ask";
+  question: string;
+  options: string[];
+};
+
+export type PetConfirm = {
+  type: "confirm";
+  question: string;
+  label: string;
+  path: string;
+};
 
 export type ChatHandlers = {
   onDelta: (text: string) => void;
@@ -316,6 +331,8 @@ export async function chatFallback(
     reply: string;
     message_id: number | null;
     tools?: string[];
+    ask?: PetAsk | null;
+    confirm?: PetConfirm | null;
     pet: Pet;
     quota: Quota;
     mock?: boolean;
