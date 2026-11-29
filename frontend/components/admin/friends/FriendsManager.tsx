@@ -14,6 +14,8 @@ import Pencil from "@/assets/icons/action/pencil.svg";
 import Trash2 from "@/assets/icons/action/trash-2.svg";
 import Link2 from "@/assets/icons/navigation/link-2.svg";
 import { useI18n } from "@/i18n/provider";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -73,12 +75,18 @@ export function FriendsManager() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  // P0-2：关键词 / 启用状态 / 分类 / 页码写进 URL，刷新和分享都能还原筛选
+  const listQuery = useListQuery(
+    ["q", "enabled", "category", "page"] as const,
+    { page: "1" }
+  );
+  const query = listQuery.values.q;
+  const enabledFilter = listQuery.values.enabled as "" | "true" | "false";
+  const categoryFilter = listQuery.values.category as "" | FriendCategory;
+  const page = Math.max(1, Number(listQuery.values.page) || 1);
+  // 输入草稿：防抖 300ms 后写 URL
+  const [q, setQ] = useState(query);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [enabledFilter, setEnabledFilter] = useState<"" | "true" | "false">("");
-  const [categoryFilter, setCategoryFilter] = useState<"" | FriendCategory>("");
-  const [page, setPage] = useState(1);
 
   const [form, setForm] = useState<FormState | null>(null);
   const [saving, setSaving] = useState(false);
@@ -111,15 +119,20 @@ export function FriendsManager() {
   }, [load]);
 
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setQuery(q);
-      setPage(1);
-    }, 300);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [q]);
+  }, []);
+
+  /** 搜索输入：即时反馈草稿值，防抖 300ms 后写 URL */
+  function handleSearch(value: string) {
+    setQ(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(
+      () => listQuery.setMany({ q: value, page: "" }),
+      300
+    );
+  }
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
@@ -294,7 +307,7 @@ export function FriendsManager() {
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={enabledFilter}
-                onChange={(e) => { setEnabledFilter(e.target.value as "" | "true" | "false"); setPage(1); }}
+                onChange={(e) => listQuery.setMany({ enabled: e.target.value, page: "" })}
                 className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                 aria-label={t("admin.friends.enabled")}
               >
@@ -304,7 +317,7 @@ export function FriendsManager() {
               </select>
               <select
                 value={categoryFilter}
-                onChange={(e) => { setCategoryFilter(e.target.value as "" | FriendCategory); setPage(1); }}
+                onChange={(e) => listQuery.setMany({ category: e.target.value, page: "" })}
                 className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                 aria-label={t("admin.friends.category")}
               >
@@ -315,7 +328,7 @@ export function FriendsManager() {
               <Input
                 placeholder={t("admin.friends.searchPlaceholder")}
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
+                onChange={(e) => handleSearch(e.target.value)}
                 className="max-w-xs"
               />
             </div>
@@ -323,9 +336,32 @@ export function FriendsManager() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="flex items-center justify-center gap-2 py-8 text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t("common.loading")}
+            <div aria-hidden="true">
+              {/* 桌面骨架 */}
+              <div className="hidden md:block">
+                <div className="flex gap-3 border-b border-border pb-2">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <Skeleton key={i} className="h-3 flex-1" />
+                  ))}
+                </div>
+                {Array.from({ length: 6 }).map((_, r) => (
+                  <div key={r} className="flex gap-3 py-3">
+                    {Array.from({ length: 6 }).map((_, c) => (
+                      <Skeleton key={c} className="h-3 flex-1" />
+                    ))}
+                  </div>
+                ))}
+              </div>
+              {/* 移动骨架 */}
+              <div className="space-y-3 md:hidden">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="space-y-2.5 rounded-xl border border-border p-3">
+                    <Skeleton className="h-4 w-1/2" />
+                    <Skeleton className="h-3 w-3/4" />
+                    <Skeleton className="h-3 w-2/3" />
+                  </div>
+                ))}
+              </div>
             </div>
           ) : error ? (
             <p className="py-8 text-center text-sm text-destructive">{error}</p>
@@ -384,11 +420,21 @@ export function FriendsManager() {
 
           {totalPages > 1 && (
             <div className="mt-4 flex items-center justify-end gap-2 text-sm">
-              <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page <= 1}
+                onClick={() => listQuery.setValue("page", String(Math.max(1, page - 1)))}
+              >
                 {t("admin.friends.prev")}
               </Button>
               <span className="tabular-nums text-muted-foreground">{page} / {totalPages}</span>
-              <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page >= totalPages}
+                onClick={() => listQuery.setValue("page", String(Math.min(totalPages, page + 1)))}
+              >
                 {t("admin.friends.next")}
               </Button>
             </div>
