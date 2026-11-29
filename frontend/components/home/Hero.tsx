@@ -7,7 +7,6 @@
  * 前端不再硬编码。文案为空时回退 i18n 文案；背景图加载失败降级为纯色背景。
  * 左：眉题 + 大标题 + 口号 + 简介 + 行动按钮；右：2×2 数据格（细线分隔）。
  */
-import { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import ArrowRight from "@/assets/icons/navigation/arrow-right.svg";
@@ -15,6 +14,7 @@ import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
 import { CountUp } from "@/components/shared/CountUp";
 import { useSiteConfig } from "@/components/shared/SiteConfigProvider";
+import { OptimizedImg } from "@/components/shared/OptimizedImg";
 import { pickI18n } from "@/lib/i18n-text";
 import type { HeroPublic, HeroPublicButton } from "@/types/api";
 
@@ -33,10 +33,10 @@ function resolveHref(href: string, locale: string): string {
 export function Hero({ hero }: { hero: HeroPublic }) {
   const { locale, t } = useI18n();
   const { brand } = useSiteConfig();
-  const [bgFailed, setBgFailed] = useState(false);
 
   const bgUrl = hero.background_url;
-  const showBg = !!bgUrl && !bgFailed;
+  // 背景图失效由 CSS 兜底（图片层压在渐变之下），不再挂 onError 状态，避免首屏多一次重渲染
+  const showBg = !!bgUrl;
 
   // 后端未返回按钮时（如接口不可用）回退为 i18n 标准入口，保证行动区不空白
   const buttons: HeroPublicButton[] =
@@ -63,12 +63,14 @@ export function Hero({ hero }: { hero: HeroPublic }) {
               className="pointer-events-none absolute inset-0"
               style={{ opacity: Math.min(Math.max(hero.background_opacity, 0), 100) / 100 }}
             >
-              <img
+              <OptimizedImg
                 src={bgUrl}
                 alt=""
-                className="h-full w-full object-cover"
+                sizes="100vw"
+                priority
+                decorative
+                className="object-cover hero-bg-media"
                 style={{ filter: `blur(${Math.min(Math.max(hero.background_blur, 0), 24)}px)` }}
-                onError={() => setBgFailed(true)}
               />
               <div className="absolute inset-0 bg-gradient-to-r from-background/90 via-background/60 to-background/90" />
             </div>
@@ -151,9 +153,16 @@ export function Hero({ hero }: { hero: HeroPublic }) {
                   <div className="absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/50 dark:border-white/20 md:h-28 md:w-28" />
 
                   <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-                    <div className="grid h-20 w-20 place-items-center overflow-hidden rounded-[26px] bg-gradient-to-br from-sky-400 via-sky-500 to-sky-700 text-2xl font-mono font-semibold text-white shadow-[0_18px_44px_-18px_hsl(199_94%_48%_/_0.75)] md:h-24 md:w-24">
+                    <div className="relative grid h-20 w-20 place-items-center overflow-hidden rounded-[26px] bg-gradient-to-br from-sky-400 via-sky-500 to-sky-700 text-2xl font-mono font-semibold text-white shadow-[0_18px_44px_-18px_hsl(199_94%_48%_/_0.75)] md:h-24 md:w-24">
                       {brand.logo_url ? (
-                        <img src={brand.logo_url} alt="" className="h-full w-full object-cover" />
+                        <OptimizedImg
+                          src={brand.logo_url}
+                          alt=""
+                          sizes="96px"
+                          priority
+                          decorative
+                          className="object-cover"
+                        />
                       ) : (
                         brand.logo_text || ">_"
                       )}

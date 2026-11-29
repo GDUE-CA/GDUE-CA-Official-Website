@@ -1039,3 +1039,39 @@ html[data-reduce-motion="1"] ::view-transition-group(*) {
 .admin-surface {
   padding-bottom: calc(1rem + env(safe-area-inset-bottom));
 }
+
+/* =============================================================================
+ * 低配档（html[data-perf="low"]）
+ * 首帧脚本按 CPU 核心数、内存、刷新率与窗口宽度判定（见 app/layout.tsx 的 theme-init 脚本）。
+ * 命中后只砍掉最贵的合成开销，布局、文案、交互完全不变：
+ * - backdrop-filter：每帧要对背后像素重新采样，720p 集显与老机器上这是滚动掉帧的主因；
+ * - 环境光斑动画与页面切换动画：常驻合成器负担；
+ * - Hero 背景图的 blur：全屏 24px 高斯在低端 GPU 上约等于整屏重绘。
+ * 材质从"半透玻璃"降为"接近实色卡片"，观感略平但可读性反而更稳。
+ * ========================================================================== */
+html[data-perf="low"] .glass-panel,
+html[data-perf="low"] .glass-panel-strong,
+html[data-perf="low"] .glass-soft,
+html[data-perf="low"] .glass-chip {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: hsl(var(--card) / 0.95);
+}
+html[data-perf="low"] [class*="backdrop-blur"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-perf="low"] .site-ambient__blob {
+  animation: none !important;
+}
+html[data-perf="low"] .hero-bg-media {
+  filter: none !important;
+}
+html[data-perf="low"] ::view-transition-old(root),
+html[data-perf="low"] ::view-transition-new(root),
+html[data-perf="low"] ::view-transition-old(*),
+html[data-perf="low"] ::view-transition-new(*),
+html[data-perf="low"] ::view-transition-group(*) {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+}
