@@ -16,6 +16,7 @@ import { AdminProviders } from "@/app/admin/AdminProviders";
 import { useLocalizedPath } from "@/lib/navigation";
 import { SettingShell } from "@/components/setting/SettingShell";
 import { SettingGuardProvider } from "@/components/setting/SettingGuardContext";
+import { PetLayer } from "@/components/pet/PetLayer";
 import { fetchMe } from "@/lib/api/auth";
 import { clearLocalSession, saveSession } from "@/lib/auth";
 
@@ -67,6 +68,8 @@ export function SettingProviders({ children }: { children: ReactNode }) {
       <SettingRoot>
         <SettingGuardProvider>
           <SettingShell>{children}</SettingShell>
+          {/* 用户设置属于用户自己的桌面：桌宠可以进来；管理后台没有这一层。 */}
+          <PetLayer />
         </SettingGuardProvider>
       </SettingRoot>
     </AdminProviders>

@@ -1895,7 +1895,8 @@
       "accessControl": "Access control",
       "securityQuestions": "Security questions",
       "systemReset": "System reset",
-      "auditLogs": "Audit logs"
+      "auditLogs": "Audit logs",
+      "petAudit": "ペット監査"
     },
     "nav": {
       "dashboard": "概要",

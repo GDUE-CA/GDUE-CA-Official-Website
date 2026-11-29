@@ -1895,7 +1895,8 @@
       "accessControl": "Access control",
       "securityQuestions": "Security questions",
       "systemReset": "System reset",
-      "auditLogs": "Audit logs"
+      "auditLogs": "Audit logs",
+      "petAudit": "Auditoria do pet"
     },
     "nav": {
       "dashboard": "Visão geral",

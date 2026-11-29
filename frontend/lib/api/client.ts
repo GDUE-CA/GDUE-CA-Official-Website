@@ -258,8 +258,20 @@ export async function apiFetch<T>(
     }
   }
 
+  // 站内表单/写操作成功或校验失败时，给桌宠一个轻量事件；宠物接口自身除外。
+  const writeMethod = (rest.method ?? "GET").toUpperCase();
+  const petEvent =
+    typeof window !== "undefined" &&
+    !path.startsWith("/api/pet/") &&
+    (writeMethod === "POST" || writeMethod === "PUT" || writeMethod === "PATCH");
+
   // 错误响应：双轨处理
   if (!res.ok) {
+    if (petEvent && (res.status === 400 || res.status === 422)) {
+      window.dispatchEvent(new CustomEvent("gdueca:pet-event", {
+        detail: { type: "form-failure" },
+      }));
+    }
     if (isSessionExpired(res.status, body, BizCode.Unauthorized) && typeof window !== "undefined") {
       window.dispatchEvent(new Event("gdueca:session-expired"));
     }
@@ -275,6 +287,11 @@ export async function apiFetch<T>(
   }
 
   // 成功响应：新壳取 data，旧壳取整体
+  if (petEvent) {
+    window.dispatchEvent(new CustomEvent("gdueca:pet-event", {
+      detail: { type: "form-success" },
+    }));
+  }
   if (isApiResponse(body)) {
     if (body.code !== BizCode.Ok) {
       // 业务码非零但 HTTP 200（理论不应出现，兜底）

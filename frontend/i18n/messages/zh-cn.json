@@ -1895,7 +1895,8 @@
       "accessControl": "访问控制",
       "securityQuestions": "安全问题",
       "systemReset": "系统重置",
-      "auditLogs": "日志审计"
+      "auditLogs": "日志审计",
+      "petAudit": "桌宠审计"
     },
     "nav": {
       "dashboard": "概览",

@@ -233,6 +233,7 @@ const firstLevelItems: FirstLevel[] = [
     modules: ["settings"],
     children: [
       { key: "admin.navLabel.siteSettings", href: "/admin/settings", icon: Settings, modules: ["settings"] },
+      { key: "admin.navLabel.petAudit", href: "/admin/pet", icon: MessageSquare, modules: ["content"] },
       { key: "admin.navLabel.appearance", href: "/admin/themes", icon: Palette, modules: ["themes"] },
       { key: "admin.navLabel.oauth", href: "/admin/oauth", icon: KeyRound, modules: ["oauth"] },
       { key: "admin.navLabel.sso", href: "/admin/sso", icon: Fingerprint, modules: ["sso"] },

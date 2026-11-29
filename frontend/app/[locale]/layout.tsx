@@ -20,6 +20,7 @@ import { NavDesktop } from "@/components/layout/NavDesktop";
 import { Footer } from "@/components/layout/Footer";
 import { AmbientBackground } from "@/components/shared/AmbientBackground";
 import { BackgroundTaskFloat } from "@/components/notifications/BackgroundTaskFloat";
+import { PetLayer } from "@/components/pet/PetLayer";
 import { SiteConfigProvider } from "@/components/shared/SiteConfigProvider";
 import { SiteEntryOverlay } from "@/components/shared/SiteEntryOverlay";
 import { pickI18n } from "@/lib/i18n-text";
@@ -162,6 +163,7 @@ export default async function LocaleLayout({
           <SessionHeartbeat />
           <BanModal />
           <BackgroundTaskFloat />
+          <PetLayer />
           <AmbientBackground />
           <SiteEntryOverlay />
           {/* 内容层：环境光 z-0，页面内容 z-10；导航自身仍 fixed z-50 */}

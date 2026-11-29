@@ -1867,7 +1867,8 @@
       "accessControl": "存取控制",
       "securityQuestions": "安全問題",
       "systemReset": "系統重置",
-      "auditLogs": "日誌審計"
+      "auditLogs": "日誌審計",
+      "petAudit": "桌寵審計"
     },
     "nav": {
       "dashboard": "概覽",

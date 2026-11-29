@@ -1,0 +1,455 @@
+"use client";
+
+/**
+ * Coopanion 的大肥鱼身体渲染层。
+ *
+ * 上游：https://github.com/Pal-AI-Lab/Coopanion
+ * 这里只接入 `web/kit` 的动作/表情模拟和 `web/whale` 的大肥鱼本体；
+ * 不接入 Electron 宿主、Coo 形象、电脑操作和本地语音识别。
+ * 原始文件在 `public/coopanion/`。
+ *
+ * 关键：舞台是整页大小，不是宠物卡片内部的小窗口。大肥鱼用 Coopanion
+ * 自己的 free roam / 拖拽 / 抛掷物理在整个视口里走，面板和工具栏只是
+ * 根据 `onPose` 回报的脚底坐标贴在它旁边。
+ */
+import { useEffect, useRef, useState } from "react";
+import type { PetSfx } from "@/lib/pet/sfx";
+
+type Point = { x: number; y: number; t?: number };
+
+type CoopanionCtl = {
+  setExpr: (name: string, seconds?: number) => void;
+  talk: () => void;
+  setListening: (on: boolean) => void;
+  setThinking: (on: boolean) => void;
+  setRoam: (mode: string) => void;
+  stopWalk: () => void;
+  walkTo: (x: number, run?: boolean, walkId?: unknown, y?: number) => boolean;
+  step: (dt: number) => void;
+  render: () => void;
+  resize: () => void;
+  pointerDown: (p: Point) => boolean;
+  pointerMove: (p: Point) => string | void;
+  pointerUp: (p?: Point) => void;
+  pointerLeave: () => void;
+  hitPet: (p: Point) => boolean;
+  layout: () => { bubble: { x: number; y: number } };
+  bounds: { minX: number; maxX: number; minY: number; floorY: number };
+  figure?: { dispose?: () => void; setSkin?: (skin: string) => void };
+  pet: {
+    mode: string;
+    status?: string | null;
+    x?: number;
+    y?: number;
+    gy?: number;
+    target?: number;
+    xf?: { AX: number; AY: number; kx: number };
+  };
+};
+
+export type CoopanionPose = {
+  x: number;
+  y: number;
+  scale: number;
+  mode: string;
+  /** 头顶气泡锚点，跟 Coopanion 身体自己算的头部位置走。 */
+  anchorX?: number;
+  anchorY?: number;
+};
+export type CoopanionFigure = "big-fish" | "claude";
+
+type Props = {
+  expression: string;
+  anger: number;
+  open: boolean;
+  paused: boolean;
+  bubble: string;
+  /** 身体状态：thinking / work / listen，由面板同步给身体。 */
+  status?: "think" | "work" | "listen" | null;
+  /** 面板/输入卡打开时为 true，身体暂停自由走动。 */
+  dialogOpen?: boolean;
+  /** Coopanion 身体音效；不传则静音。 */
+  sfx?: PetSfx;
+  /** 形象：大肥鱼走 whale 包；Claude 娘走 gpt-claude 包。 */
+  figure?: CoopanionFigure;
+  scheme?: string;
+  /** Coopanion 漫游模式：calm / free / off。 */
+  roam?: "calm" | "free" | "off";
+  /** 初始脚底位置，单位是视口像素。 */
+  startX: number;
+  startY: number;
+  /** 大肥鱼整体缩放；桌面端 0.62 左右。 */
+  scale?: number;
+  /** 身体透明度，只作用在舞台里的身体，不影响气泡/菜单。 */
+  fade?: number;
+  /** 嵌在初始化预览框里时用 absolute 舞台，不铺满整页。 */
+  contained?: boolean;
+  /** 外部归位目标：位置被重置时让大肥鱼自己走过去。 */
+  goal?: { x: number; y: number } | null;
+  fallbackSrc: string;
+  alt: string;
+  /** 鼠标是否停在身体上；工具栏据此显示/收起。 */
+  onHover?: (over: boolean) => void;
+  onPat: () => void;
+  onPose?: (pose: CoopanionPose) => void;
+  /** 右键点在身体上：给出视口坐标，菜单由 PetCard 画。 */
+  onContextMenu?: (point: { x: number; y: number }) => void;
+  /** 双击身体；是否真的打开聊天由外层偏好决定。 */
+  onDoubleClick?: () => void;
+};
+
+/** 现有桌宠状态词 → Coopanion 表情词。 */
+export function coopanionFaceFor(expression: string, anger: number): string {
+  if (anger >= 90) return "angry";
+  if (anger >= 55) return "pout";
+  switch (expression) {
+    case "happy":
+    case "greet":
+      return "happy";
+    case "pat":
+    case "coaxed":
+      return "love";
+    case "puffed":
+      return "pout";
+    case "sulk":
+      return "sad";
+    case "redhot":
+      return "angry";
+    case "forgiven":
+      return "shy";
+    case "thinking":
+      return "thinking";
+    case "listening":
+      return "listening";
+    case "sleepy":
+      return "sleepy";
+    case "blink":
+      return "wink";
+    default:
+      return "neutral";
+  }
+}
+
+async function importRuntime(url: string): Promise<Record<string, unknown>> {
+  // 上游是原样 ES module；浏览器直接 import，避免把 AGPL 代码打进 Next bundle。
+  return import(/* webpackIgnore: true */ url) as Promise<Record<string, unknown>>;
+}
+
+function point(event: { clientX: number; clientY: number }, host: HTMLElement): Point {
+  const rect = host.getBoundingClientRect();
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top, t: performance.now() };
+}
+
+export function CoopanionStage({
+  expression, anger, open, paused, bubble, status = null, dialogOpen = false, sfx, figure = "big-fish",
+  scheme = "deepseek-maid", roam = "free",
+  startX, startY, scale = 0.62, fade = 1, contained = false, goal, fallbackSrc, alt, onHover, onPat, onPose,
+  onContextMenu, onDoubleClick,
+}: Props) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const petGRef = useRef<SVGGElement>(null);
+  const shadowRef = useRef<SVGEllipseElement>(null);
+  const fxGRef = useRef<SVGGElement>(null);
+  const ctlRef = useRef<CoopanionCtl | null>(null);
+  const patRef = useRef(onPat);
+  const poseRef = useRef(onPose);
+  const hoverRef = useRef(onHover);
+  const menuRef = useRef(onContextMenu);
+  const dblRef = useRef(onDoubleClick);
+  const sfxRef = useRef(sfx);
+  const scaleRef = useRef(scale);
+  const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => { patRef.current = onPat; }, [onPat]);
+  useEffect(() => { poseRef.current = onPose; }, [onPose]);
+  useEffect(() => { hoverRef.current = onHover; }, [onHover]);
+  useEffect(() => { menuRef.current = onContextMenu; }, [onContextMenu]);
+  useEffect(() => { dblRef.current = onDoubleClick; }, [onDoubleClick]);
+  useEffect(() => { sfxRef.current = sfx; }, [sfx]);
+  useEffect(() => { scaleRef.current = scale; }, [scale]);
+
+  useEffect(() => {
+    let alive = true;
+    let raf = 0;
+    let last = 0;
+    let lastPose = 0;
+    let ctl: CoopanionCtl | null = null;
+    let cleanupPointer: (() => void) | null = null;
+
+    async function boot() {
+      const host = hostRef.current;
+      const petG = petGRef.current;
+      const shadowEl = shadowRef.current;
+      const fxG = fxGRef.current;
+      if (!host || !petG || !shadowEl || !fxG) return;
+
+      try {
+        const kit = await importRuntime("/coopanion/kit/body.js");
+        const createPet = kit.createPet as (
+          els: { petG: SVGGElement; shadowEl: SVGEllipseElement; fxG: SVGGElement },
+          opts: Record<string, unknown>,
+        ) => CoopanionCtl;
+        let figureObject: { dispose?: () => void } | null = null;
+        if (figure === "claude") {
+          const pack = await importRuntime("/coopanion/gpt-claude/figure.js");
+          const createClaudeFigure = pack.createClaudeFigure as (
+            base?: URL,
+            opts?: Record<string, unknown>,
+          ) => Promise<{ dispose?: () => void }>;
+          figureObject = await createClaudeFigure(
+            new URL("/coopanion/gpt-claude/", window.location.origin),
+          );
+        } else {
+          const whale = await importRuntime("/coopanion/whale/figure.js");
+          const createWhaleFigure = whale.createWhaleFigure as (
+            base?: URL,
+            opts?: Record<string, unknown>,
+          ) => Promise<{ dispose?: () => void }>;
+          figureObject = await createWhaleFigure(undefined, { scheme });
+        }
+
+        if (!alive) {
+          figureObject?.dispose?.();
+          return;
+        }
+        if (!figureObject) throw new Error("figure pack did not load");
+
+        const bounds = () => {
+          const rect = host.getBoundingClientRect();
+          return {
+            W: Math.max(1, rect.width),
+            H: Math.max(1, rect.height),
+            floorY: Math.max(1, rect.height - 8),
+            S: scaleRef.current,
+          };
+        };
+
+        ctl = createPet(
+          { petG, shadowEl, fxG },
+          {
+            figure: figureObject,
+            sfx: sfxRef.current,
+            roam: open || paused ? "off" : roam,
+            enter: "drop",
+            ground: "free",
+            startFacing: 1,
+            startX,
+            startY,
+            bounds,
+            onEvent: (kind: string, detail?: { kind?: string }) => {
+              if (kind === "touch" && (detail?.kind === "pet" || detail?.kind === "poke")) {
+                patRef.current();
+              }
+            },
+          },
+        );
+        ctlRef.current = ctl;
+        ctl.resize();
+        ctl.render();
+        setReady(true);
+
+        // 整页舞台是 pointer-events:none，空白处必须让点击穿透给页面；
+        // 所以命中测试放在 window 捕获阶段，只有真的点到鱼时才拦下事件。
+        let held = false;
+        const down = (event: PointerEvent) => {
+          if (!alive || !ctl || event.button !== 0 || !event.isPrimary) return;
+          sfxRef.current?.unlock();
+          const target = event.target;
+          if (contained && target instanceof Node && !host.contains(target)) return;
+          if (target instanceof Element && target.closest("button, a, input, textarea, select, label, [data-pet-ui]")) return;
+          const hit = ctl.pointerDown(point(event, host));
+          if (!hit) return;
+          held = true;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        };
+        const move = (event: PointerEvent) => {
+          if (!alive || !ctl) return;
+          const target = event.target;
+          if (contained && target instanceof Node && !host.contains(target)) return;
+          if (!held && target instanceof Element && target.closest("button, a, input, textarea, select, label, [data-pet-ui]")) {
+            document.body.style.cursor = "";
+            return;
+          }
+          const cursor = ctl.pointerMove(point(event, host));
+          hoverRef.current?.(cursor === "grab" || cursor === "grabbing");
+          if (held && cursor === "grabbing") {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+          document.body.style.cursor = cursor || "";
+        };
+        const up = (event: PointerEvent) => {
+          if (!alive || !ctl) return;
+          ctl.pointerUp(point(event, host));
+          document.body.style.cursor = "";
+          if (held) {
+            held = false;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+        };
+        const leave = () => {
+          ctl?.pointerLeave();
+          hoverRef.current?.(false);
+        };
+        const contextMenu = (event: MouseEvent) => {
+          if (!alive || !ctl) return;
+          const target = event.target;
+          if (target instanceof Element && target.closest("button, a, input, textarea, select, label, [data-pet-ui]")) return;
+          if (!ctl.hitPet(point(event, host))) return;
+          event.preventDefault();
+          event.stopPropagation();
+          menuRef.current?.({ x: event.clientX, y: event.clientY });
+        };
+        const doubleClick = (event: MouseEvent) => {
+          if (!alive || !ctl) return;
+          const target = event.target;
+          if (target instanceof Element && target.closest("button, a, input, textarea, select, label, [data-pet-ui]")) return;
+          if (!ctl.hitPet(point(event, host))) return;
+          event.preventDefault();
+          dblRef.current?.();
+        };
+        window.addEventListener("pointerdown", down, true);
+        window.addEventListener("pointermove", move, true);
+        window.addEventListener("pointerup", up, true);
+        window.addEventListener("pointercancel", up, true);
+        window.addEventListener("contextmenu", contextMenu, true);
+        window.addEventListener("dblclick", doubleClick, true);
+        window.addEventListener("blur", leave);
+        document.documentElement.addEventListener("mouseleave", leave);
+        cleanupPointer = () => {
+          window.removeEventListener("pointerdown", down, true);
+          window.removeEventListener("pointermove", move, true);
+          window.removeEventListener("pointerup", up, true);
+          window.removeEventListener("pointercancel", up, true);
+          window.removeEventListener("contextmenu", contextMenu, true);
+          window.removeEventListener("dblclick", doubleClick, true);
+          window.removeEventListener("blur", leave);
+          document.documentElement.removeEventListener("mouseleave", leave);
+          document.body.style.cursor = "";
+        };
+
+        last = performance.now();
+        const frame = (now: number) => {
+          if (!alive || !ctl) return;
+          const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+          last = now;
+          ctl.step(dt);
+          ctl.render();
+
+          const xf = ctl.pet.xf;
+          if (xf && now - lastPose > 80) {
+            lastPose = now;
+            const s = Math.max(0.1, Math.abs(xf.kx));
+            // 拖拽时 Coopanion 的锚点在后颈（AY 是手的位置），面板/工具栏要跟脚底。
+            const feetY = ctl.pet.mode === "drag" ? xf.AY + 220 * s * 1.09 : xf.AY;
+            const head = ctl.layout().bubble;
+            poseRef.current?.({
+              x: xf.AX,
+              y: feetY,
+              scale: s,
+              mode: ctl.pet.mode,
+              anchorX: head.x,
+              anchorY: head.y,
+            });
+          }
+
+          raf = requestAnimationFrame(frame);
+        };
+        raf = requestAnimationFrame(frame);
+      } catch (error) {
+        console.warn("[pet] Coopanion body failed to load", error);
+        if (alive) setFailed(true);
+      }
+    }
+
+    void boot();
+
+    return () => {
+      alive = false;
+      if (raf) cancelAnimationFrame(raf);
+      cleanupPointer?.();
+      ctl?.figure?.dispose?.();
+      ctlRef.current = null;
+    };
+    // boot 只跑一次；换 scheme 会重建整个身体。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const ctl = ctlRef.current;
+    if (!ctl) return;
+    ctl.setRoam(open || paused || dialogOpen ? "off" : roam);
+    if (open || paused || dialogOpen) ctl.stopWalk();
+  }, [open, paused, dialogOpen, roam]);
+
+  useEffect(() => {
+    const ctl = ctlRef.current;
+    if (!ctl) return;
+    ctl.resize();
+    // 放大后站得太靠边会被视口裁掉，按新尺寸把脚底点收回舞台内。
+    if (typeof ctl.pet.x === "number") {
+      const x = Math.min(Math.max(ctl.pet.x, ctl.bounds.minX), ctl.bounds.maxX);
+      ctl.pet.x = x;
+      if (typeof ctl.pet.target === "number") ctl.pet.target = x;
+    }
+    ctl.render();
+  }, [scale, ready]);
+
+  useEffect(() => {
+    const ctl = ctlRef.current;
+    if (!ctl) return;
+    ctl.pet.status = status ?? null;
+  }, [status, ready]);
+
+  useEffect(() => {
+    const ctl = ctlRef.current;
+    if (!ctl || !goal) return;
+    ctl.walkTo(goal.x, false, "reset", goal.y);
+  }, [goal, ready]);
+
+  useEffect(() => {
+    const ctl = ctlRef.current;
+    if (!ctl) return;
+    const face = coopanionFaceFor(expression, anger);
+    ctl.setListening(face === "listening");
+    ctl.setThinking(face === "thinking");
+    ctl.setExpr(face, face === "wink" ? 0.28 : undefined);
+  }, [expression, anger, ready]);
+
+  useEffect(() => {
+    const ctl = ctlRef.current;
+    if (!ctl || !bubble) return;
+    ctl.talk();
+  }, [bubble, ready]);
+
+  return (
+    <div
+      ref={hostRef}
+      data-pet-body="coopanion"
+      style={{ opacity: fade }}
+      className={contained
+        ? "pointer-events-auto absolute inset-0 h-full w-full touch-none overflow-hidden"
+        : "pointer-events-none fixed inset-0 h-screen w-screen touch-none overflow-hidden"}
+    >
+      <svg
+        className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+        aria-hidden="true"
+      >
+        <ellipse ref={shadowRef} className="pet-shadow" cx="0" cy="0" rx="0" ry="0" />
+        <g ref={petGRef} style={{ pointerEvents: "auto" }} />
+        <g ref={fxGRef} className="pointer-events-none" />
+      </svg>
+      {!ready || failed ? (
+        <img
+          src={fallbackSrc}
+          alt={alt}
+          draggable={false}
+          className="pointer-events-none absolute bottom-6 right-6 max-h-[232px] max-w-[250px] object-contain opacity-90"
+        />
+      ) : null}
+    </div>
+  );
+}
