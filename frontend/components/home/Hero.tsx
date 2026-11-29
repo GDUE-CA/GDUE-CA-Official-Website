@@ -8,7 +8,7 @@
  * 左：眉题 + 大标题 + 口号 + 简介 + 行动按钮；右：2×2 数据格（细线分隔）。
  */
 import Link from "next/link";
-import { motion } from "framer-motion";
+import type { CSSProperties } from "react";
 import ArrowRight from "@/assets/icons/navigation/arrow-right.svg";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
@@ -18,11 +18,13 @@ import { OptimizedImg } from "@/components/shared/OptimizedImg";
 import { pickI18n } from "@/lib/i18n-text";
 import type { HeroPublic, HeroPublicButton } from "@/types/api";
 
-const fadeUp = (delay: number) => ({
-  initial: { opacity: 0, y: 12 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.45, delay, ease: "easeOut" as const },
-});
+/**
+ * 首屏入场用 CSS 动画（globals.css 的 .reveal-up）而不是 framer-motion：
+ * motion 的 initial 会写进 SSR 的 style="opacity:0"，JS 到齐前首屏是透明的，
+ * dev 首访 / 弱网 / 老设备上就是"半张空页面"。CSS 动画不依赖 JS 何时执行完。
+ */
+const revealStyle = (delayMs: number) =>
+  ({ "--reveal-delay": `${delayMs}ms` }) as CSSProperties;
 
 /** 站内相对路径补上当前 locale 前缀；绝对地址（http(s)）原样使用 */
 function resolveHref(href: string, locale: string): string {
@@ -92,36 +94,39 @@ export function Hero({ hero }: { hero: HeroPublic }) {
           <div className="relative grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-14">
             <div className="flex flex-col items-start lg:col-span-7">
               {/* 眉题：学校 · 校区 */}
-              <motion.p {...fadeUp(0)} className="glass-chip gap-2.5 pr-3.5 text-[11px] md:text-xs">
+              <p
+                className="glass-chip reveal-up gap-2.5 pr-3.5 text-[11px] md:text-xs"
+                style={revealStyle(0)}
+              >
                 <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-signal shadow-[0_0_0_3px_hsl(var(--signal)/0.18)]" />
                 {hero.eyebrow || t("home.hero.eyebrow")}
-              </motion.p>
+              </p>
 
-              <motion.h1
-                {...fadeUp(0.05)}
-                className="hero-display-title text-gradient mt-5 max-w-[13ch] text-balance md:mt-7"
+              <h1
+                className="hero-display-title text-gradient reveal-up mt-5 max-w-[13ch] text-balance md:mt-7"
+                style={revealStyle(50)}
               >
                 {hero.title || t("home.hero.title")}
-              </motion.h1>
+              </h1>
 
-              <motion.p
-                {...fadeUp(0.1)}
-                className="mt-4 max-w-[34ch] text-lg font-medium leading-snug text-muted-foreground md:mt-5 md:text-2xl"
+              <p
+                className="reveal-up mt-4 max-w-[34ch] text-lg font-medium leading-snug text-muted-foreground md:mt-5 md:text-2xl"
+                style={revealStyle(100)}
               >
                 {hero.subtitle || t("home.hero.subtitle")}
-              </motion.p>
+              </p>
 
-              <motion.p
-                {...fadeUp(0.15)}
-                className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground md:mt-5 md:text-[17px] md:leading-[1.75]"
+              <p
+                className="reveal-up mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground md:mt-5 md:text-[17px] md:leading-[1.75]"
+                style={revealStyle(150)}
               >
                 {hero.description || t("home.hero.description")}
-              </motion.p>
+              </p>
 
               {buttons.length > 0 && (
-                <motion.div
-                  {...fadeUp(0.2)}
-                  className="mt-7 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap md:mt-9"
+                <div
+                  className="reveal-up mt-7 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap md:mt-9"
+                  style={revealStyle(200)}
                 >
                   {buttons.map((btn, i) => (
                     <Button
@@ -137,12 +142,12 @@ export function Hero({ hero }: { hero: HeroPublic }) {
                       </Link>
                     </Button>
                   ))}
-                </motion.div>
+                </div>
               )}
             </div>
 
             {/* 右侧：社团名片（品牌来自 site_config，统计来自 Hero 配置） */}
-            <motion.div {...fadeUp(0.25)} className="lg:col-span-5">
+            <div className="lg:col-span-5 reveal-up" style={revealStyle(250)}>
               <div className="glass-panel-strong relative overflow-hidden rounded-[26px] p-3.5">
                 <div className="relative h-44 overflow-hidden rounded-[20px] border border-white/30 bg-[radial-gradient(120%_120%_at_18%_0%,hsl(199_94%_50%_/_0.32),transparent_55%),radial-gradient(110%_120%_at_92%_100%,hsl(198_93%_60%_/_0.28),transparent_58%),linear-gradient(145deg,hsl(199_94%_48%_/_0.14),hsl(201_96%_32%_/_0.08))] dark:border-white/10 md:h-48">
                   <div
@@ -215,7 +220,7 @@ export function Hero({ hero }: { hero: HeroPublic }) {
                   </div>
                 )}
               </div>
-            </motion.div>
+            </div>
           </div>
         </div>
       </div>

@@ -245,13 +245,12 @@ export function NavDesktop() {
 
   return (
     <>
-      <motion.header
-        initial={{ y: -20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.4, ease: "easeOut" }}
+      {/* 入场用 CSS 动画：motion 的 initial 会把 opacity:0 写进 SSR style，
+          JS 到齐前整条导航看不见，dev 首访 / 弱网下就是"顶部空一块" */}
+      <header
         // 常驻导航栏：页面过渡时单独成组保持静止（见 globals.css persistent-nav）
         style={{ viewTransitionName: "persistent-nav" }}
-        className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4"
+        className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4 reveal-nav"
       >
         <nav
           ref={navRef}
@@ -461,7 +460,7 @@ export function NavDesktop() {
             </div>
           </div>
         </nav>
-      </motion.header>
+      </header>
 
       {/* 移动端右侧抽屉（状态由桌面端汉堡按钮触发） */}
       <NavMobile open={mobileOpen} onClose={closeMobile} />

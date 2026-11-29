@@ -750,6 +750,26 @@ nav button,
   border-color: hsl(var(--border) / 0.7);
 }
 
+/* 首屏入场：一律用 CSS 动画而不是 framer-motion。
+   motion 的 initial={{opacity:0}} 会被写进 SSR 输出的 style，JS 到齐前首屏就是透明的；
+   dev 首访（Turbopack 边编译边发 chunk）、弱网、老设备上就会看到"半张空页面"。
+   CSS 动画由浏览器直接播，不依赖 JS 何时执行完，播完停在最终态。 */
+@keyframes reveal-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.reveal-up {
+  animation: reveal-up 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+@keyframes reveal-nav {
+  from { opacity: 0; transform: translateY(-20px); }
+  to { opacity: 1; transform: none; }
+}
+.reveal-nav {
+  animation: reveal-nav 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* =============================================================================
  * 入站动画：首次进入站点时盖住首屏，资源就绪后淡出。
  * 预渲染即存在，根 layout 的 beforeInteractive 脚本按 sessionStorage 标记
