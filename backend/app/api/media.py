@@ -178,7 +178,7 @@ async def _upload_media_inner(
 async def delete_media(
     media_id: int,
     request: Request,
-    user: dict = Depends(require_permission("media", "manage")),
+    user: dict = Depends(require_permission("media", "delete")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     """删除文件资源：同时移除物理文件（引用由使用者自行保证）。"""

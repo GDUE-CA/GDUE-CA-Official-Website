@@ -7,17 +7,29 @@
  * - 报名明细：搜索 / 状态筛选 / 服务端分页 / 状态徽章（色调对齐审核中心）
  * - 导出：CSV / Excel（Blob 下载），携带当前状态筛选
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
 import BarChart3 from "@/assets/icons/status/bar-chart-3.svg";
 import Calculator from "@/assets/icons/action/calculator.svg";
 import Download from "@/assets/icons/action/download.svg";
 import ClipboardList from "@/assets/icons/action/clipboard-list.svg";
+import ArrowUp from "@/assets/icons/navigation/arrow-up.svg";
+import ArrowDown from "@/assets/icons/navigation/arrow-down.svg";
+import { cn } from "@/lib/utils";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/admin/review/StatusBadge";
+import { ConfirmDialog } from "@/components/admin/shared/ConfirmDialog";
+import { notify } from "@/components/ui/notice";
 import { FormattedUserActionTime } from "@/components/shared/FormattedUserActionTime";
 import { ApiError } from "@/lib/api/client";
 import {
@@ -25,6 +37,7 @@ import {
   adminFinalizeActivity,
   adminListActivityRegistrations,
   adminExportActivityRegistrations,
+  type ActivityRegistrationSortKey,
 } from "@/lib/api/activityStats";
 import type {
   ActivityStatistics,
@@ -43,6 +56,8 @@ export function ActivityDetail({ activityId }: { activityId: number }) {
   const [statsLoading, setStatsLoading] = useState(true);
   const [statsEmpty, setStatsEmpty] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
+  /** 结算确认弹窗（替代原生 confirm） */
+  const [finalizeOpen, setFinalizeOpen] = useState(false);
   const [finalizeNotice, setFinalizeNotice] = useState<string | null>(null);
   const [statsError, setStatsError] = useState<string | null>(null);
 
@@ -71,7 +86,7 @@ export function ActivityDetail({ activityId }: { activityId: number }) {
 
   /** 生成/刷新统计快照（仅已结束活动；后端会校验并返回错误） */
   async function handleFinalize() {
-    if (!confirm(t("admin.activityDetail.finalizeConfirm"))) return;
+    setFinalizeOpen(false);
     setFinalizing(true);
     setFinalizeNotice(null);
     setStatsError(null);
@@ -110,11 +125,11 @@ export function ActivityDetail({ activityId }: { activityId: number }) {
       URL.revokeObjectURL(url);
       return true;
     } catch (e) {
-      alert(
-        `${t("admin.activityDetail.exportFailed")}: ${
-          e instanceof Error ? e.message : "Export failed"
-        }`
-      );
+      notify({
+        kind: "error",
+        message: t("admin.activityDetail.exportFailed"),
+        description: e instanceof Error ? e.message : undefined,
+      });
       return false;
     }
   }
@@ -146,7 +161,7 @@ export function ActivityDetail({ activityId }: { activityId: number }) {
                   <FormattedUserActionTime utcIso={stats.generated_at} />
                 </span>
               )}
-              <Button size="sm" variant="outline" onClick={handleFinalize} disabled={finalizing}>
+              <Button size="sm" variant="outline" onClick={() => setFinalizeOpen(true)} disabled={finalizing}>
                 {finalizing ? (
                   <Loader2 className="h-4 w-4 animate-spin mr-1" />
                 ) : (
@@ -159,9 +174,13 @@ export function ActivityDetail({ activityId }: { activityId: number }) {
         </CardHeader>
         <CardContent>
           {statsLoading ? (
-            <div className="flex items-center gap-2 text-muted-foreground py-6 justify-center">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t("common.loading")}
+            <div className="grid gap-3 py-2 sm:grid-cols-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="space-y-2 rounded-lg border border-border/60 p-3">
+                  <Skeleton className="h-7 w-12" />
+                  <Skeleton className="h-3 w-20" />
+                </div>
+              ))}
             </div>
           ) : statsError ? (
             <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">
@@ -196,6 +215,17 @@ export function ActivityDetail({ activityId }: { activityId: number }) {
 
       {/* 报名明细 */}
       <RegistrationsSection activityId={activityId} onExport={handleExport} />
+
+      {/* 结算确认：重算统计快照会覆盖旧快照，先让用户看清再点 */}
+      <ConfirmDialog
+        open={finalizeOpen}
+        onOpenChange={setFinalizeOpen}
+        title={t("admin.activityDetail.finalizeConfirm")}
+        description={t("admin.activityDetail.finalizeDesc")}
+        confirmLabel={t("admin.activityDetail.finalizeBtn")}
+        onConfirm={handleFinalize}
+        busy={finalizing}
+      />
     </div>
   );
 }
@@ -222,6 +252,11 @@ function RegistrationsSection({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [statusFilter, setStatusFilter] = useState<"" | RegistrationStatus>("");
   const [page, setPage] = useState(1);
+  /** 服务端排序（跨页一致）：点表头在 升序 / 降序 / 默认顺序 间循环 */
+  const [sort, setSort] = useState<{
+    key: ActivityRegistrationSortKey;
+    dir: "asc" | "desc";
+  } | null>(null);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const load = useCallback(async () => {
@@ -233,6 +268,8 @@ function RegistrationsSection({
         q: query || undefined,
         page,
         page_size: PAGE_SIZE,
+        sort: sort?.key,
+        order: sort?.dir,
       });
       setItems(res.items);
       setTotal(res.total);
@@ -241,7 +278,60 @@ function RegistrationsSection({
     } finally {
       setLoading(false);
     }
-  }, [activityId, statusFilter, query, page]);
+  }, [activityId, statusFilter, query, page, sort]);
+
+  function toggleSort(key: ActivityRegistrationSortKey) {
+    setPage(1);
+    setSort((prev) => {
+      if (!prev || prev.key !== key) return { key, dir: "asc" };
+      if (prev.dir === "asc") return { key, dir: "desc" };
+      return null;
+    });
+  }
+
+  /** 可排序表头：胶囊按钮 + 箭头，保持原有 th 的显隐类 */
+  function sortableHeader(
+    key: ActivityRegistrationSortKey,
+    label: ReactNode,
+    className?: string
+  ) {
+    const active = sort?.key === key;
+    return (
+      <th
+        className={cn("px-3 py-2", className)}
+        aria-sort={
+          active ? (sort?.dir === "asc" ? "ascending" : "descending") : undefined
+        }
+      >
+        <button
+          type="button"
+          onClick={() => toggleSort(key)}
+          className={cn(
+            "-mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors hover:text-foreground",
+            active && "text-foreground"
+          )}
+          title={
+            active
+              ? sort?.dir === "asc"
+                ? t("admin.list.sortDesc")
+                : t("admin.list.clearSort")
+              : t("admin.list.sortAsc")
+          }
+        >
+          <span>{label}</span>
+          {active ? (
+            sort?.dir === "asc" ? (
+              <ArrowUp className="h-3 w-3" />
+            ) : (
+              <ArrowDown className="h-3 w-3" />
+            )
+          ) : (
+            <ArrowUp className="h-3 w-3 opacity-30" />
+          )}
+        </button>
+      </th>
+    );
+  }
 
   useEffect(() => {
     load();
@@ -316,9 +406,15 @@ function RegistrationsSection({
       </CardHeader>
       <CardContent>
         {loading ? (
-          <div className="flex items-center gap-2 text-muted-foreground py-8 justify-center">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            {t("common.loading")}
+          <div className="space-y-2 py-2">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3 rounded-lg border border-border/60 px-3 py-2">
+                <Skeleton className="h-3.5 w-24" />
+                <Skeleton className="h-3.5 w-16" />
+                <span className="flex-1" />
+                <Skeleton className="h-7 w-16 rounded-full" />
+              </div>
+            ))}
           </div>
         ) : error ? (
           <p className="text-sm text-destructive py-8 text-center">{error}</p>
@@ -331,16 +427,31 @@ function RegistrationsSection({
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2">{t("admin.activityDetail.regColName")}</th>
-                  <th className="px-3 py-2">{t("admin.activityDetail.regColStudentId")}</th>
-                  <th className="px-3 py-2 hidden md:table-cell">{t("admin.activityDetail.regColCollege")}</th>
+                  {sortableHeader("name", t("admin.activityDetail.regColName"))}
+                  {sortableHeader(
+                    "student_id",
+                    t("admin.activityDetail.regColStudentId")
+                  )}
+                  {sortableHeader(
+                    "college",
+                    t("admin.activityDetail.regColCollege"),
+                    "hidden md:table-cell"
+                  )}
                   <th className="px-3 py-2 hidden lg:table-cell">{t("admin.activityDetail.regColMajor")}</th>
                   <th className="px-3 py-2">{t("admin.activityDetail.regColPhone")}</th>
                   <th className="px-3 py-2 hidden lg:table-cell">{t("admin.activityDetail.regColEmail")}</th>
-                  <th className="px-3 py-2">{t("admin.activityDetail.regColStatus")}</th>
+                  {sortableHeader("status", t("admin.activityDetail.regColStatus"))}
                   <th className="px-3 py-2 hidden xl:table-cell">{t("admin.activityDetail.regColRemark")}</th>
-                  <th className="px-3 py-2 hidden sm:table-cell">{t("admin.activityDetail.regColCheckedInAt")}</th>
-                  <th className="px-3 py-2 hidden sm:table-cell">{t("admin.activityDetail.regColSubmittedAt")}</th>
+                  {sortableHeader(
+                    "checked_in_at",
+                    t("admin.activityDetail.regColCheckedInAt"),
+                    "hidden sm:table-cell"
+                  )}
+                  {sortableHeader(
+                    "submitted_at",
+                    t("admin.activityDetail.regColSubmittedAt"),
+                    "hidden sm:table-cell"
+                  )}
                   <th className="px-3 py-2 hidden xl:table-cell">{t("admin.activityDetail.regColSubmitIp")}</th>
                 </tr>
               </thead>

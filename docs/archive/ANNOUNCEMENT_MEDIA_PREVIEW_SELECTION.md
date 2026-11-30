@@ -1,5 +1,6 @@
 # 公告详情页多媒体与办公文档在线预览 —— 组件选型说明文档
 
+> **历史归档（2026-11-24）**：本文是当时的选型决策记录，不作为当前实现验收依据。
 > 适用范围：官网公告详情页（`/{locale}/announcements/{id}`）的附件在线预览模块
 > 对应代码：`frontend/components/announcements/AnnouncementAttachments.tsx`、`frontend/components/announcements/PdfPreview.tsx`
 > 后端契约：`backend/app/api/announcements.py`（`POST/DELETE /api/admin/announcements/{aid}/attachments`）
@@ -84,10 +85,10 @@
 
 | 需求 | 落地位置 |
 | --- | --- |
-| 视频/音频/PDF 原生在线渲染与播放 | [AnnouncementAttachments.tsx](file:///c:/Users/xuanxuan/Desktop/GDUE-CA-Official-Website-main/frontend/components/announcements/AnnouncementAttachments.tsx) |
-| PDF 逐页渲染/翻页/缩放 | [PdfPreview.tsx](file:///c:/Users/xuanxuan/Desktop/GDUE-CA-Official-Website-main/frontend/components/announcements/PdfPreview.tsx) |
+| 视频/音频/PDF 原生在线渲染与播放 | [AnnouncementAttachments.tsx](../../frontend/components/announcements/AnnouncementAttachments.tsx) |
+| PDF 逐页渲染/翻页/缩放 | [PdfPreview.tsx](../../frontend/components/announcements/PdfPreview.tsx) |
 | iOS 屏幕镜像（AirPlay） | `AnnouncementAttachments.tsx` 中 `x-webkit-airplay="allow"` |
-| pdf.js Worker 静态资源 | [public/pdf/pdf.worker.min.mjs](file:///c:/Users/xuanxuan/Desktop/GDUE-CA-Official-Website-main/frontend/public/pdf/pdf.worker.min.mjs) |
-| CSP / 中间件放行 | [proxy.ts](file:///c:/Users/xuanxuan/Desktop/GDUE-CA-Official-Website-main/frontend/proxy.ts) |
-| 附件上传（类型/大小双白名单校验） | [announcements.py](file:///c:/Users/xuanxuan/Desktop/GDUE-CA-Official-Website-main/backend/app/api/announcements.py) |
-| 各端兼容性实测结论 | [ANNOUNCEMENT_MEDIA_PREVIEW_COMPAT_REPORT.md](file:///c:/Users/xuanxuan/Desktop/GDUE-CA-Official-Website-main/docs/ANNOUNCEMENT_MEDIA_PREVIEW_COMPAT_REPORT.md) |
+| pdf.js Worker 静态资源 | [public/pdf/pdf.worker.min.mjs](../../frontend/public/pdf/pdf.worker.min.mjs) |
+| CSP / 中间件放行 | [proxy.ts](../../frontend/proxy.ts) |
+| 附件上传（类型/大小双白名单校验） | [announcements.py](../../backend/app/api/announcements.py) |
+| 各端兼容性实测结论 | [ANNOUNCEMENT_MEDIA_PREVIEW_COMPAT_REPORT.md](ANNOUNCEMENT_MEDIA_PREVIEW_COMPAT_REPORT.md) |

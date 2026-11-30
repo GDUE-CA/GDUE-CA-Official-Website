@@ -7,10 +7,10 @@
 - GET /api/security/network：读取网络配置（需 security view）
 - PUT /api/security/network：修改网络配置（需 security manage）
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import ctx_uid, log_action
@@ -23,9 +23,18 @@ from app.core.brute_force import (
 )
 from app.core.middleware import get_client_ip
 from app.core.permissions import require_permission
-from app.db.models import AuditLog, IpRule, IpRuleType, NetworkConfigHistory, SystemSetting
+from app.db.models import (
+    AuditLog,
+    IpRule,
+    IpRuleType,
+    LoginSession,
+    NetworkConfigHistory,
+    SystemSetting,
+    User,
+)
 from app.db.session import get_db
 from app.schemas.security import (
+    AdminSessionOut,
     BanOut,
     BanResetRequest,
     BanStatusOut,
@@ -117,7 +126,7 @@ async def create_ip_rule(
 async def delete_ip_rule(
     rule_id: int,
     request: Request,
-    user: dict = Depends(require_permission("security", "manage")),
+    user: dict = Depends(require_permission("security", "delete")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     rec = await db.get(IpRule, rule_id)
@@ -301,3 +310,115 @@ async def reset_ban_stage(
          get_client_ip(request))
     await db.commit()
     return {"ok": True, "reset": reset}
+
+
+# ---------- 在线会话（管理端）：查看全站在线设备 + 强制下线 ----------
+def _naive_utc_now() -> datetime:
+    """数据库会话时间列统一存 naive UTC（同 app.db.models.UTCDateTime 约定）。"""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+@admin_router.get("/sessions")
+async def list_active_sessions(
+    q: str | None = Query(default=None, description="账号 / 邮箱 / IP / 设备关键字"),
+    active_only: bool = Query(default=True, description="仅显示未撤销且未过期的会话"),
+    idle_minutes: int | None = Query(
+        default=None, ge=1, le=10080,
+        description="只显示最近 N 分钟内有活动的会话（滑动续期写入 last_active_at）",
+    ),
+    page: int = 1,
+    page_size: int = 20,
+    user: dict = Depends(require_permission("security", "view")),
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    """分页列出全站登录会话（默认只看仍然有效的）。
+
+    会话表是登录时落库的真实记录（login_sessions），踢出即写 revoked，
+    token 校验会立即失效，所以这里不需要维护第二份在线状态。
+    """
+    stmt = select(LoginSession).join(User, User.id == LoginSession.user_id)
+    now = _naive_utc_now()
+    if active_only:
+        stmt = stmt.where(
+            LoginSession.revoked.is_(False),
+            LoginSession.expires_at > now,
+        )
+    if idle_minutes:
+        stmt = stmt.where(LoginSession.last_active_at >= now - timedelta(minutes=idle_minutes))
+    if q:
+        kw = f"%{q.strip()}%"
+        stmt = stmt.where(
+            or_(
+                User.username.ilike(kw),
+                User.real_name.ilike(kw),
+                User.email.ilike(kw),
+                LoginSession.ip.ilike(kw),
+                LoginSession.device_name.ilike(kw),
+            )
+        )
+    stmt = stmt.order_by(LoginSession.last_active_at.desc(), LoginSession.id.desc())
+
+    rows_page = await paginate(db, stmt, page, page_size)
+    rows = rows_page["items"]
+    uids = {r.user_id for r in rows}
+    profiles: dict[int, User] = {}
+    if uids:
+        for u in (await db.execute(select(User).where(User.id.in_(uids)))).scalars().all():
+            profiles[u.id] = u
+
+    jti = user.get("jti")
+    items = []
+    for r in rows:
+        p = profiles.get(r.user_id)
+        items.append(AdminSessionOut(
+            id=r.id,
+            user_id=r.user_id,
+            username=p.username if p else f"#{r.user_id}",
+            real_name=p.real_name if p else None,
+            email=p.email if p else None,
+            device_name=r.device_name,
+            device_model=r.device_model,
+            ip=r.ip,
+            location_zh=r.location_zh,
+            location_en=r.location_en,
+            remember_device=r.remember_device,
+            revoked=r.revoked,
+            login_at=r.login_at,
+            last_active_at=r.last_active_at,
+            expires_at=r.expires_at,
+            is_current=bool(jti) and r.session_id == jti,
+        ))
+    return {
+        "items": items,
+        "total": rows_page["total"],
+        "page": rows_page["page"],
+        "page_size": rows_page["page_size"],
+    }
+
+
+@admin_router.delete("/sessions/{session_row_id}")
+async def revoke_active_session(
+    session_row_id: int,
+    request: Request,
+    user: dict = Depends(require_permission("security", "manage")),
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    """强制下线一条会话（等价于该设备立即失效，需重新登录）。
+
+    manage 仅 super_admin：踢人属于高影响动作，普通 admin 只能看。
+    """
+    sess = (await db.execute(
+        select(LoginSession).join(User, User.id == LoginSession.user_id)
+        .where(LoginSession.id == session_row_id)
+    )).scalar_one_or_none()
+    if not sess:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    if sess.revoked:
+        raise HTTPException(status_code=400, detail="该会话已退出")
+    sess.revoked = True
+    sess.revoked_at = _naive_utc_now()
+    _log(db, user, "session.admin_revoke",
+         f"session:{sess.session_id[:8]} user:{sess.user_id} device:{sess.device_model}",
+         get_client_ip(request))
+    await db.commit()
+    return {"ok": True, "current_kicked": bool(user.get("jti")) and sess.session_id == user.get("jti")}

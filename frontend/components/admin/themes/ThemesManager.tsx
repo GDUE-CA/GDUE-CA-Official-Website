@@ -9,6 +9,7 @@
  * - 「导入 JSON」：读取本地 .json 文件预填新建表单（管理员上传节日主题无需改前端代码）
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
 import Plus from "@/assets/icons/action/plus.svg";
 import Pencil from "@/assets/icons/action/pencil.svg";
@@ -16,7 +17,9 @@ import Trash2 from "@/assets/icons/action/trash-2.svg";
 import Palette from "@/assets/icons/status/palette.svg";
 import Upload from "@/assets/icons/action/upload.svg";
 import { useI18n } from "@/i18n/provider";
+import { notify } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -185,7 +188,7 @@ export function ThemesManager() {
         fieldErrors.clear();
         setDialog({ mode: "create" });
       } catch {
-        alert(t("admin.themes.errImportInvalid"));
+        notify({ kind: "error", message: t("admin.themes.errImportInvalid") });
       }
     };
     reader.readAsText(file);
@@ -252,18 +255,32 @@ export function ThemesManager() {
       await adminUpdateTheme(theme.id, { enabled });
       await load();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Update failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     }
   }
 
-  async function handleDelete(theme: Theme) {
-    if (!confirm(t("admin.themes.deleteConfirm", { name: theme.name }))) return;
+  const [delTarget, setDelTarget] = useState<Theme | null>(null);
+  const [delBusy, setDelBusy] = useState(false);
+
+  async function runDelete(theme: Theme) {
+    setDelBusy(true);
     try {
       await adminDeleteTheme(theme.id);
       setNotice(t("admin.themes.deleted"));
       await load();
+      setDelTarget(null);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Delete failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
+    } finally {
+      setDelBusy(false);
     }
   }
 
@@ -308,9 +325,13 @@ export function ThemesManager() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="flex items-center gap-2 text-muted-foreground py-8 justify-center">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t("common.loading")}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="space-y-2 rounded-lg border border-border/60 p-3">
+                  <Skeleton className="h-24 w-full rounded-md" />
+                  <Skeleton className="h-3.5 w-24" />
+                </div>
+              ))}
             </div>
           ) : error ? (
             <p className="text-sm text-destructive py-8 text-center">{error}</p>
@@ -386,7 +407,7 @@ export function ThemesManager() {
                               variant="ghost"
                               size="icon"
                               disabled={builtin}
-                              onClick={() => handleDelete(th)}
+                              onClick={() => setDelTarget(th)}
                               aria-label={t("admin.themes.deleteBtn")}
                             >
                               <Trash2 className="h-4 w-4 text-destructive" />
@@ -527,6 +548,19 @@ export function ThemesManager() {
           </div>
         </DialogContent>
       </Dialog>
+      {/* P2：删除改为输入对象名确认 */}
+      <DangerConfirm
+        open={!!delTarget}
+        onOpenChange={(next) => {
+          if (!next) setDelTarget(null);
+        }}
+        title={t("admin.themes.deleteConfirm", { name: delTarget?.name ?? "" })}
+        phrase={delTarget?.name ?? ""}
+        busy={delBusy}
+        onConfirm={() => {
+          if (delTarget) return runDelete(delTarget);
+        }}
+      />
     </div>
   );
 }

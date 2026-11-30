@@ -22,6 +22,8 @@ import ImageIcon from "@/assets/icons/status/image.svg";
 import RotateCcw from "@/assets/icons/action/rotate-ccw.svg";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ImageCropDialog } from "@/components/admin/shared/ImageCropDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -175,6 +177,16 @@ export function HeroManager() {
     }
   }
 
+  /** P3：先裁成 16:9 再上传，避免超宽/超高原图直接铺到首屏 */
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [cropOpen, setCropOpen] = useState(false);
+
+  async function handleCropConfirm(blob: Blob, file: File) {
+    const name = `${file.name.replace(/\.[^.]+$/, "") || "hero"}-crop.jpg`;
+    await handleUpload(new File([blob], name, { type: "image/jpeg" }));
+    setCropOpen(false);
+  }
+
   async function handleSave() {
     if (!cfg) return;
     setSaving(true);
@@ -214,9 +226,20 @@ export function HeroManager() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 text-muted-foreground py-16 justify-center">
-        <Loader2 className="h-4 w-4 animate-spin" />
-        {t("common.loading")}
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <Skeleton className="h-6 w-36" />
+          <Skeleton className="h-4 w-72" />
+        </div>
+        <Skeleton className="h-44 w-full rounded-xl" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="space-y-2 rounded-lg border border-border/60 p-4">
+              <Skeleton className="h-3.5 w-20" />
+              <Skeleton className="h-9 w-full" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -340,7 +363,11 @@ export function HeroManager() {
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) void handleUpload(f);
+                  if (f) {
+                    setCropFile(f);
+                    setCropOpen(true);
+                    e.target.value = "";
+                  }
                 }}
               />
               <Button
@@ -661,6 +688,20 @@ export function HeroManager() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* P3：首屏图上传前先裁成 16:9 */}
+      <ImageCropDialog
+        open={cropOpen}
+        onOpenChange={(next) => {
+          setCropOpen(next);
+          if (!next) setCropFile(null);
+        }}
+        file={cropFile}
+        aspect={16 / 9}
+        outputLongEdge={1920}
+        busy={uploading}
+        onConfirm={handleCropConfirm}
+      />
     </div>
   );
 }

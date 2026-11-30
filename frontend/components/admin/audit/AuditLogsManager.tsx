@@ -20,6 +20,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { adminExportAuditLogs, adminListAuditLogs, type AuditLogFilters } from "@/lib/api/auditLogs";
 import { FormattedUserActionTime } from "@/components/shared/FormattedUserActionTime";
 import { DbTraceDialog } from "@/components/admin/audit/DbTraceDialog";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { AuditLogInfo } from "@/types/api";
 
 /** 常用动作前缀快捷筛选（动作字符串本身即数据，不做翻译） */
@@ -30,13 +32,18 @@ export function AuditLogsManager() {
   const { t } = useI18n();
   const [items, setItems] = useState<AuditLogInfo[]>([]);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [action, setAction] = useState("");
-  const [q, setQ] = useState("");
-  const [target, setTarget] = useState("");
-  const [userId, setUserId] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  // P0-2：动作/关键词/目标/用户/日期区间/页码全部进 URL，便于「复制这一屏给同事」
+  const query = useListQuery(
+    ["action", "q", "target", "user", "date_from", "date_to", "page"] as const,
+    { page: "1" },
+  );
+  const page = Math.max(1, Number(query.values.page) || 1);
+  const action = query.values.action;
+  const q = query.values.q;
+  const target = query.values.target;
+  const userId = query.values.user;
+  const dateFrom = query.values.date_from;
+  const dateTo = query.values.date_to;
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [copiedId, setCopiedId] = useState<number | null>(null);
@@ -139,8 +146,7 @@ export function AuditLogsManager() {
               key={a}
               type="button"
               onClick={() => {
-                setAction(a);
-                setPage(1);
+                query.setMany({ action: a, page: "" });
               }}
               className={`px-3 h-9 text-sm transition-colors ${
                 action === a
@@ -157,8 +163,7 @@ export function AuditLogsManager() {
           <Input
             value={q}
             onChange={(e) => {
-              setQ(e.target.value);
-              setPage(1);
+              query.setMany({ q: e.target.value, page: "" });
             }}
             placeholder={t("admin.auditLogs.searchPlaceholder")}
             className="pl-8"
@@ -171,8 +176,7 @@ export function AuditLogsManager() {
         <Input
           value={target}
           onChange={(e) => {
-            setTarget(e.target.value);
-            setPage(1);
+            query.setMany({ target: e.target.value, page: "" });
           }}
           placeholder={t("admin.auditLogs.targetPlaceholder")}
           className="w-44"
@@ -180,8 +184,7 @@ export function AuditLogsManager() {
         <Input
           value={userId}
           onChange={(e) => {
-            setUserId(e.target.value.replace(/[^0-9]/g, ""));
-            setPage(1);
+            query.setMany({ user: e.target.value.replace(/[^0-9]/g, ""), page: "" });
           }}
           placeholder={t("admin.auditLogs.userIdPlaceholder")}
           inputMode="numeric"
@@ -191,8 +194,7 @@ export function AuditLogsManager() {
           type="date"
           value={dateFrom}
           onChange={(e) => {
-            setDateFrom(e.target.value);
-            setPage(1);
+            query.setMany({ date_from: e.target.value, page: "" });
           }}
           aria-label={t("admin.auditLogs.dateFrom")}
           className="w-40"
@@ -202,8 +204,7 @@ export function AuditLogsManager() {
           type="date"
           value={dateTo}
           onChange={(e) => {
-            setDateTo(e.target.value);
-            setPage(1);
+            query.setMany({ date_to: e.target.value, page: "" });
           }}
           aria-label={t("admin.auditLogs.dateTo")}
           className="w-40"
@@ -215,9 +216,18 @@ export function AuditLogsManager() {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center py-16 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" />
-        </div>
+        <Card>
+          <CardContent className="space-y-3 p-4" aria-hidden="true">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3">
+                <Skeleton className="h-3.5 w-24 shrink-0" />
+                <Skeleton className="h-3.5 w-20 shrink-0" />
+                <Skeleton className="h-3.5 flex-1" />
+                <Skeleton className="hidden h-3.5 w-24 shrink-0 sm:block" />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       ) : items.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
@@ -300,13 +310,23 @@ export function AuditLogsManager() {
       {/* 分页 */}
       {totalPages > 1 && (
         <div className="flex items-center justify-end gap-2 text-sm">
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => query.setValue("page", String(Math.max(1, page - 1)))}
+          >
             {t("common.prevPage")}
           </Button>
           <span className="text-muted-foreground">
             {page} / {totalPages}
           </span>
-          <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page >= totalPages}
+            onClick={() => query.setValue("page", String(Math.min(totalPages, page + 1)))}
+          >
             {t("common.nextPage")}
           </Button>
         </div>

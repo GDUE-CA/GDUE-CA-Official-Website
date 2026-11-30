@@ -6,6 +6,7 @@
  * 分类不预置种子；前台「全部活动」由页面固定渲染，其余胶囊完全来自本页数据。
  */
 import { useEffect, useState } from "react";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -139,14 +140,20 @@ export function ActivityCategoryManager() {
     }
   }
 
-  async function remove(item: ActivityCategory) {
-    if (!confirm(t("admin.activityCategories.deleteConfirm", { name: item.name_zh }))) return;
+  const [delTarget, setDelTarget] = useState<ActivityCategory | null>(null);
+  const [delBusy, setDelBusy] = useState(false);
+
+  async function runRemove(item: ActivityCategory) {
+    setDelBusy(true);
     try {
       await adminDeleteActivityCategory(item.id);
       setNotice({ type: "ok", text: t("admin.activityCategories.deleted") });
       await refresh();
+      setDelTarget(null);
     } catch (error) {
       setNotice({ type: "error", text: error instanceof Error ? error.message : t("admin.activityCategories.deleteFailed") });
+    } finally {
+      setDelBusy(false);
     }
   }
 
@@ -265,7 +272,7 @@ export function ActivityCategoryManager() {
                     <Pencil className="h-4 w-4" />
                     {t("admin.activityCategories.edit")}
                   </Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => remove(item)}>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setDelTarget(item)}>
                     <Trash2 className="h-4 w-4" />
                     {t("admin.activityCategories.delete")}
                   </Button>
@@ -275,6 +282,20 @@ export function ActivityCategoryManager() {
           </ul>
         )}
       </div>
+      {/* P2：删除改为输入对象名确认 */}
+      <DangerConfirm
+        open={!!delTarget}
+        onOpenChange={(next) => {
+          if (!next) setDelTarget(null);
+        }}
+        title={t("admin.activityCategories.deleteConfirm", { name: delTarget?.name_zh ?? "" })}
+        phrase={delTarget?.name_zh ?? ""}
+        confirmLabel={t("admin.activityCategories.delete")}
+        busy={delBusy}
+        onConfirm={() => {
+          if (delTarget) return runRemove(delTarget);
+        }}
+      />
     </div>
   );
 }

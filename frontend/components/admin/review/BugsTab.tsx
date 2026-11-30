@@ -5,12 +5,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
 import Check from "@/assets/icons/action/check.svg";
 import RotateCcw from "@/assets/icons/action/rotate-ccw.svg";
 import Languages from "@/assets/icons/navigation/languages.svg";
 import CheckCheck from "@/assets/icons/action/check-check.svg";
-import XCircle from "@/assets/icons/status/x-circle.svg";
 import Square from "@/assets/icons/action/square.svg";
 import SquareCheck from "@/assets/icons/action/square-check.svg";
 import { useI18n } from "@/i18n/provider";
@@ -19,17 +18,22 @@ import { Card, CardContent } from "@/components/ui/card";
 import { listBugReports, setBugResolved, batchUpdateBugs } from "@/lib/api/bugReport";
 import { batchTranslate } from "@/lib/api/translations";
 import { AdminListCard } from "../shared/AdminListCard";
+import { Skeleton } from "@/components/ui/skeleton";
+import { notify } from "@/components/ui/notice";
 import { StatusBadge } from "./StatusBadge";
 import { BatchBar } from "./BatchBar";
+import { ConfirmDialog } from "@/components/admin/shared/ConfirmDialog";
 import { useBatchSelection } from "./useBatchSelection";
 import { FormattedUserActionTime } from "@/components/shared/FormattedUserActionTime";
 import type { BugReport, TranslationResult } from "@/types/api";
 
 export function BugsTab() {
   const { t, locale } = useI18n();
-  const search = useSearchParams();
   const [items, setItems] = useState<BugReport[]>([]);
-  const [resolvedFilter, setResolvedFilter] = useState<string>(search.get("status") ?? "");
+  // P0-2：?status=open|resolved 与筛选保持同步，刷新/分享链接都能落在同一屏
+  const query = useListQuery(["status"] as const);
+  const resolvedFilter = query.values.status;
+  const setResolvedFilter = (v: string) => query.setValue("status", v);
   const [loading, setLoading] = useState(true);
   // 自动翻译：key = b{id}.{field}
   const [trans, setTrans] = useState<Record<string, TranslationResult>>({});
@@ -91,20 +95,38 @@ export function BugsTab() {
       await setBugResolved(b.id, !b.resolved);
       await refresh();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Update failed");
+      notify({
+        kind: "error",
+        message: t("admin.notice.failed"),
+        description: e instanceof Error ? e.message : undefined,
+        timeout: 6000,
+      });
     }
   }
 
+  /** 批量标记：先弹组件化确认，再执行（替代原生 confirm） */
+  const [pendingBatch, setPendingBatch] = useState<boolean | null>(null);
+
   async function batchAction(resolved: boolean) {
+    setPendingBatch(null);
     if (selected.size === 0) return;
-    if (!confirm(t(resolved ? "admin.bugs.batchConfirmResolve" : "admin.bugs.batchConfirmReopen").replace("{count}", String(selected.size)))) return;
+    const count = selected.size;
     setBatchLoading(true);
     try {
       await batchUpdateBugs([...selected], resolved);
+      notify({
+        kind: "success",
+        message: t("admin.notice.batchDone").replace("{count}", String(count)),
+      });
       setSelected(new Set());
       await refresh();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Batch update failed");
+      notify({
+        kind: "error",
+        message: t("admin.notice.failed"),
+        description: e instanceof Error ? e.message : undefined,
+        timeout: 6000,
+      });
     } finally {
       setBatchLoading(false);
     }
@@ -135,7 +157,16 @@ export function BugsTab() {
       </div>
 
       {loading ? (
-        <div className="text-muted-foreground">{t("common.loading")}</div>
+        <div className="grid gap-3" aria-hidden="true">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="space-y-2.5 rounded-xl border border-border bg-background p-4">
+              <Skeleton className="h-4 w-2/5" />
+              <Skeleton className="h-3 w-4/5" />
+              <Skeleton className="h-3 w-3/5" />
+              <Skeleton className="mt-1 h-8 w-32" rounded="full" />
+            </div>
+          ))}
+        </div>
       ) : items.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
@@ -243,18 +274,41 @@ export function BugsTab() {
               label: t("admin.bugs.batchResolve"),
               icon: CheckCheck,
               variant: "default",
-              onClick: () => batchAction(true),
+              onClick: () => setPendingBatch(true),
             },
             {
               key: "reopen",
               label: t("admin.bugs.batchReopen"),
               icon: RotateCcw,
               variant: "outline",
-              onClick: () => batchAction(false),
+              onClick: () => setPendingBatch(false),
             },
           ]}
         />
       )}
+
+      <ConfirmDialog
+        open={pendingBatch !== null}
+        onOpenChange={(o) => {
+          if (!o) setPendingBatch(null);
+        }}
+        title={
+          pendingBatch !== null
+            ? t(
+                pendingBatch
+                  ? "admin.bugs.batchConfirmResolve"
+                  : "admin.bugs.batchConfirmReopen"
+              ).replace("{count}", String(selected.size))
+            : ""
+        }
+        confirmLabel={
+          pendingBatch ? t("admin.bugs.batchResolve") : t("admin.bugs.batchReopen")
+        }
+        onConfirm={() => {
+          if (pendingBatch !== null) void batchAction(pendingBatch);
+        }}
+        busy={batchLoading}
+      />
     </div>
   );
 }

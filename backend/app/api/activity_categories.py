@@ -130,7 +130,7 @@ async def admin_update_category(
 async def admin_delete_category(
     category_id: int,
     request: Request,
-    user: dict = Depends(require_permission("activities", "manage")),
+    user: dict = Depends(require_permission("activities", "delete")),
     db=Depends(get_db, scope="function"),
 ):
     row = await _get_or_404(db, category_id)

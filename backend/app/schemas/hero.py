@@ -34,6 +34,9 @@ class HeroStat(BaseModel):
     value: dict[str, str] = Field(default_factory=dict)
     # 数字滚动起始值（仅当 value 为纯整数时有意义）；NULL = 无滚动动画
     from_value: int | None = None
+    # 自动统计源：members=在册人数 / schools=覆盖院系 / events=年度活动；
+    # NULL = 使用手工 value（成立年份等固定值）
+    metric: Literal["members", "schools", "events"] | None = None
     label: dict[str, str] = Field(default_factory=dict)
     enabled: bool = True
 

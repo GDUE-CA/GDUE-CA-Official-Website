@@ -2183,6 +2183,27 @@ export interface BGConfirmRequest {
   confirmed: boolean;
 }
 
+/** 后台「在线会话」列表项（GET /api/admin/security/sessions） */
+export interface AdminSession {
+  id: number;
+  user_id: number;
+  username: string;
+  real_name: string | null;
+  email: string | null;
+  device_name: string;
+  device_model: string;
+  ip: string | null;
+  location_zh: string | null;
+  location_en: string | null;
+  remember_device: boolean;
+  revoked: boolean;
+  login_at: string;
+  last_active_at: string;
+  expires_at: string;
+  /** 该会话就是发起本次请求的会话 */
+  is_current: boolean;
+}
+
 /* ===================== /setting 账号自服务（/api/account） ===================== */
 
 /** 深浅色模式 */
@@ -2556,6 +2577,8 @@ export interface HeroButton {
 export interface HeroStat {
   value: LocalizedText;
   from_value: number | null;
+  /** 自动统计源；为空表示使用手工 value（如成立年份） */
+  metric?: "members" | "schools" | "events" | null;
   label: LocalizedText;
   enabled: boolean;
 }

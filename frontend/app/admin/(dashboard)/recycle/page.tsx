@@ -26,6 +26,8 @@ import {
   type RecycleList,
 } from "@/lib/api/recycle";
 import { FormattedUserActionTime } from "@/components/shared/FormattedUserActionTime";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
+import { ConfirmDialog } from "@/components/admin/shared/ConfirmDialog";
 
 /** UTC 时间 → 可用于 <time> 的 Z 后缀 ISO（后端旧壳接口输出无 Z 的 naive UTC） */
 function ensureUtcZ(value: string | null): string | null {
@@ -55,8 +57,16 @@ export default function RecyclePage() {
     refresh();
   }, [refresh]);
 
-  async function handleRestore(rtype: "user" | "activity", rid: number) {
-    if (!confirm(t("admin.recycle.restoreConfirm"))) return;
+  /** 待确认的恢复目标（组件化确认，取代 window.confirm） */
+  const [restoreTarget, setRestoreTarget] = useState<{
+    rtype: "user" | "activity";
+    rid: number;
+  } | null>(null);
+
+  async function handleRestore() {
+    if (!restoreTarget) return;
+    const { rtype, rid } = restoreTarget;
+    setRestoreTarget(null);
     setBusyKey(`${rtype}-${rid}-restore`);
     setNotice(null);
     try {
@@ -70,13 +80,27 @@ export default function RecyclePage() {
     }
   }
 
+  /** 待确认的永久删除目标（P2：改为输入对象名确认，取代 window.confirm） */
+  const [purgeTarget, setPurgeTarget] = useState<{
+    rtype: "user" | "activity";
+    rid: number;
+    label: string;
+  } | null>(null);
+
   async function handlePurge(rtype: "user" | "activity", rid: number, label: string) {
-    if (!confirm(t("admin.recycle.purgeConfirm", { name: label }))) return;
+    setPurgeTarget({ rtype, rid, label });
+  }
+
+  /** 用户在 DangerConfirm 里敲对了对象名后才真正执行 */
+  async function runPurge() {
+    if (!purgeTarget) return;
+    const { rtype, rid } = purgeTarget;
     setBusyKey(`${rtype}-${rid}-purge`);
     setNotice(null);
     try {
       await purgeRecycleItem(rtype, rid);
       setNotice({ type: "ok", text: t("admin.recycle.purgeOk") });
+      setPurgeTarget(null);
       await refresh();
     } catch (e) {
       setNotice({ type: "error", text: e instanceof Error ? e.message : "Purge failed" });
@@ -169,7 +193,7 @@ export default function RecyclePage() {
                             variant="outline"
                             size="sm"
                             disabled={busyKey === `${key}-restore`}
-                            onClick={() => handleRestore("user", u.id)}
+                            onClick={() => setRestoreTarget({ rtype: "user", rid: u.id })}
                           >
                             {busyKey === `${key}-restore` ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -242,7 +266,7 @@ export default function RecyclePage() {
                             variant="outline"
                             size="sm"
                             disabled={busyKey === `${key}-restore`}
-                            onClick={() => handleRestore("activity", a.id)}
+                            onClick={() => setRestoreTarget({ rtype: "activity", rid: a.id })}
                           >
                             {busyKey === `${key}-restore` ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -274,6 +298,34 @@ export default function RecyclePage() {
           )}
         </div>
       )}
+
+      {/* 恢复确认：不拦一下容易误点，但恢复本身可逆，用轻量确认 */}
+      <ConfirmDialog
+        open={restoreTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setRestoreTarget(null);
+        }}
+        title={t("admin.recycle.restoreConfirm")}
+        confirmLabel={t("admin.recycle.restore")}
+        busy={!!busyKey && busyKey.endsWith("-restore")}
+        onConfirm={handleRestore}
+      />
+
+      {/* P2：永久删除改为输入对象名确认 */}
+      <DangerConfirm
+        open={purgeTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setPurgeTarget(null);
+        }}
+        title={t("admin.danger.purgeTitle")}
+        description={t("admin.recycle.purgeConfirm", {
+          name: purgeTarget?.label ?? "",
+        })}
+        phrase={purgeTarget?.label ?? ""}
+        confirmLabel={t("admin.recycle.purge")}
+        busy={!!busyKey && busyKey.endsWith("-purge")}
+        onConfirm={runPurge}
+      />
     </div>
   );
 }

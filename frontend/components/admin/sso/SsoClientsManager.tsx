@@ -12,6 +12,7 @@ import RefreshCw from "@/assets/icons/action/refresh-cw.svg";
 import Trash2 from "@/assets/icons/action/trash-2.svg";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -40,6 +41,7 @@ import { FormattedUserActionTime } from "@/components/shared/FormattedUserAction
 import type { SsoClient } from "@/types/api";
 import { useServerFieldErrors } from "@/lib/hooks/useServerFieldErrors";
 import { FieldError } from "@/components/ui/field-error";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
 
 /** 后端请求体字段名（data-field 对位，与 1001 data.errors[].field 一致） */
 type SsoClientField =
@@ -126,12 +128,20 @@ export function SsoClientsManager() {
     }
   }
 
-  async function handleDelete(c: SsoClient) {
-    if (!window.confirm(t("admin.sso.deleteConfirm", { name: c.name }))) return;
+  /** P2：删除客户端改为输入客户端名称确认 */
+  const [delTarget, setDelTarget] = useState<SsoClient | null>(null);
+
+  function handleDelete(c: SsoClient) {
+    setDelTarget(c);
+  }
+
+  async function runDelete() {
+    if (!delTarget) return;
     setBusy(true);
     setError(null);
     try {
-      await adminDeleteSsoClient(c.id);
+      await adminDeleteSsoClient(delTarget.id);
+      setDelTarget(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("common.error"));
@@ -164,8 +174,16 @@ export function SsoClientsManager() {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center py-16 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" />
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-3 rounded-lg border border-border/60 p-4">
+              <div className="flex-1 space-y-1.5">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="h-3 w-60" />
+              </div>
+              <Skeleton className="h-8 w-16" />
+            </div>
+          ))}
         </div>
       ) : clients.length === 0 ? (
         <Card>
@@ -283,6 +301,19 @@ export function SsoClientsManager() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* P2：删除 SSO 客户端需输入客户端名称确认 */}
+      <DangerConfirm
+        open={delTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setDelTarget(null);
+        }}
+        title={t("admin.sso.deleteConfirm", { name: delTarget?.name ?? "" })}
+        description={t("admin.sso.deleteConfirm", { name: delTarget?.name ?? "" })}
+        phrase={delTarget?.name ?? ""}
+        busy={busy}
+        onConfirm={runDelete}
+      />
     </div>
   );
 }

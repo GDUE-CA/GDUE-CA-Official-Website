@@ -22,11 +22,22 @@ from app.schemas.register import (
     RegistrationStatus,
     RegistrationType as RegistrationTypeSchema,
 )
+from app.utils.crud import paginate
 from app.utils.export import registrations_to_csv, registrations_to_xlsx
 from app.utils.receipt import unique_receipt_code
 from app.utils.translator import detect_lang
 
 router = APIRouter(prefix="/api/registrations", tags=["registrations"])
+
+# 管理端列表可排序字段白名单：只暴露前端表格真正展示的列，
+# 避免把任意 ORM 字段（含 submit_ip 等敏感列）变成可探测的排序探针。
+REGISTRATION_SORT_COLUMNS = {
+    "name": Registration.name,
+    "student_id": Registration.student_id,
+    "college": Registration.college,
+    "status": Registration.status,
+    "submitted_at": Registration.submitted_at,
+}
 
 
 def _log(db: AsyncSession, ctx_or_uid, action: str, target: str | None, ip: str | None):
@@ -91,7 +102,7 @@ async def submit_for_activity(
 
 
 # ---------- 管理员：列表 + 筛选 ----------
-@router.get("", response_model=list[RegistrationOut])
+@router.get("", response_model=list[RegistrationOut] | dict)
 async def list_registrations(
     activity_id: int | None = Query(default=None),
     status_filter: RegistrationStatus | None = Query(default=None, alias="status"),
@@ -99,6 +110,15 @@ async def list_registrations(
     keyword: str | None = None,
     page: int = 1,
     per_page: int = 50,
+    with_total: bool = Query(
+        default=False,
+        description="为 true 时返回 {items,total,page,page_size}，供后台分页控件使用；缺省仍返回裸数组（兼容旧调用方）",
+    ),
+    sort: str | None = Query(
+        default=None,
+        description="排序字段白名单：name / student_id / college / status / submitted_at；缺省按提交时间倒序",
+    ),
+    order: Literal["asc", "desc"] = Query(default="desc"),
     user: dict = Depends(require_permission("review.registrations", "view")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
@@ -120,6 +140,18 @@ async def list_registrations(
             )
         )
     stmt = stmt.order_by(Registration.submitted_at.desc())
+    if sort:
+        col = REGISTRATION_SORT_COLUMNS.get(sort)
+        if col is None:
+            raise HTTPException(
+                status_code=400,
+                detail=f"不支持的排序字段：{sort}",
+            )
+        # 排序值相同（如大量 pending）时用 id 兜底，保证分页跨页顺序稳定
+        stmt = stmt.order_by(col.asc() if order == "asc" else col.desc(), Registration.id.asc())
+    # 分页控件需要总数：交给统一工具处理（它自带 count + offset/limit）
+    if with_total:
+        return await paginate(db, stmt, page, per_page, out_model=RegistrationOut)
     stmt = stmt.offset((page - 1) * per_page).limit(per_page)
     result = await db.execute(stmt)
     return result.scalars().all()

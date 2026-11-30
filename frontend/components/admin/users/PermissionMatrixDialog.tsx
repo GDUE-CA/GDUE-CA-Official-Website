@@ -23,6 +23,8 @@ import { updateUser } from "@/lib/api/auth";
 import {
   PERMISSION_MODULES,
   ROLE_DEFAULTS,
+  actionsAllow,
+  DELETE_DENY,
   type PermissionAction,
 } from "@/lib/permissions";
 import type { AdminUser } from "@/types/api";
@@ -60,7 +62,8 @@ function actionChecked(
   mod: string,
   action: PermissionAction
 ): boolean {
-  return (overrides[mod] ?? []).includes(action);
+  // 与后端 module_allows 同规则：旧覆盖（只有 view/manage）视为可删
+  return actionsAllow(overrides[mod], action);
 }
 
 export function PermissionMatrixDialog({
@@ -88,8 +91,20 @@ export function PermissionMatrixDialog({
   function toggleAction(mod: string, action: PermissionAction) {
     setOverrides((prev) => {
       const actions = new Set(prev[mod] ?? []);
-      if (actions.has(action)) actions.delete(action);
-      else actions.add(action);
+      if (action === "delete") {
+        // 删除是独立维度：勾选写 delete，取消写显式禁止标记（否则旧规则会按 manage 推断成可删）
+        if (actionsAllow(prev[mod], "delete")) {
+          actions.delete("delete");
+          actions.add(DELETE_DENY);
+        } else {
+          actions.delete(DELETE_DENY);
+          actions.add("delete");
+        }
+      } else if (actions.has(action)) {
+        actions.delete(action);
+      } else {
+        actions.add(action);
+      }
       const next = { ...prev };
       if (actions.size === 0) delete next[mod];
       else next[mod] = Array.from(actions);
@@ -170,6 +185,9 @@ export function PermissionMatrixDialog({
                 <th className="px-3 py-2 font-medium text-muted-foreground w-20 text-center">
                   {t("admin.permissions.actions.manage")}
                 </th>
+                <th className="px-3 py-2 font-medium text-muted-foreground w-20 text-center">
+                  {t("admin.permissions.actions.delete")}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -190,7 +208,7 @@ export function PermissionMatrixDialog({
                       </div>
                       <div className="text-xs text-muted-foreground">{defaultHint}</div>
                     </td>
-                    {(["view", "manage"] as PermissionAction[]).map((action) => (
+                    {(["view", "manage", "delete"] as PermissionAction[]).map((action) => (
                       <td key={action} className="px-3 py-2.5 text-center">
                         <input
                           type="checkbox"

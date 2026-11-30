@@ -5,6 +5,7 @@
  */
 import { apiFetch, API_BASE_URL } from "./client";
 import type {
+  Paginated,
   SubmitReceipt,
   Registration,
   RegistrationCreate,
@@ -12,6 +13,39 @@ import type {
   RegistrationStatus,
   RegistrationType,
 } from "@/types/api";
+
+/** 管理端报名列表可排序字段（与后端白名单一一对应） */
+export type RegistrationSortKey =
+  | "name"
+  | "student_id"
+  | "college"
+  | "status"
+  | "submitted_at";
+
+/** 分页参数：审核中心表格用；带 with_total=true 才会返回总数 */
+export interface RegistrationListParams {
+  activity_id?: number;
+  status?: RegistrationStatus;
+  registration_type?: RegistrationType;
+  page?: number;
+  per_page?: number;
+  sort?: RegistrationSortKey;
+  order?: "asc" | "desc";
+}
+
+function buildRegistrationQuery(params?: RegistrationListParams): string {
+  const qs = new URLSearchParams();
+  if (params?.activity_id) qs.set("activity_id", String(params.activity_id));
+  if (params?.status) qs.set("status", params.status);
+  if (params?.registration_type) qs.set("registration_type", params.registration_type);
+  if (params?.page) qs.set("page", String(params.page));
+  if (params?.per_page) qs.set("per_page", String(params.per_page));
+  if (params?.sort) {
+    qs.set("sort", params.sort);
+    qs.set("order", params.order ?? "desc");
+  }
+  return qs.toString();
+}
 
 /** 活动报名：POST /api/registrations/for/{activityId} */
 export function submitRegistration(activityId: number, payload: RegistrationCreate) {
@@ -21,22 +55,23 @@ export function submitRegistration(activityId: number, payload: RegistrationCrea
   });
 }
 
-export function listRegistrations(params?: {
-  activity_id?: number;
-  status?: RegistrationStatus;
-  registration_type?: RegistrationType;
-  page?: number;
-  per_page?: number;
-}) {
-  const qs = new URLSearchParams();
-  if (params?.activity_id) qs.set("activity_id", String(params.activity_id));
-  if (params?.status) qs.set("status", params.status);
-  if (params?.registration_type) qs.set("registration_type", params.registration_type);
-  if (params?.page) qs.set("page", String(params.page));
-  if (params?.per_page) qs.set("per_page", String(params.per_page));
-  const query = qs.toString();
+export function listRegistrations(params?: RegistrationListParams) {
+  const query = buildRegistrationQuery(params);
   return apiFetch<Registration[]>(
     `/api/registrations${query ? `?${query}` : ""}`,
+    { withAuth: true }
+  );
+}
+
+/**
+ * 管理端报名列表（带总数）：审核中心分页控件用。
+ * 后端 `with_total=true` 才返回 {items,total,page,page_size}，其它调用方仍走裸数组版本。
+ */
+export function listRegistrationsPaged(params?: RegistrationListParams) {
+  const query = buildRegistrationQuery(params);
+  const sep = query ? `${query}&` : "";
+  return apiFetch<Paginated<Registration>>(
+    `/api/registrations?${sep}with_total=true`,
     { withAuth: true }
   );
 }

@@ -131,7 +131,7 @@ async def admin_update_theme(
 async def admin_delete_theme(
     theme_id: int,
     request: Request,
-    user: dict = Depends(require_permission("themes", "manage")),
+    user: dict = Depends(require_permission("themes", "delete")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     t = await _get_or_404(db, theme_id)

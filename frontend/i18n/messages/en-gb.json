@@ -146,7 +146,8 @@
       "loginNow": "Log in now",
       "noAccount": "No account?",
       "registerNow": "Sign up"
-    }
+    },
+    "friends": "Friends"
   },
   "common": {
     "learnMore": "Learn More",
@@ -1896,7 +1897,8 @@
       "securityQuestions": "Security questions",
       "systemReset": "System reset",
       "auditLogs": "Audit logs",
-      "petAudit": "Pet audit"
+      "petAudit": "Pet audit",
+      "sessions": "Sessions"
     },
     "nav": {
       "dashboard": "Overview",
@@ -2137,7 +2139,9 @@
         "published": "Published",
         "registration_open": "Registration open",
         "archived": "Archived"
-      }
+      },
+      "coverUpload": "Upload a cover image",
+      "coverUploaded": "Cover image uploaded"
     },
     "recycle": {
       "title": "Recycle Bin",
@@ -2466,13 +2470,16 @@
           "vice_president": "Vice President",
           "member": "Member"
         }
-      }
+      },
+      "deleteLabel": "Delete account",
+      "breakGlassHint": "Break-glass account: this cannot be undone. Type the target username to unlock."
     },
     "permissions": {
       "moduleCol": "Module",
       "actions": {
         "view": "View",
-        "manage": "Manage"
+        "manage": "Manage",
+        "delete": "Delete"
       },
       "modules": {
         "dashboard": "Overview",
@@ -2509,7 +2516,7 @@
       "roleDefsTitle": "Role Definitions",
       "memberCount": "{count} members",
       "matrixTitle": "Permission Matrix",
-      "matrixHint": "\"Allow\" = view + manage; \"View\" = read-only; \"Deny\" = no access. The super_admin column is locked; changes take effect on save.",
+      "matrixHint": "“Allow” = view + edit + delete; “Edit” = edit but no delete; “Delete” = delete only; “Read” = view only; “Deny” = no access. The super_admin column is locked; changes apply immediately.",
       "colModule": "Permission Module",
       "actionManage": "Manage",
       "actionView": "View",
@@ -2543,7 +2550,9 @@
       "matrixDirtyHint": "Unsaved changes",
       "levelAllow": "Allow",
       "levelView": "View",
-      "levelNone": "Deny"
+      "levelNone": "Deny",
+      "levelEdit": "Edit",
+      "levelDeleteOnly": "Delete only"
     },
     "systemReset": {
       "title": "System Reset (Dangerous Operation)",
@@ -2980,7 +2989,8 @@
       "regSearchPlaceholder": "Search name / student ID / college",
       "regFilterAll": "All",
       "regEmpty": "No registration records",
-      "errNotEnded": "Activity has not ended; cannot generate statistics snapshot"
+      "errNotEnded": "Activity has not ended; cannot generate statistics snapshot",
+      "finalizeDesc": "Figures are recalculated from current registration data; the existing snapshot will be replaced."
     },
     "oauth": {
       "title": "OAuth Login Channels",
@@ -3046,7 +3056,9 @@
         "cover": "Covers",
         "member": "Members",
         "misc": "Misc"
-      }
+      },
+      "uploaded": "File has been uploaded",
+      "deleted": "File has been removed"
     },
     "auditLogs": {
       "title": "Audit Logs",
@@ -3158,6 +3170,77 @@
       "emojiPlaceholder": "e.g. 🌟",
       "bgColor": "Background color",
       "textColor": "Text color"
+    },
+    "command": {
+      "title": "Quick jump",
+      "placeholder": "Search pages and features…",
+      "empty": "No matching page",
+      "recent": "Recently visited",
+      "hint": "Press ⌘K or Ctrl+K to open"
+    },
+    "notice": {
+      "done": "Done",
+      "batchDone": "{count} items processed",
+      "failed": "Action did not complete"
+    },
+    "list": {
+      "columns": "Column chooser",
+      "columnsHint": "Tick the columns you want to show",
+      "reset": "Restore defaults",
+      "density": "Row spacing",
+      "densityCozy": "Regular",
+      "densityCompact": "Tight",
+      "sortAsc": "Ascending",
+      "sortDesc": "Descending",
+      "clearSort": "Remove sorting",
+      "fullscreen": "Full screen",
+      "fullscreenExit": "Exit full screen"
+    },
+    "danger": {
+      "hint": "Enter “{phrase}” to confirm this operation",
+      "confirm": "Carry out action",
+      "mismatch": "Entry does not match — please check again",
+      "purgeTitle": "Confirm permanent erasure"
+    },
+    "crop": {
+      "title": "Crop the image",
+      "hint": "Drag the image to reposition it, then use the slider to zoom",
+      "zoom": "Magnify",
+      "apply": "Apply this crop"
+    },
+    "friends": {
+      "saved": "Friend link saved successfully",
+      "deleted": "Friend link removed"
+    },
+    "sessions": {
+      "title": "Sign-in sessions",
+      "subtitle": "All sign-in sessions across the site; revoking signs that device out immediately.",
+      "account": "Account",
+      "device": "Device",
+      "ip": "IP / Location",
+      "unknownLocation": "Unknown location",
+      "lastActive": "Last active",
+      "loginAt": "Signed in",
+      "remember": "Remembered device",
+      "rememberYes": "Yes",
+      "rememberNo": "No",
+      "current": "Current session",
+      "revokedBadge": "Signed out",
+      "revoke": "Revoke",
+      "revokeTitle": "Revoke this session?",
+      "revokeConfirm": "Device “{device}” will be signed out and must sign in again.",
+      "revoked": "Session revoked",
+      "revokedSelf": "You signed out your current session — please sign in again.",
+      "searchPlaceholder": "Account / email / IP / device",
+      "onlyActive": "Active only",
+      "allSessions": "All records",
+      "empty": "No sessions",
+      "idle": {
+        "0": "Any time",
+        "30": "Last 30 min",
+        "120": "Last 2 hours",
+        "1440": "Last 24 hours"
+      }
     }
   },
   "ban": {

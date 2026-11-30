@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from app.core.permissions import (
     PERMISSION_MODULES,
+    expand_actions,
     has_permission,
     merge_group_permissions,
     resolve_role_permissions,
@@ -41,5 +42,5 @@ def effective_permission_matrix(
         return matrix
     for module, actions in overrides.items():
         if module in PERMISSION_MODULES:
-            matrix[module] = sorted(set(actions)) if isinstance(actions, list) else []
+            matrix[module] = sorted(set(expand_actions(actions)))
     return matrix

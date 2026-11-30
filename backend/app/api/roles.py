@@ -20,6 +20,7 @@ from app.core.middleware import get_client_ip
 from app.core.permissions import (
     PERMISSION_MODULES,
     ROLE_DEFAULTS,
+    expand_actions,
     require_permission,
 )
 from app.services.permissions import effective_permission_matrix
@@ -42,7 +43,7 @@ def _default_modules_for(role: Role, db_row: CustomRole | None) -> dict[str, lis
     """角色默认矩阵摘要：DB 行逐模块优先，缺失模块回落代码默认（复用共享 helper）。
     super_admin 恒全通过（has_permission 短路），展示层直接给全模块 view+manage。"""
     if role == Role.SUPER_ADMIN:
-        return {m: ["manage", "view"] for m in PERMISSION_MODULES}
+        return {m: ["delete", "manage", "view"] for m in PERMISSION_MODULES}
     return effective_permission_matrix(
         role.value, builtin_perms=(db_row.permissions if db_row else None),
     ) or {}
@@ -90,7 +91,7 @@ async def get_roles_overview(
                 id=r.id,
                 name=r.name,
                 description=r.description,
-                permissions={m: sorted(set(a)) for m, a in (r.permissions or {}).items()},
+                permissions={m: sorted(set(expand_actions(a))) for m, a in (r.permissions or {}).items()},
                 user_count=custom_counts.get(r.id, 0),
             )
             for r in custom_rows
@@ -170,7 +171,7 @@ async def update_custom_role(
     )).scalar_one()
     return CustomRoleOut(
         id=row.id, name=row.name, description=row.description,
-        permissions={m: sorted(set(a)) for m, a in (row.permissions or {}).items()},
+        permissions={m: sorted(set(expand_actions(a))) for m, a in (row.permissions or {}).items()},
         user_count=user_count,
     )
 
@@ -179,7 +180,7 @@ async def update_custom_role(
 async def delete_custom_role(
     role_id: int,
     request: Request,
-    user: dict = Depends(require_permission("roles", "manage")),
+    user: dict = Depends(require_permission("roles", "delete")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     """删除自定义角色组：同时清理单组关联与多组关联。"""
@@ -209,7 +210,7 @@ async def permissions_meta(
         "modules": list(PERMISSION_MODULES),
         "role_defaults": {
             role.value: {
-                module: sorted(actions)
+                module: sorted(expand_actions(actions))
                 for module, per_role in ROLE_DEFAULTS.items()
                 for r, actions in per_role.items()
                 if r == role and module in PERMISSION_MODULES

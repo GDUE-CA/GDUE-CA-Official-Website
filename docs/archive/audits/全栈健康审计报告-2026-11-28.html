@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GDUE-CA 全栈健康审计报告 · 2026-11-28</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --ink:#1b2330; --ink2:#4a5568; --line:#e3e7ee;
+    --p0:#c62828; --p0bg:#fdecec; --p1:#d9730d; --p1bg:#fdf1e3; --p2:#1a6fb5; --p2bg:#ebf4fc;
+    --ok:#1f7a4d; --okbg:#e9f6ef; --accent:#2b3a55;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,sans-serif;}
+  a{color:#1a6fb5}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 64px}
+  header.hero{background:linear-gradient(135deg,#22304a,#3a5170);color:#fff;border-radius:14px;padding:26px 26px 22px}
+  header.hero h1{margin:0 0 6px;font-size:26px;letter-spacing:.5px}
+  header.hero .sub{opacity:.86;font-size:14px}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .meta span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);
+    border-radius:999px;padding:3px 11px;font-size:12.5px}
+  section{margin-top:26px}
+  h2{font-size:19px;margin:0 0 12px;padding-left:10px;border-left:4px solid var(--accent)}
+  h3{font-size:15.5px;margin:20px 0 8px;color:var(--ink)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .grid{display:grid;gap:14px}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .kpi .n{font-size:26px;font-weight:700;line-height:1.2}
+  .kpi .l{font-size:12.5px;color:var(--ink2);margin-top:2px}
+  .kpi.grade .n{color:var(--ok)}
+  .scorebig{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .ring{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;
+    background:conic-gradient(#2f8f60 0 73%,#e6eaf0 73% 100%);}
+  .ring>div{width:84px;height:84px;background:#fff;border-radius:50%;display:grid;place-items:center;text-align:center}
+  .ring b{font-size:24px;line-height:1}
+  .ring small{font-size:11px;color:var(--ink2)}
+  table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}
+  .tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tscroll table{min-width:620px}
+  th,td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+  th{background:#f3f5f9;font-weight:600;font-size:13px;white-space:nowrap}
+  td.num{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .bar{height:7px;background:#e9edf3;border-radius:6px;overflow:hidden;min-width:70px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#4b6e99,#2f8f60)}
+  .tag{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;white-space:nowrap}
+  .t-p0{background:var(--p0bg);color:var(--p0);border:1px solid #f3c9c9}
+  .t-p1{background:var(--p1bg);color:var(--p1);border:1px solid #f2d6b7}
+  .t-p2{background:var(--p2bg);color:var(--p2);border:1px solid #c9e0f5}
+  .t-ok{background:var(--okbg);color:var(--ok);border:1px solid #bfe3cd}
+  .act{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;border:1px solid var(--line);background:#fff;color:var(--ink2)}
+  .act-a{background:#fdeeee;color:#a11c1c;border-color:#f0c4c4}
+  .act-b{background:#fff6e8;color:#8a5a12;border-color:#eed9b6}
+  .act-c{background:#eef4ff;color:#1d4f92;border-color:#cbdcf7}
+  .act-d{background:#f1eefc;color:#5b3fb0;border-color:#d8cff5}
+  .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;font-size:13px;
+    cursor:pointer;color:var(--ink2)}
+  .btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .issue{background:#fff;border:1px solid var(--line);border-left:4px solid var(--p2);border-radius:10px;padding:13px 15px;margin-bottom:11px}
+  .issue.p0{border-left-color:var(--p0)}
+  .issue.p1{border-left-color:var(--p1)}
+  .issue h4{margin:0 0 6px;font-size:14.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .issue .row{font-size:13.4px;color:var(--ink2);margin:3px 0}
+  .issue .row b{color:var(--ink);font-weight:600}
+  .mono{font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;font-size:12.5px;
+    background:#f4f6f9;border:1px solid #e6eaf0;border-radius:4px;padding:1px 5px;color:#37465c;word-break:break-all}
+  ul{margin:6px 0 6px 20px;padding:0}
+  li{margin:3px 0}
+  .note{border-left:3px solid #c9d4e4;background:#f9fbfd;padding:9px 13px;font-size:13.4px;color:var(--ink2);border-radius:0 8px 8px 0}
+  .okline{color:var(--ok);font-weight:600}
+  .plan{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .plan .card h3{margin-top:0}
+  footer{margin-top:34px;color:#7d8797;font-size:12.5px;text-align:center}
+  @media (max-width:900px){ .g4{grid-template-columns:repeat(2,1fr)} .plan{grid-template-columns:1fr} }
+  @media (max-width:620px){
+    .wrap{padding:16px 12px 48px}
+    .g4,.g2{grid-template-columns:1fr}
+    header.hero{padding:18px}
+    header.hero h1{font-size:20px}
+    th,td{font-size:12.6px;padding:7px 6px}
+    h2{font-size:17px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>广东第二师范学院计算机协会官网 · 全栈健康审计报告</h1>
+  <div class="sub">Next.js（前端）+ Python FastAPI（后端）· 单文件静态报告 · 无需后端即可阅读</div>
+  <div class="meta">
+    <span>审计日期 2026-11-28</span>
+    <span>基线提交 31b1955</span>
+    <span>技术栈 Next 16 / FastAPI 0.130 / SQLite·PostgreSQL</span>
+    <span>方式：源码静态核查 + 运行时实测</span>
+    <span>总分 73 / 100（B 级）</span>
+  </div>
+</header>
+
+<!-- ===================== 结论 ===================== -->
+<section>
+  <h2>一、执行摘要</h2>
+  <div class="grid g4">
+    <div class="kpi"><div class="n">73<span style="font-size:14px;color:#8a95a5">/100</span></div><div class="l">加权总分</div></div>
+    <div class="kpi grade"><div class="n">B</div><div class="l">健康等级：良好（骨架可用，局部需收敛）</div></div>
+    <div class="kpi"><div class="n" style="color:var(--p0)">0</div><div class="l">P0 阻断级问题</div></div>
+    <div class="kpi"><div class="n" style="color:var(--p1)">6</div><div class="l">P1 高危问题（P2 共 16 项）</div></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="scorebig">
+      <div class="ring"><div><b>73</b><small>健康分</small></div></div>
+      <div style="flex:1;min-width:240px">
+        <p style="margin:0 0 6px"><strong>结论：不需要更换骨架，也不需要整体架构重构。</strong>
+        安全底线与工程化程度明显高于同类学生项目：生产只监听回环、管理端全局强制门、CSRF 双提交 + Origin 校验、OpenAPI 代码生成 + CI 类型检查 + 依赖审计均已落地，实测未发现可越权路径。</p>
+        <p style="margin:0;color:var(--ink2)">真正拉低分数的是三件事：<strong>13 语言的翻译覆盖率崩塌</strong>（zh-tw / pt-pt 92% 词条为空，实测页面回落到简体或英文）、<strong>CMS 内容只有单语字段</strong>（公告/活动/博客/说说无法本地化）、<strong>后端没有 service 层</strong>（543 处 SQL 直接写在 router 里，auth.py 单文件 2150 行）。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h3 style="margin-top:0">处置结论（整体判定）</h3>
+    <p style="margin:0">整体判定：<span class="tag t-ok">无需止血级事故处置</span>
+    <span class="act act-b">以「收敛修复」为主</span>
+    <span class="act act-c">叠加 2 处「局部重构」</span>
+    <span class="act" style="background:#f7f7fa">不进入「更换骨架」</span></p>
+    <p style="margin:8px 0 0;color:var(--ink2);font-size:13.6px">
+      依据：分层虽薄但方向正确（前端有 lib/api 域层、后端有 schemas/core/db 分层），目录按业务域组织，契约有 OpenAPI 生成物与 CI 校验；
+      问题集中在「执行深度不足」（翻译未填、service 未拆、大文件未切分），不是「结构方向错误」，因此收敛与局部重构即可长期维护。</p>
+  </div>
+</section>
+
+<!-- ===================== 评分 ===================== -->
+<section>
+  <h2>二、权重分配与分项得分</h2>
+  <div class="card" style="padding:0;overflow:hidden">
+    <table>
+      <thead><tr><th>维度</th><th style="width:70px" class="num">权重</th><th style="width:70px" class="num">得分</th><th style="width:120px">达成度</th><th>扣分依据（可核对）</th></tr></thead>
+      <tbody id="scoreBody"></tbody>
+      <tfoot><tr><th>合计</th><th class="num">100</th><th class="num">73</th><th><div class="bar"><i style="width:73%"></i></div></th><th>见各分项</th></tr></tfoot>
+    </table>
+  </div>
+  <div class="grid g2" style="margin-top:14px" id="scoreCards"></div>
+
+  <div class="card" style="margin-top:14px">
+    <h3 style="margin-top:0">分项说明（含正向证据）</h3>
+    <ul id="scoreNotes"></ul>
+  </div>
+</section>
+
+<!-- ===================== 方法与边界 ===================== -->
+<section>
+  <h2>三、审计方法与证据边界</h2>
+  <div class="card">
+    <ul>
+      <li><strong>代码静态核查：</strong>遍历前端 <span class="mono">app/ components/ lib/</span>（100 个 page.tsx、54 个 &gt;300 行组件、40+ 个 lib/api 域模块）与后端 <span class="mono">app/api app/core app/services app/db</span>（51 个 API 模块、176 个端点、91 个 ORM 类）。</li>
+      <li><strong>运行时实测：</strong>本地起 dev 前后端，用无头 Edge 在 3 个视口（320 / 390 / 1440）× 16 条路由共 48 次，加 5 个长文本语言 × 11 条路由共 22 次，合计 <strong>70 次页面渲染测量</strong>，统计 <span class="mono">scrollWidth - clientWidth</span> 与越界元素。</li>
+      <li><strong>接口级验证：</strong>采样 <span class="mono">/health</span>、<span class="mono">/api/content/home</span>、<span class="mono">/api/announcements</span>、404/401 错误体；prod 模式临时库起在 8001，验证 IP Host 403、域名 200、局域网 TCP 拒绝。</li>
+      <li><strong>i18n 量化：</strong>脚本比对 13 份 json 的 2953 个键，统计空值与「与 en-gb 完全相同」的词条；再用浏览器逐语言渲染首页核对实际回退结果。</li>
+      <li><strong>边界：</strong>后台与设置页需登录（无测试账号），因此这两块的像素级回归未做，改用「未登录跳转验证 + 组件结构静态核查」；AdminList 已确认 &lt;768px 走卡片视图。本次不做渗透测试、不做压测。</li>
+    </ul>
+    <div class="note">本报告所有扣分都对应下文可复查的定位（文件:行号 / 接口 / 实测数据），不使用「可能存在」之类的空泛判断。</div>
+  </div>
+</section>
+
+<!-- ===================== 问题清单 ===================== -->
+<section>
+  <h2>四、问题清单（P0 / P1 / P2）</h2>
+  <div class="filters">
+    <button class="btn on" data-lv="all">全部 <span id="cntAll"></span></button>
+    <button class="btn" data-lv="P0">P0 <span id="cntP0"></span></button>
+    <button class="btn" data-lv="P1">P1 <span id="cntP1"></span></button>
+    <button class="btn" data-lv="P2">P2 <span id="cntP2"></span></button>
+    <select id="areaSel" class="btn" style="padding:5px 10px">
+      <option value="all">全部领域</option>
+    </select>
+  </div>
+  <div id="issueList"></div>
+</section>
+
+<!-- ===================== 架构处置 ===================== -->
+<section>
+  <h2>五、架构处置总评</h2>
+  <div class="grid g4">
+    <div class="card">
+      <h3 style="margin-top:0;color:var(--p0)">止血 · 0 项</h3>
+      <p style="margin:0;color:var(--ink2);font-size:13.4px">未发现线上可被利用的越权、注入、跨站或数据破坏路径。管理端全局门、CSRF、生产回环绑定、错误体统一壳均实测有效，因此本轮不存在必须「先堵住再说」的阻断项。</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;color:var(--p1)">收敛修复 · 12 项</h3>
+      <p style="margin:0;color:var(--ink2);font-size:13.4px">在不改骨架、不改目录的前提下可完成：翻译补全与门禁、报名唯一约束、错误 detail 字段化、响应壳统一、CSP 收紧、占位菜单下线、命名对齐等。</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;color:var(--p2)">局部重构 · 6 项</h3>
+      <p style="margin:0;color:var(--ink2);font-size:13.4px">集中在两个域：<strong>内容 i18n 模型</strong>（加翻译表 + 管理端多语言页）与<strong>后端业务分层</strong>（拆 service、切 auth/memos 巨石），外加社区信息架构与前端大组件切分。</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;color:#5b3fb0">更换骨架 · 0 项</h3>
+      <p style="margin:0;color:var(--ink2);font-size:13.4px">耦合未蔓延到无法维护：API 契约有生成物、前端零 any、CI 有 codegen 校验与构建。整体重写收益远低于成本，预计浪费 3–4 人月且引入回归风险。</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h3 style="margin-top:0">为什么不判「整体架构重构」</h3>
+    <table>
+      <thead><tr><th>判据</th><th>本次实测</th><th>是否触发重构</th></tr></thead>
+      <tbody>
+        <tr><td>分层是否崩坏</td><td>前端有 lib/api 域层（40+ 模块、0 处组件直连 fetch）；后端有 schemas/core/db，但缺 service</td><td class="okline">否（补层即可）</td></tr>
+        <tr><td>契约是否失控</td><td>OpenAPI → types/api.ts（75.4KB）自动生成，CI 跑 codegen:api:check + tsc --noEmit</td><td class="okline">否</td></tr>
+        <tr><td>目录是否混乱</td><td>按域组织（components/&lt;domain&gt;、lib/api/&lt;domain&gt;），仅存在「双路由树镜像」与少量数据文件混放</td><td class="okline">否（迁移可收敛）</td></tr>
+        <tr><td>安全是否失守</td><td>admin gate 401、CSRF、CORS 白名单、prod 回环、CSP nonce 均在位</td><td class="okline">否</td></tr>
+        <tr><td>维护成本是否失控</td><td>auth.py 2150 行、memos.py 1202 行、5 个 &gt;800 行组件 → 已到「局部重构」阈值</td><td>触发局部重构</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ===================== 路线 ===================== -->
+<section>
+  <h2>六、整改优先级与路线</h2>
+  <div class="plan">
+    <div class="card">
+      <h3 style="color:var(--p1)">阶段一 · 1–2 周（收敛，先保承诺）</h3>
+      <ol style="margin:0 0 0 18px;padding:0;font-size:13.6px">
+        <li>i18n 门禁：把「空值 / 与 en-gb 相同」判为失败，CI 阻断新增空词条。</li>
+        <li>按缺口排序补译：zh-tw（2732 空）→ pt-pt（2732）→ zh-mo（2614）→ it-it（2668）→ es/fr/de/ko（各 598 空 + 约 1750 条英文）。繁体先用 OpenCC 生成初稿再人工过一遍。</li>
+        <li>报名唯一约束 <span class="mono">(activity_id,user_id)</span> + 条件插入，消掉超卖竞态。</li>
+        <li>错误 detail 字段化：<span class="mono">detail</span> 只留日志，前端按 key+params 渲染。</li>
+        <li>下线 4 个占位菜单，或明确标注「建设中」并隐藏入口。</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3 style="color:var(--p2)">阶段二 · 3–6 周（分层与契约）</h3>
+      <ol style="margin:0 0 0 18px;padding:0;font-size:13.6px">
+        <li>后端建 <span class="mono">services/&lt;domain&gt;.py</span>：先搬 activities、club_apply、announcements、memos 的查询与事务，router 只留参数与编排。</li>
+        <li>拆 auth.py：登录/2FA、注册、找回、会话四块各自 service + 子 router。</li>
+        <li>成功响应壳统一（新接口强制 ok()，旧接口批量包），并把 inline schema 收进 schemas/。</li>
+        <li>CSP 收紧：删掉未使用的 nominatim / unsplash 放行，img-src 去掉通配子域。</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3 style="color:#5b3fb0">阶段三 · 1–2 月（局部重构）</h3>
+      <ol style="margin:0 0 0 18px;padding:0;font-size:13.6px">
+        <li>内容翻译表：<span class="mono">content_translations(entity, entity_id, locale, field, text)</span> + 管理端多语言 tab + 前台按回退链取值。</li>
+        <li>前端大组件切分：MembersManager(901) / ForgotPasswordWizard(895) / EmailBinding(826) → hook + table + form 三层，建 <span class="mono">hooks/</span> 目录。</li>
+        <li>社区信息架构定稿：统一 feed（说说+博客）或明确「社区=博客+评论」，补说说互动。</li>
+        <li>引入 Playwright：8 大模块 × 3 视口冒烟 + 登录态后台截图对比。</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 长期建议 ===================== -->
+<section>
+  <h2>七、长期架构建议</h2>
+  <div class="card">
+    <ul>
+      <li><strong>把「不变量」变成 CI 门禁：</strong>i18n 零空值、codegen 同步、tsc、lint、pip-audit 已有雏形，再把「响应壳统一」「禁止 router 直写 SQL（用 lint 规则）」纳入，防止回潮。</li>
+      <li><strong>后端按领域切，而不是按文件切：</strong>目标是 router ≤ 200 行、service 承载业务与事务、repo 承载查询；auth 这类巨石先拆「读」再拆「写」。</li>
+      <li><strong>i18n 是数据问题不是文案问题：</strong>UI 词条靠 json 能治，公告/活动/博客必须走「内容翻译表」，否则 13 语言永远只有外壳是外语。</li>
+      <li><strong>后台与前台共用一套 key 命名：</strong>当前 admin.* 有键但大量组件仍写中文，建议先补 admin 专用 namespace 再谈多语言后台。</li>
+      <li><strong>可观测性补一半：</strong>traceId 已贯穿，但缺前端 RUM 与慢接口看板；报名、审核这类关键写入建议加业务埋点。</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ===================== 附录 ===================== -->
+<section>
+  <h2>八、附录：关键指标快照</h2>
+  <div class="grid g2">
+    <div class="card" style="padding:0;overflow:hidden">
+      <table>
+        <thead><tr><th colspan="2">规模</th></tr></thead>
+        <tbody>
+          <tr><td>前端页面（page.tsx）</td><td class="num">100</td></tr>
+          <tr><td>后端 API 模块 / 端点</td><td class="num">51 / 176</td></tr>
+          <tr><td>ORM 模型类 / models.py 行数</td><td class="num">91 / 1904</td></tr>
+          <tr><td>前端 &gt;300 行组件 / &gt;500 行</td><td class="num">54 / 20</td></tr>
+          <tr><td>后端 &gt;500 行 router / &gt;1000 行</td><td class="num">8 / 2</td></tr>
+          <tr><td>i18n 键 × 语言</td><td class="num">2953 × 13</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <table>
+        <thead><tr><th colspan="2">质量与安全实测</th></tr></thead>
+        <tbody>
+          <tr><td>组件内直接 fetch / any 使用</td><td class="num">0 / 0</td></tr>
+          <tr><td>router 内 SQL 语句 / service 层行数</td><td class="num">543 / 155</td></tr>
+          <tr><td>成功响应走统一壳（ok()）</td><td class="num">82 / 176</td></tr>
+          <tr><td>页面横向溢出（70 次渲染）</td><td class="num">0</td></tr>
+          <tr><td>未登录访问 /admin/*、/setting/*</td><td class="num">全部跳登录</td></tr>
+          <tr><td>prod 监听 / IP Host 直连</td><td class="num">仅 127.0.0.1 / 403</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3 style="margin-top:0">i18n 覆盖率（空值词条 / 共 2953）</h3>
+    <table>
+      <thead><tr><th>语言</th><th class="num">空值</th><th class="num">占比</th><th class="num">与 en-gb 相同</th><th>实际表现（浏览器实测）</th></tr></thead>
+      <tbody>
+        <tr><td>简体中文 zh-cn</td><td class="num">0</td><td class="num">0%</td><td class="num">24</td><td>基准语言，完整</td></tr>
+        <tr><td>繁體中文（香港）zh-hk</td><td class="num">590</td><td class="num">20%</td><td class="num">9</td><td>基本繁体，英雄区回落简体</td></tr>
+        <tr><td>繁體中文（澳門）zh-mo</td><td class="num">2614</td><td class="num">88.5%</td><td class="num">44</td><td>部分繁体 + 大量简体回落</td></tr>
+        <tr><td>繁體中文（台灣）zh-tw</td><td class="num">2732</td><td class="num">92.5%</td><td class="num">0</td><td>首页几乎全简体</td></tr>
+        <tr><td>日本語 ja-jp</td><td class="num">614</td><td class="num">20.8%</td><td class="num">7</td><td>日文为主，回落中文</td></tr>
+        <tr><td>한국어 ko-kr</td><td class="num">598</td><td class="num">20.3%</td><td class="num">1748</td><td>半英文半中文</td></tr>
+        <tr><td>English (UK) en-gb</td><td class="num">0</td><td class="num">0%</td><td class="num">—</td><td>英文基准</td></tr>
+        <tr><td>English (US) en-us</td><td class="num">262</td><td class="num">8.9%</td><td class="num">2598</td><td>≈ en-gb 拷贝</td></tr>
+        <tr><td>Español es-es</td><td class="num">598</td><td class="num">20.3%</td><td class="num">1751</td><td>半英文</td></tr>
+        <tr><td>Français fr-fr</td><td class="num">598</td><td class="num">20.3%</td><td class="num">1757</td><td>半英文</td></tr>
+        <tr><td>Deutsch de-de</td><td class="num">598</td><td class="num">20.3%</td><td class="num">1758</td><td>首页英文 + 英雄区中文</td></tr>
+        <tr><td>Português pt-pt</td><td class="num">2732</td><td class="num">92.5%</td><td class="num">0</td><td>首页全英文</td></tr>
+        <tr><td>Italiano it-it</td><td class="num">2668</td><td class="num">90.4%</td><td class="num">46</td><td>大面积英文回落</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer>
+  GDUE-CA 官网全栈健康审计 · 2026-11-28 · 本报告为单文件静态 HTML，CSS/JS 全部内联，无外部依赖，可直接归档或转发。
+</footer>
+</div>
+
+<script>
+const SCORES = [
+  { n:"响应式布局适配（全页面 PC + 移动端）", w:18, s:16,
+    d:["70 次渲染测量 0 处页面级横向溢出（320/390/1440，含 de/it/zh-tw 长文本）","仅 events 分类 chips 在 320px 溢出其滚动容器，无渐隐提示","管理端仅 AdminList 统一做移动卡片化，自绘表格需逐个核查"] },
+  { n:"跨域安全与请求规范", w:15, s:12,
+    d:["CORS 白名单显式剔除 *、allow_credentials=True、方法枚举","CSP 用 nonce + strict-dynamic，frame-ancestors none","CSP 仍放行未使用的 nominatim / unsplash 与通配 *.gdueca.com","存在 NEXT_PUBLIC_API_BASE_URL 跨域直连逃生舱"] },
+  { n:"前端内部耦合", w:14, s:10,
+    d:["lib/api 按域拆分 40+ 模块，组件 0 处直接 fetch、0 处 any","20 个组件 >500 行（最大 901），UI+请求+校验混排","自定义 hook 仅 9 个、无 hooks 目录，复用靠复制"] },
+  { n:"后端内部耦合", w:14, s:9,
+    d:["router 内 543 处 SQL；services 仅 6 文件 155 行（层空心）","auth.py 2150 行 / 57 函数，memos.py 1202 行","35 个 inline BaseModel 散在 13 个 router"] },
+  { n:"前后端耦合 & 分层清晰度", w:10, s:7,
+    d:["OpenAPI 生成 types/api.ts + CI codegen 校验 + tsc，契约有基础","成功响应壳只覆盖 82/176 端点，其余裸数组/裸对象","后端 detail 中文直出、activities 与 /events 命名错位"] },
+  { n:"目录与文件结构规范", w:8, s:6,
+    d:["按业务域组织，app 内无越界文件","app/[locale] 与 app/admin|setting 双路由树 + rewrite，URL 语义分裂","components/admin 与 app/admin 1:1 镜像，30+ 单文件目录","lib/data 承载 407 行中文数据"] },
+  { n:"全模块功能完善度与业务合理性", w:13, s:9,
+    d:["8 大模块 7 个闭环：审核中心 6 类、报名名额/截止/取消、设置 25 页、后台 60 页","社区无独立信息流、说说无互动，仅博客有评论","报名容量先查后插，无唯一约束与行锁","4 个占位菜单（私信/报名汇总/Break-Glass/本地化）"] },
+  { n:"i18n 国际化与硬编码管控", w:8, s:4,
+    d:["13 locale 齐全、顺序与名称严格匹配、2953 键对齐、回退链完善","zh-tw/pt-pt 92.5% 空、zh-mo 88.5%、it 90.4%","es/fr/de/ko 约 60% 词条仍是英文","CMS 内容单语字段；后台 99 行 / 风控页 106 行硬编码中文"] },
+];
+const SCORE_NOTES = [
+  "布局：正面证据是 Tailwind 断点纪律（sm 59 / md 181 / lg 28 处）与 AdminList 的 768px 卡片化；负面上限被「登录态页面无法像素回归」和「无 xl 断点」压低，不因单点 chips 溢出重罚。",
+  "跨域：这是全项目最扎实的一块——同源 /api 反代 + 严格 CORS + 双提交 CSRF + nonce CSP；扣分只在「最小权限」与「逃生舱」两处。",
+  "前端耦合：分层意识强（请求层彻底收口、类型零 any），但组件体量失控，属于「结构对、粒度粗」。",
+  "后端耦合：schema/core/db 齐全，唯独 service 层几乎为空，导致 router 既做编排又做数据访问，是本次最需要局部重构的地方。",
+  "前后端耦合：契约工具链罕见地完整（openapi 导出 → 生成类型 → CI 差异检查），扣分集中在响应壳与错误文案两个「一致性」问题。",
+  "目录：整体按域清晰，双路由树是为 i18n 前缀做的取舍，代价是后台 URL 无 locale、语言切换语义不一致。",
+  "功能：覆盖度在学生社团项目里属上乘（审核中心聚合 6 类、后台 60 页），缺口集中在社区互动与报名并发。",
+  "i18n：机制满分、内容不及格——13 语言壳子齐全但四种几乎空白，属于「承诺未兑现」而非「能力缺失」。",
+];
+const ISSUES = [
+  { id:"P1-01", lv:"P1", area:"i18n", act:"收敛修复",
+    t:"13 语言词条覆盖率崩塌，繁体与葡语整页回退",
+    loc:"frontend/i18n/messages/*.json（2953 键 × 13）",
+    sym:"实测：zh-tw 2732 键为空（92.5%）、pt-pt 2732（92.5%）、zh-mo 2614（88.5%）、it-it 2668（90.4%）；es/fr/de/ko 各 598 空且约 1750 条与 en-gb 完全相同。浏览器渲染 /zh-tw 首页显示「首页/公告/活动」简体，/pt-pt 与 /de-de 首页为英文、英雄区仍是中文。CI 的 check-i18n-keys 仅比对「键集合」，空字符串照样通过。",
+    imp:"对外承诺 13 种语言，实际 4 种近乎空白、6 种半英文。外语访客看到混排文本，直接影响可信度；也是本次扣分最重的一项（i18n 4/8）。",
+    fix:"1）把「空值」与「值与 en-gb 相同且长度>12」判为失败，纳入 CI 门禁；2）按缺口排序补译，繁体用 OpenCC 生成初稿后人工校（尤其「计协/计算机协会」等专有名词）；3）en-us 明确只保留区域差异词条，其余继承 en-gb，避免双份维护。" },
+  { id:"P1-02", lv:"P1", area:"i18n", act:"局部重构",
+    t:"CMS 内容只有单语字段，公告/活动/博客/说说无法本地化",
+    loc:"backend/app/db/models.py（Announcement / BlogPost / Activity / Memo 的 title、description、content）",
+    sym:"内容模型均为单列文本，没有 locale 维度；只有 Hero 主题用 {locale:text} JSON（models.py:999-1013）。实测 /pt-pt、/de-de、/ko-kr 首页英雄区标题与正文仍是中文。",
+    imp:"即便 UI 词条补齐，运营产出的公告、活动、博客、说说永远只有一种语言，13 语言只剩「外壳外语」。这是产品承诺层面的结构性缺口。",
+    fix:"新增内容翻译表（entity / entity_id / locale / field / text，联合唯一），后台编辑器加语言 tab，前台按 localeFallbackChain 取值并于列表页按当前 locale 过滤；先覆盖公告与活动，再扩展博客/说说。" },
+  { id:"P1-03", lv:"P1", area:"功能", act:"局部重构",
+    t:"「社区」只有导航分组，缺独立信息流与互动闭环",
+    loc:"frontend/components/layout/NavDesktop.tsx:36-44；app/[locale]/blog、memo；backend/app/api/comments.py",
+    sym:"社区是折叠菜单（说说 / 博客 / 项目），并非独立板块；评论能力只挂在博客，说说无评论、无点赞/关注，也没有统一 feed。任务清单要求的「社区发帖/评论」只完成一半。",
+    imp:"用户点「社区」得到三个并列入口，缺少「社区感」；说说作为高频内容没有互动，运营侧无法沉淀讨论。",
+    fix:"先定信息架构：要么把说说 + 博客合并为统一 Feed（Post 抽象 + 多类型），要么明确「社区 = 博客 + 评论」并把说说降级为动态。定稿后再补评论/点赞的通用组件，避免两套重复实现。" },
+  { id:"P1-04", lv:"P1", area:"功能", act:"收敛修复",
+    t:"活动报名容量存在先查后插竞态，可超卖 / 重复占位",
+    loc:"backend/app/api/activities.py:346-367；models.py ActivityEnrol",
+    sym:"容量校验是「count 当前人数 → 比较 max_participants → 再 add」，中间无锁、无唯一约束；ActivityEnrol 的 docstring 写着「唯一约束」，但表上并未声明 (activity_id, user_id) 唯一。两个并发请求可同时通过检查。",
+    imp:"热门活动会出现超额报名或同一用户两条记录，统计与签到名单错乱；且无候补队列，超卖后只能人工处理。",
+    fix:"加联合唯一约束 + 报名走 INSERT ... ON CONFLICT DO NOTHING（或 SELECT FOR UPDATE 锁活动行）；容量判定与插入放同一事务；再补 waitlist（候补）表与自动转正任务。" },
+  { id:"P1-05", lv:"P1", area:"i18n", act:"收敛修复",
+    t:"后台、设置页与风控检测页硬编码中文（合计约 225 行）",
+    loc:"app/admin（99 行）、components/setting（60 行）、lib/riskGuard/pages.ts（106 行）、components/join（59 行）",
+    sym:"后台页面 metadata、users 详情页的卡片标题/按钮/确认弹窗直接写中文；设置页表单标签同理；风险控制检测页由 proxy.ts 返回独立 HTML，文案全中文。前台公开页另有 32 行硬编码（如说说列表「搜索」「热门标签」「清除」）。",
+    imp:"管理员把界面语言切到英文也无效；被风控拦截的外语访客只能看到中文提示，属于「第一屏就露怯」。",
+    fix:"后台补 admin.* namespace（已有部分键可复用），设置页迁到 setting.*；风控页按 Accept-Language 输出最小语言集（至少 zh-cn / zh-hk / zh-tw / en）；用 lint 规则禁止 tsx 内出现 CJK 字面量（白名单放行 lib/data）。" },
+  { id:"P1-06", lv:"P1", area:"分层", act:"收敛修复",
+    t:"后端错误详情以中文明文直出，非中文语种报错仍是中文",
+    loc:"backend/app/api/*.py（372 处 raise HTTPException(detail=\"…\")）；frontend/lib/api/errorMessages.ts:112",
+    sym:"错误体已统一成 {code, message:{key, params}} 壳，但 params.detail 是中文原句；前端展示优先级第一条就是 detail，因此 /de-de 用户看到「报名已截止」这类中文。",
+    imp:"多语言体验在出错时断掉，且错误文案无法被翻译团队维护（散落在 372 处代码里）。",
+    fix:"detail 降级为「仅日志/调试」字段，用户可见文案统一走 bizcode → i18n key + 结构化 params（如 {date}、{max}）；对存量 372 处做批量替换，CI 禁止新增带中文的 detail。" },
+  { id:"P2-01", lv:"P2", area:"分层", act:"收敛修复",
+    t:"成功响应壳不统一：仅 47% 端点使用 ok()",
+    loc:"backend/app/api/*.py（176 端点 / 82 处 ok()）；实测 /api/content/home 返回裸对象、/api/announcements 返回裸数组",
+    sym:"健康检查与部分新接口是 {code,message,data,request_id}，大量旧接口直接 return dict 或 list；前端 client 需同时兼容两种形状。",
+    imp:"契约漂移，新增前端调用容易漏判空壳；生成类型里同一层出现两种顶层结构，长期抬高维护成本。",
+    fix:"新接口强制 ok()；旧接口按域批量包（保持字段不变，只加外壳），配一次前端适配回归；在 openapi 里标注 deprecated 过渡期。" },
+  { id:"P2-02", lv:"P2", area:"后端耦合", act:"局部重构",
+    t:"service 层空心化：543 处 SQL 写在 router 里",
+    loc:"backend/app/api（51 模块）vs app/services（6 文件共 155 行）",
+    sym:"统计 router 内 select()/execute/scalars 共 543 处；最大集中在 memos(107)、auth(62)、sys_data(36)、activities(28)。services 目录实际只有 club_apply / memos / memo_visibility / permissions / student_identity 几个薄封装。",
+    imp:"路由既做参数校验、又做业务规则、又做数据访问，事务边界靠约定；单测只能靠打接口，重构风险高。",
+    fix:"按域抽 service：先 activities / club_apply / announcements / memos，把「校验 + 事务 + 通知」搬进 service，router 只留 Depends 与返回；配 repo 层收敛查询；目标 router ≤ 200 行。" },
+  { id:"P2-03", lv:"P2", area:"后端耦合", act:"局部重构",
+    t:"auth.py 巨石：2150 行 / 57 个函数",
+    loc:"backend/app/api/auth.py",
+    sym:"登录、2FA、注册、找回密码、会话、CSRF、Break-Glass 逻辑集中在一个文件；同文件内既发令牌又发邮件又算风控。",
+    imp:"任何登录相关改动都要在 2000 行里找上下文，回归面巨大；新人上手成本最高的一处。",
+    fix:"按用例拆 auth_login / auth_register / auth_recovery / auth_session 四个 service + 子 router，共享 core/security 与 rate limit；先搬纯读逻辑，再搬写路径。" },
+  { id:"P2-04", lv:"P2", area:"前端耦合", act:"局部重构",
+    t:"20 个组件超过 500 行，UI + 请求 + 校验 + 表格混排",
+    loc:"components/admin/members/MembersManager.tsx(901)、auth/ForgotPasswordWizard.tsx(895)、setting/EmailBinding.tsx(826)、admin/announcements(812)、admin/recruitment(719)",
+    sym:"单个组件内同时包含：数据拉取、分页/筛选状态、表单校验、表格渲染、确认弹窗。自定义 hook 全项目仅 9 个，且没有 hooks/ 目录。",
+    imp:"复用靠复制（各 manager 的筛选条/分页/确认框高度相似），改动要同步多处；测试无从下手。",
+    fix:"拆成 useXxxQuery（请求与缓存）+ XxxTable（纯展示）+ XxxFormDialog（校验与提交）三层；抽出通用 DataTable / FilterBar / ConfirmDialog；建 hooks/ 目录收口。" },
+  { id:"P2-05", lv:"P2", area:"后端耦合", act:"收敛修复",
+    t:"schema 层使用不一致：35 个 inline BaseModel 散在 13 个 router",
+    loc:"app/api/{admin_stats,audit,roles,stats,system_init,auth,members,security,translations,…}.py；11 个 router 完全不 import schemas",
+    sym:"同一项目里既有 app/schemas（33 个文件）又有路由内定义模型；命名与校验规则两套来源，openapi 里也混在一起。",
+    imp:"契约审查要翻两处，模型复用困难；字段变更容易只改一处。",
+    fix:"把 inline 模型迁入 schemas/<domain>.py 并统一命名；对不需要对外暴露的内部模型标注 include_in_schema=False；加一条 lint（router 内禁止 class X(BaseModel)）。" },
+  { id:"P2-06", lv:"P2", area:"跨域", act:"收敛修复",
+    t:"CSP 最小权限不足：放行了未使用的第三方域",
+    loc:"frontend/proxy.ts:170-185",
+    sym:"connect-src 含 https://nominatim.openstreetmap.org，img-src 含 https://images.unsplash.com 与 https://*.gdueca.com；但全仓代码 0 处引用 nominatim，unsplash 仅出现在 next.config 的 remotePatterns 占位。",
+    imp:"一旦出现 XSS，脚本可把数据外联到这些域名；通配子域还扩大了图片代理面。属于「预留配置变成攻击面」。",
+    fix:"按实际使用收紧：删除 nominatim 与 unsplash；img-src 收成显式站点域；如需外部图床，改为服务端中转并只放行自有域。" },
+  { id:"P2-07", lv:"P2", area:"跨域", act:"收敛修复",
+    t:"NEXT_PUBLIC_API_BASE_URL 跨域逃生舱无运行时保护",
+    loc:"frontend/lib/api/client.ts:31-38；next.config.ts:22-40（仅构建期 warn）",
+    sym:"默认同源 /api 很安全，但把该变量指向别的域即可跨域直连；此时 Cookie SameSite=Strict 不会发送，表现为「登录成功立刻 401」。构建期只 console.warn，不阻断。",
+    imp:"运维误配会造成登录全挂且难定位；跨域直连也绕过同源反代的限流与审计口径。",
+    fix:"生产构建若检测到 API base 与站点不同注册域，直接 fail build；或彻底移除该变量，只保留同源反代一种形态。" },
+  { id:"P2-08", lv:"P2", area:"目录", act:"局部重构",
+    t:"双路由树：app/[locale] 与 app/admin|setting 平级 + rewrite",
+    loc:"frontend/app/[locale]/*、frontend/app/admin/*、frontend/app/setting/*；next.config.ts:99+",
+    sym:"公开页在 [locale] 下，后台/设置在顶层，再用 rewrite 把 /{locale}/admin/* 映射过去；结果是后台 URL 无 locale 前缀，语言切换只在公开页生效。",
+    imp:"同一站点两套 URL 语义，SEO 与分享链接口径分裂；后台无法接多语言，也解释了 P1-05 的硬编码。",
+    fix:"中期把 admin/setting 也收进 [locale]（或引入 /admin 固定中文 + 明示），短期至少在 proxy 层统一规范化并文档化；迁移时保留 301。" },
+  { id:"P2-09", lv:"P2", area:"目录", act:"收敛修复",
+    t:"components/admin 与 app/admin 1:1 镜像，30+ 单文件目录",
+    loc:"frontend/components/admin/*（activities、announcements、audit、blog、clubapply… 共 30+ 子目录）",
+    sym:"几乎每个页面目录对应一个组件目录，其中不少只有 1 个 manager 文件；组件层没有按「可复用粒度」组织，而是按「页面镜像」组织。",
+    imp:"目录数量膨胀、语义模糊（components 与 app 职责重叠），新人难以判断「新组件该放哪」。",
+    fix:"合并为 components/admin/{shared, forms, tables, panels}；manager 下沉到页面目录旁（colocate）或归入 features/<domain>；保留 AdminList/AdminListCard 这类真共享件。" },
+  { id:"P2-10", lv:"P2", area:"功能", act:"收敛修复",
+    t:"4 个占位菜单常驻后台导航",
+    loc:"app/admin/(dashboard)/layout.tsx:189,199,210,226",
+    sym:"私信系统、跨活动报名汇总、Break-Glass 常驻状态页、本地化子页均标 placeholder:true 但仍出现在导航里。",
+    imp:"管理员点了没反应，误以为是权限问题；也拉高「功能完备」的预期。",
+    fix:"未实现前先隐藏（或置灰 + tooltip「建设中」并给出排期），上线时再放出；建议用 feature flag 统一管理。" },
+  { id:"P2-11", lv:"P2", area:"分层", act:"收敛修复",
+    t:"前后端校验规则双份维护",
+    loc:"components/join/phoneRules.ts(48 行中文区号表)；backend schemas/utils 中 110 处 phone 校验；student_id 前后端各一套常量",
+    sym:"手机号区号、学号规则、密码策略在前端各有一份「体验版」，后端另有一份「权威版」，未见共享的规则导出。",
+    imp:"规则调整容易只改一侧：前端放过、后端 400，或反之；错误提示口径也不一致。",
+    fix:"后端把规则常量通过 openapi/JSON 端点导出（或生成 TS 常量），前端只做即时提示、不做最终判定；学号/手机号各留单一真源。" },
+  { id:"P2-12", lv:"P2", area:"功能", act:"收敛修复",
+    t:"前端测试面过窄：100 个页面只有 1 个单测",
+    loc:"frontend/tests/authFlow.test.mjs（唯一测试文件）",
+    sym:"CI 有 lint + tsc + build，但行为回归只有 authFlow；本次 70 次布局测量、登录跳转、语言回退全靠人工脚本补位。",
+    imp:"改布局/改表单容易静默回归；i18n 回退、报名、审核这类关键流程没有自动化护栏。",
+    fix:"引入 Playwright：8 大模块 × 3 视口冒烟 + 登录态截图比对；把本次的「横向溢出检测」脚本固化为 CI 检查（scrollWidth 断言）。" },
+  { id:"P2-13", lv:"P2", area:"分层", act:"收敛修复",
+    t:"前后端命名错位：/events 对 /api/activities",
+    loc:"frontend/app/[locale]/events；backend/app/api/activities.py",
+    sym:"前台路由叫 events，后端资源叫 activities，/api/events 直接 404；同类的 memo/blog 则一致。",
+    imp:"新增开发者需要额外心智映射，文档与排障容易指错资源。",
+    fix:"二选一：后端别名 /api/events 指向 activities（过渡），或把前端路由改为 activities；在 API 文档里标注映射关系。" },
+  { id:"P2-14", lv:"P2", area:"i18n", act:"收敛修复",
+    t:"地名/时区/国家等展示型数据仍是中文硬编码",
+    loc:"lib/data/regions.ts(210 行)、lib/data/countries.ts(197 行)、components/layout/TimezoneSelect.tsx(43 行)",
+    sym:"设置页的地区、国家、时区下拉在英文界面下仍显示中文地名与时区名；数据以中文字面量写死在 lib/data。",
+    imp:"设置流程是「个人化」最强的页面，语言不一致最刺眼。",
+    fix:"数据表改为 {code, name:{locale}} 或直接用 Intl.DisplayNames / Intl.DateTimeFormat 运行时生成；中文仅作兜底。" },
+  { id:"P2-15", lv:"P2", area:"布局", act:"收敛修复",
+    t:"移动端细节：筛选 chips 溢出容器、断点缺 xl、自绘表格待核查",
+    loc:"app/[locale]/events（分类筛选行）；全站断点分布 sm 59 / md 181 / lg 28 / xl 0",
+    sym:"320px 下「招新活动/工作坊/Competitions」等 chip 被推出视口（位于 overflow-x-auto 容器内，页面本身不横滚，但无渐隐/箭头提示）；全站无 xl 断点，1440 以上靠 max-width 容器撑；管理端移动卡片化只覆盖 AdminList。",
+    imp:"用户不知道右侧还有筛选项；大屏留白偏多；后台个别自绘表格在窄屏可能挤压。",
+    fix:"chips 容器加左右渐隐遮罩 + 滚动提示；补 xl 断点用于统计卡片/列表密度；把 AdminList 的卡片化能力推广到所有自绘表格。" },
+  { id:"P2-16", lv:"P2", area:"i18n", act:"收敛修复",
+    t:"en-us 与 en-gb 高度重复，区域化形同虚设",
+    loc:"i18n/messages/en-us.json vs en-gb.json",
+    sym:"2598/2953 条完全相同，仅 262 条为空（回落 en-gb），几乎无美式拼写/日期/货币差异。",
+    imp:"维护两份几乎相同的文件，改英文要改两处且容易漏；用户也感知不到区域差异。",
+    fix:"只保留真正差异化的词条（拼写、日期格式、单位），其余继承 en-gb；或直接以 en 单语种 + Intl 区域格式化替代双语种。" },
+];
+</script>
+
+<script>
+/* ---------- 渲染：分数表 ---------- */
+const tb = document.getElementById("scoreBody");
+SCORES.forEach(x=>{
+  const pct = Math.round(x.s/x.w*100);
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td>${x.n}</td><td class="num">${x.w}</td><td class="num"><strong>${x.s}</strong></td>
+    <td><div class="bar"><i style="width:${pct}%"></i></div><span style="font-size:12px;color:#8a95a5">${pct}%</span></td>
+    <td style="font-size:13px;color:#4a5568">${x.d.join("；")}</td>`;
+  tb.appendChild(tr);
+});
+const sc = document.getElementById("scoreCards");
+SCORES.forEach(x=>{
+  const d = document.createElement("div");
+  d.className = "card";
+  d.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline">
+      <strong style="font-size:14px">${x.n}</strong>
+      <span style="font-variant-numeric:tabular-nums;color:#2f8f60;font-weight:700">${x.s}<span style="color:#9aa4b2;font-weight:400">/${x.w}</span></span></div>
+    <div class="bar" style="margin:8px 0 8px"><i style="width:${Math.round(x.s/x.w*100)}%"></i></div>
+    <ul style="margin:0 0 0 18px;font-size:12.8px;color:#4a5568">${x.d.map(t=>`<li>${t}</li>`).join("")}</ul>`;
+  sc.appendChild(d);
+});
+document.getElementById("scoreNotes").innerHTML =
+  SCORE_NOTES.map(t=>`<li>${t}</li>`).join("");
+
+/* ---------- 渲染：问题清单 ---------- */
+const list = document.getElementById("issueList");
+const areaSel = document.getElementById("areaSel");
+const AREAS = [...new Set(ISSUES.map(i=>i.area))];
+AREAS.forEach(a=>{ const o=document.createElement("option"); o.value=a; o.textContent=a; areaSel.appendChild(o); });
+
+const ACT_CLASS = {"止血":"act-a","收敛修复":"act-b","局部重构":"act-c","更换骨架":"act-d"};
+let curLv = "all", curArea = "all";
+
+function renderIssues(){
+  const items = ISSUES.filter(i=>(curLv==="all"||i.lv===curLv)&&(curArea==="all"||i.area===curArea));
+  list.innerHTML = items.length ? items.map(i=>`
+    <div class="issue ${i.lv.toLowerCase()}">
+      <h4><span class="tag t-${i.lv.toLowerCase()}">${i.lv}</span>
+        <span class="mono">${i.id}</span> ${i.t}
+        <span class="act ${ACT_CLASS[i.act]||"act-b"}">${i.act}</span>
+        <span class="act">${i.area}</span></h4>
+      <div class="row"><b>位置：</b><span class="mono">${i.loc}</span></div>
+      <div class="row"><b>现象：</b>${i.sym}</div>
+      <div class="row"><b>影响：</b>${i.imp}</div>
+      <div class="row"><b>修复：</b>${i.fix}</div>
+    </div>`).join("")
+    : `<div class="card" style="text-align:center;color:#8a95a5">该筛选条件下没有问题</div>`;
+  document.getElementById("cntAll").textContent = `(${ISSUES.length})`;
+  document.getElementById("cntP0").textContent = `(${ISSUES.filter(i=>i.lv==="P0").length})`;
+  document.getElementById("cntP1").textContent = `(${ISSUES.filter(i=>i.lv==="P1").length})`;
+  document.getElementById("cntP2").textContent = `(${ISSUES.filter(i=>i.lv==="P2").length})`;
+}
+document.querySelectorAll(".btn[data-lv]").forEach(b=>{
+  b.addEventListener("click",()=>{
+    document.querySelectorAll(".btn[data-lv]").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on"); curLv = b.dataset.lv; renderIssues();
+  });
+});
+areaSel.addEventListener("change",()=>{ curArea = areaSel.value; renderIssues(); });
+renderIssues();
+
+/* ---------- 表格统一包一层横向滚动容器（避免窄屏页面整体横滚） ---------- */
+document.querySelectorAll("table").forEach(t=>{
+  if (t.parentElement && t.parentElement.classList.contains("tscroll")) return;
+  const box = document.createElement("div");
+  box.className = "tscroll";
+  t.parentNode.insertBefore(box, t);
+  box.appendChild(t);
+});
+</script>
+</body>
+</html>

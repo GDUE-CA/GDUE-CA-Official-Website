@@ -40,6 +40,17 @@ from app.utils.translator import translate_obj_fields
 router = APIRouter(prefix="/api/activities", tags=["activities"])
 admin_router = APIRouter(prefix="/api/admin/activities", tags=["activities-admin"])
 
+# 管理端「活动报名明细」可排序字段白名单：只暴露前端表格展示的列，
+# 不让任意 ORM 字段变成可探测的排序探针。
+_REGISTRATION_SORT_COLUMNS = {
+    "name": Registration.name,
+    "student_id": Registration.student_id,
+    "college": Registration.college,
+    "status": Registration.status,
+    "submitted_at": Registration.submitted_at,
+    "checked_in_at": Registration.checked_in_at,
+}
+
 
 def _log(db: AsyncSession, ctx_or_uid, action: str, target: str | None, ip: str | None):
     """统一审计写入：ctx_or_uid 支持 ctx dict（自动区分 Break-Glass）/ int / None。"""
@@ -328,6 +339,11 @@ async def admin_list_activity_registrations(
     q: str | None = Query(default=None, max_length=64),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
+    sort: str | None = Query(
+        default=None,
+        description="排序字段白名单：name / student_id / college / status / submitted_at / checked_in_at；缺省按提交时间倒序",
+    ),
+    order: Literal["asc", "desc"] = Query(default="desc"),
     user: dict = Depends(require_permission("activities", "view")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
@@ -343,6 +359,12 @@ async def admin_list_activity_registrations(
         stmt = apply_eq(stmt, Registration.status, RegistrationStatus(status_filter))
     stmt = apply_search(stmt, [Registration.name, Registration.student_id, Registration.college], q)
     stmt = stmt.order_by(Registration.submitted_at.desc())
+    if sort:
+        col = _REGISTRATION_SORT_COLUMNS.get(sort)
+        if col is None:
+            raise HTTPException(status_code=400, detail=f"不支持的排序字段：{sort}")
+        # 同值行用 id 兜底，避免分页时跨页重复/漏行
+        stmt = stmt.order_by(col.asc() if order == "asc" else col.desc(), Registration.id.asc())
     return await paginate(db, stmt, page, page_size, out_model=RegistrationOut)
 
 

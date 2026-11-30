@@ -123,7 +123,7 @@ async def update_preset(
 async def delete_preset(
     preset_id: int,
     request: Request,
-    ctx: dict = Depends(require_permission("security_questions", "manage")),
+    ctx: dict = Depends(require_permission("security_questions", "delete")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     """删除预设题：已被用户使用的题禁止物理删除（400），仅可停用。"""

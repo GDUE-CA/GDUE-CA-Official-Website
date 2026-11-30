@@ -120,3 +120,26 @@ class BanResetRequest(BaseModel):
     dim: str
     dim_value: str
 
+
+class AdminSessionOut(BaseModel):
+    """后台「在线会话」列表项：会话元信息 + 账号标识。
+
+    只做展示与踢出，不含 token 本身；`is_current` 标记当前请求所属会话。
+    """
+    id: int
+    user_id: int
+    username: str
+    real_name: str | None = None
+    email: str | None = None
+    device_name: str
+    device_model: str
+    ip: str | None = None
+    location_zh: str | None = None
+    location_en: str | None = None
+    remember_device: bool = False
+    revoked: bool = False
+    login_at: UTCDatetime
+    last_active_at: UTCDatetime
+    expires_at: UTCDatetime
+    is_current: bool = False
+

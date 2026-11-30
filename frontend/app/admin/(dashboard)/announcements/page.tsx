@@ -6,6 +6,7 @@
  *
  * 标题区统一 HIG Large Title（AdminPageHeader），新增按钮由 Manager 的工具栏承载。
  */
+import { Suspense } from "react";
 import { useI18n } from "@/i18n/provider";
 import { AnnouncementsManager } from "@/components/admin/announcements/AnnouncementsManager";
 import { AdminPageHeader } from "@/components/admin/shared/AdminPageHeader";
@@ -18,7 +19,10 @@ export default function AnnouncementsPage() {
         title={t("admin.announcements.title")}
         description={t("admin.announcements.desc")}
       />
-      <AnnouncementsManager category="homepage" />
+      {/* Manager 使用 useSearchParams（筛选 URL 化），需要 Suspense 边界 */}
+      <Suspense fallback={null}>
+        <AnnouncementsManager category="homepage" />
+      </Suspense>
     </div>
   );
 }

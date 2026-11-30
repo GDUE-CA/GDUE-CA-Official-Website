@@ -28,7 +28,7 @@ SESSION_COOKIE = "gdueca_session"
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS", "TRACE"}
 # CSRF 豁免路径：非浏览器上下文、有独立认证方式的写接口
 # （/api/sso/token 由受信应用后端以 client_secret 调用，无浏览器 Cookie 参与）
-CSRF_EXEMPT_PATHS = {"/api/sso/token"}
+CSRF_EXEMPT_PATHS = {"/api/sso/token", "/api/pet/mcp"}
 # 登录路径：Origin/Referer 来源校验不在中间件执行（此时尚不知用户名，无法区分
 # Break-Glass 应急账号豁免），下沉到 login 接口内部按账号类型执行；
 # CSRF 双提交令牌校验对登录请求仍然生效。

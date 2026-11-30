@@ -303,7 +303,7 @@ async def admin_unhide_comment(
 async def admin_delete_comment(
     comment_id: int,
     request: Request,
-    user: dict = Depends(require_permission("comments", "manage")),
+    user: dict = Depends(require_permission("comments", "delete")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     """管理员物理删除：确认后 DELETE 数据库行（不可逆）。"""

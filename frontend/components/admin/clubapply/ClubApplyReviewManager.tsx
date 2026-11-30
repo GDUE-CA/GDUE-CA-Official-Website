@@ -15,6 +15,9 @@ import RefreshCw from "@/assets/icons/action/refresh-cw.svg";
 import Search from "@/assets/icons/action/search.svg";
 import X from "@/assets/icons/action/x.svg";
 import { useI18n } from "@/i18n/provider";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,9 +58,11 @@ export function ClubApplyReviewManager() {
   const { t } = useI18n();
   const [items, setItems] = useState<ClubApplyRecord[]>([]);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [statusFilter, setStatusFilter] = useState<ClubApplyStatus | "all">("pending");
-  const [q, setQ] = useState("");
+  // P0-2：状态/关键词/页码进 URL（?status=&q=&page=），status 缺省即 pending
+  const query = useListQuery(["status", "q", "page"] as const, { status: "pending", page: "1" });
+  const page = Math.max(1, Number(query.values.page) || 1);
+  const statusFilter = query.values.status as ClubApplyStatus | "all";
+  const q = query.values.q;
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +77,7 @@ export function ClubApplyReviewManager() {
   const [depts, setDepts] = useState<ClubDepartment[]>([]);
   const [deptLoading, setDeptLoading] = useState(false);
   const [deptBusy, setDeptBusy] = useState(false);
+  const [deleteDeptTarget, setDeleteDeptTarget] = useState<ClubDepartment | null>(null);
   const [deptError, setDeptError] = useState<string | null>(null);
   const [newDeptZh, setNewDeptZh] = useState("");
   const [newDeptEn, setNewDeptEn] = useState("");
@@ -230,12 +236,17 @@ export function ClubApplyReviewManager() {
   }
 
   async function handleDeleteDept(d: ClubDepartment) {
-    if (!window.confirm(t("admin.clubApply.dept.deleteConfirm", { name: d.name_zh }))) return;
+    setDeleteDeptTarget(d);
+  }
+
+  /** P2：输入系别名确认后真正删除 */
+  async function runDeleteDept(d: ClubDepartment) {
     setDeptBusy(true);
     setDeptError(null);
     try {
       await adminDeleteClubDepartment(d.id);
       await loadDepts();
+      setDeleteDeptTarget(null);
     } catch (err) {
       setDeptError(err instanceof Error ? err.message : t("common.error"));
     } finally {
@@ -278,8 +289,7 @@ export function ClubApplyReviewManager() {
               key={s}
               type="button"
               onClick={() => {
-                setStatusFilter(s);
-                setPage(1);
+                query.setMany({ status: s, page: "" });
               }}
               className={`px-3 h-9 text-sm transition-colors ${
                 statusFilter === s
@@ -296,8 +306,7 @@ export function ClubApplyReviewManager() {
           <Input
             value={q}
             onChange={(e) => {
-              setQ(e.target.value);
-              setPage(1);
+              query.setMany({ q: e.target.value, page: "" });
             }}
             placeholder={t("admin.clubApply.searchPlaceholder")}
             className="pl-8"
@@ -310,9 +319,19 @@ export function ClubApplyReviewManager() {
       )}
 
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
+        <Card>
+          <CardContent className="space-y-3 p-4" aria-hidden="true">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3">
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-3.5 w-40" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+                <Skeleton className="h-8 w-20 shrink-0" />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       ) : items.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
@@ -405,7 +424,12 @@ export function ClubApplyReviewManager() {
         <div className="flex items-center justify-between">
           <p className="text-xs text-muted-foreground">{t("admin.clubApply.total", { total })}</p>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => query.setValue("page", String(Math.max(1, page - 1)))}
+            >
               {t("common.prevPage")}
             </Button>
             <span className="px-2 py-1.5 text-sm">
@@ -415,7 +439,7 @@ export function ClubApplyReviewManager() {
               variant="outline"
               size="sm"
               disabled={page >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => query.setValue("page", String(Math.min(totalPages, page + 1)))}
             >
               {t("common.nextPage")}
             </Button>
@@ -591,6 +615,23 @@ export function ClubApplyReviewManager() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* P2：删除部门改为输入部门名确认 */}
+      <DangerConfirm
+        open={!!deleteDeptTarget}
+        onOpenChange={(next) => {
+          if (!next) setDeleteDeptTarget(null);
+        }}
+        title={t("admin.clubApply.dept.deleteConfirm", {
+          name: deleteDeptTarget?.name_zh ?? "",
+        })}
+        phrase={deleteDeptTarget?.name_zh ?? ""}
+        confirmLabel={t("admin.clubApply.dept.delete")}
+        busy={deptBusy}
+        onConfirm={() => {
+          if (deleteDeptTarget) return runDeleteDept(deleteDeptTarget);
+        }}
+      />
     </div>
   );
 }

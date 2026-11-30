@@ -545,7 +545,7 @@ async def admin_update_member(
 async def admin_delete_member(
     mid: int,
     request: Request,
-    user: dict = Depends(require_permission("members", "manage")),
+    user: dict = Depends(require_permission("members", "delete")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     m = await db.get(Member, mid)

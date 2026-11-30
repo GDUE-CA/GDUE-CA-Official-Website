@@ -7,6 +7,8 @@
  */
 import { apiFetch } from "./client";
 import type {
+  AdminSession,
+  Paginated,
   BanStatus,
   IpRule,
   IpRuleCreate,
@@ -77,6 +79,41 @@ export function resetBanStage(payload: BanResetRequest) {
     withAuth: true,
     body: JSON.stringify(payload),
   });
+}
+
+/* ---------- 在线会话（后台，security view 可看、manage 可踢） ---------- */
+
+export interface AdminSessionListParams {
+  q?: string;
+  /** 仅未撤销且未过期（默认 true） */
+  active_only?: boolean;
+  /** 最近 N 分钟内有活动 */
+  idle_minutes?: number;
+  page?: number;
+  page_size?: number;
+}
+
+/** 分页列出全站登录会话 */
+export function fetchAdminSessions(params?: AdminSessionListParams) {
+  const qs = new URLSearchParams();
+  if (params?.q) qs.set("q", params.q);
+  if (params?.active_only === false) qs.set("active_only", "false");
+  if (params?.idle_minutes) qs.set("idle_minutes", String(params.idle_minutes));
+  if (params?.page) qs.set("page", String(params.page));
+  if (params?.page_size) qs.set("page_size", String(params.page_size));
+  const query = qs.toString();
+  return apiFetch<Paginated<AdminSession>>(
+    `/api/admin/security/sessions${query ? `?${query}` : ""}`,
+    { withAuth: true }
+  );
+}
+
+/** 强制下线一条会话（该设备立即失效，需重新登录） */
+export function revokeAdminSession(sessionRowId: number) {
+  return apiFetch<{ ok: boolean; current_kicked: boolean }>(
+    `/api/admin/security/sessions/${sessionRowId}`,
+    { method: "DELETE", withAuth: true }
+  );
 }
 
 /* ---------- Break-Glass 高危操作确认审计 ---------- */

@@ -592,7 +592,7 @@ async def admin_update_department(
 async def admin_delete_department(
     dept_id: int,
     request: Request,
-    user: dict = Depends(require_permission("recruitment", "manage")),
+    user: dict = Depends(require_permission("recruitment", "delete")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     """删除意向部门选项（历史报名存文本快照，删除不影响老记录）。"""

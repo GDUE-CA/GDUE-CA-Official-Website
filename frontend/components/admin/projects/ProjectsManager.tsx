@@ -9,9 +9,9 @@
  * 交互与组件复用对齐 BlogManager（StatusBadge / FormattedUserActionTime / 服务端分页）。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
 import { useRouter } from "next/navigation";
-import Loader2 from "@/assets/icons/status/loader-2.svg";
 import Plus from "@/assets/icons/action/plus.svg";
 import Pencil from "@/assets/icons/action/pencil.svg";
 import Trash2 from "@/assets/icons/action/trash-2.svg";
@@ -19,6 +19,8 @@ import FolderKanban from "@/assets/icons/navigation/folder-kanban.svg";
 import { useI18n } from "@/i18n/provider";
 import { useLocalizedPath } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
+import { notify } from "@/components/ui/notice";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/admin/review/StatusBadge";
@@ -47,15 +49,23 @@ export function ProjectsManager() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // 搜索（300ms 防抖）+ 状态筛选 + 分页
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  // P0-2：全部筛选与页码写进 URL（?q=&status=&page=），刷新/分享都能还原
+  const listQuery = useListQuery(["q", "status", "page"] as const, { page: "1" });
+  const query = listQuery.values.q;
+  const statusFilter = listQuery.values.status as "" | ProjectStatus;
+  const page = Math.max(1, Number(listQuery.values.page) || 1);
+  // 输入框即时反馈用的草稿值，防抖后才提交到 URL
+  const [q, setQ] = useState(query);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [statusFilter, setStatusFilter] = useState<"" | ProjectStatus>("");
-  const [page, setPage] = useState(1);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  function handleSearchInput(value: string) {
+    setQ(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => listQuery.setMany({ q: value, page: "" }), 300);
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -80,26 +90,31 @@ export function ProjectsManager() {
     load();
   }, [load]);
 
-  // 搜索防抖：变更时回到第一页
+  // 卸载时清掉未触发的搜索防抖
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setQuery(q);
-      setPage(1);
-    }, 300);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [q]);
+  }, []);
 
-  async function handleDelete(id: number) {
-    if (!confirm(t("admin.projects.deleteConfirm"))) return;
+  const [delTarget, setDelTarget] = useState<Project | null>(null);
+  const [delBusy, setDelBusy] = useState(false);
+
+  async function runDelete(project: Project) {
+    setDelBusy(true);
     try {
-      await adminDeleteProject(id);
-      setNotice(t("admin.projects.deleted"));
+      await adminDeleteProject(project.id);
+      notify({ kind: "success", message: t("admin.projects.deleted") });
       await load();
+      setDelTarget(null);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Delete failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
+    } finally {
+      setDelBusy(false);
     }
   }
 
@@ -122,12 +137,6 @@ export function ProjectsManager() {
         </Button>
       </div>
 
-      {notice && (
-        <p className="text-sm text-emerald-600 bg-emerald-500/10 px-3 py-2 rounded-md">
-          {notice}
-        </p>
-      )}
-
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -139,8 +148,7 @@ export function ProjectsManager() {
               <select
                 value={statusFilter}
                 onChange={(e) => {
-                  setStatusFilter(e.target.value as "" | ProjectStatus);
-                  setPage(1);
+                  listQuery.setMany({ status: e.target.value, page: "" });
                 }}
                 className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                 aria-label={t("admin.projects.colStatus")}
@@ -153,7 +161,7 @@ export function ProjectsManager() {
               <Input
                 placeholder={t("admin.projects.searchPlaceholder")}
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
+                onChange={(e) => handleSearchInput(e.target.value)}
                 className="max-w-xs"
               />
             </div>
@@ -161,9 +169,16 @@ export function ProjectsManager() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="flex items-center gap-2 text-muted-foreground py-8 justify-center">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t("common.loading")}
+            <div className="space-y-2">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-3 rounded-lg border border-border/60 p-3">
+                  <Skeleton className="h-10 w-10 rounded-md" />
+                  <div className="flex-1 space-y-1.5">
+                    <Skeleton className="h-3.5 w-40" />
+                    <Skeleton className="h-3 w-24" />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : error ? (
             <p className="text-sm text-destructive py-8 text-center">{error}</p>
@@ -240,7 +255,7 @@ export function ProjectsManager() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleDelete(p.id)}
+                            onClick={() => setDelTarget(p)}
                             aria-label={t("admin.projects.deleteBtn")}
                           >
                             <Trash2 className="h-4 w-4 text-destructive" />
@@ -267,7 +282,7 @@ export function ProjectsManager() {
                   size="sm"
                   variant="outline"
                   disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  onClick={() => listQuery.setValue("page", String(Math.max(1, page - 1)))}
                 >
                   {t("admin.security.prev")}
                 </Button>
@@ -275,7 +290,7 @@ export function ProjectsManager() {
                   size="sm"
                   variant="outline"
                   disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  onClick={() => listQuery.setValue("page", String(Math.min(totalPages, page + 1)))}
                 >
                   {t("admin.security.next")}
                 </Button>
@@ -284,6 +299,19 @@ export function ProjectsManager() {
           )}
         </CardContent>
       </Card>
+      {/* P2：删除改为输入对象名确认 */}
+      <DangerConfirm
+        open={!!delTarget}
+        onOpenChange={(next) => {
+          if (!next) setDelTarget(null);
+        }}
+        title={t("admin.projects.deleteConfirm")}
+        phrase={delTarget?.title ?? ""}
+        busy={delBusy}
+        onConfirm={() => {
+          if (delTarget) return runDelete(delTarget);
+        }}
+      />
     </div>
   );
 }

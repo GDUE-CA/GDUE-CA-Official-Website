@@ -6,10 +6,10 @@
  * + 来源明细表（IP、国旗 / 地区徽章、来源构成、次数、最近访问）。
  */
 import { useEffect, useState } from "react";
-import Loader2 from "@/assets/icons/status/loader-2.svg";
 import RefreshCw from "@/assets/icons/action/refresh-cw.svg";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { fetchAccessStats } from "@/lib/api/adminStats";
@@ -80,9 +80,16 @@ export function StatsVisits() {
         <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">{error}</p>
       )}
 
-      {loading ? (
-        <div className="flex items-center justify-center py-16 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" />
+      {loading ? (        <div className="space-y-3">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {Array.from({ length: 2 }).map((_, i) => (
+              <div key={i} className="space-y-2 rounded-lg border border-border/60 p-4">
+                <Skeleton className="h-8 w-20" />
+                <Skeleton className="h-3 w-32" />
+              </div>
+            ))}
+          </div>
+          <Skeleton className="h-40 w-full rounded-lg" />
         </div>
       ) : stats ? (
         <>

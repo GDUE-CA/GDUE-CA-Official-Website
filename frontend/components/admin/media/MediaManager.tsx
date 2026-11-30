@@ -12,6 +12,9 @@ import Search from "@/assets/icons/action/search.svg";
 import Trash2 from "@/assets/icons/action/trash-2.svg";
 import Upload from "@/assets/icons/action/upload.svg";
 import { useI18n } from "@/i18n/provider";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
+import { notify } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -33,12 +36,21 @@ export function MediaManager() {
   const { t } = useI18n();
   const [items, setItems] = useState<MediaFile[]>([]);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [category, setCategory] = useState<MediaCategory | "all">("all");
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  // P0-2：搜索/分类/页码写进 URL（?q=&category=&page=），刷新/分享都能还原
+  const listQuery = useListQuery(["q", "category", "page"] as const, { category: "all", page: "1" });
+  const category = listQuery.values.category as MediaCategory | "all";
+  const query = listQuery.values.q;
+  const page = Math.max(1, Number(listQuery.values.page) || 1);
+  // 输入框即时反馈用的草稿值，防抖后才提交到 URL
+  const [q, setQ] = useState(query);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [loading, setLoading] = useState(true);
+
+  function handleSearchInput(value: string) {
+    setQ(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => listQuery.setMany({ q: value, page: "" }), 300);
+  }
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -66,25 +78,21 @@ export function MediaManager() {
     load();
   }, [load]);
 
-  // 搜索防抖（300ms）：与 MembersManager 一致，变更时回到第一页
+  // 卸载时清掉未触发的搜索防抖
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setQuery(q);
-      setPage(1);
-    }, 300);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [q]);
+  }, []);
 
   async function handleUpload(file: File) {
     setUploading(true);
     setError(null);
     try {
       await adminUploadMedia(file, category === "all" ? "misc" : category);
-      setPage(1);
-      await load();
+      notify({ kind: "success", message: t("admin.media.uploaded") });
+      // 上传成功后回到第一页（页码变化会触发重新加载）
+      listQuery.setValue("page", "");
     } catch (err) {
       setError(err instanceof Error ? err.message : t("common.error"));
     } finally {
@@ -92,14 +100,21 @@ export function MediaManager() {
     }
   }
 
-  async function handleDelete(m: MediaFile) {
-    if (!window.confirm(t("admin.media.deleteConfirm", { name: m.original_name || m.filename }))) return;
+  const [deleteTarget, setDeleteTarget] = useState<MediaFile | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  async function runDelete(m: MediaFile) {
+    setDeleteBusy(true);
     setError(null);
     try {
       await adminDeleteMedia(m.id);
+      notify({ kind: "success", message: t("admin.media.deleted") });
       await load();
+      setDeleteTarget(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("common.error"));
+    } finally {
+      setDeleteBusy(false);
     }
   }
 
@@ -143,8 +158,7 @@ export function MediaManager() {
               key={c}
               type="button"
               onClick={() => {
-                setCategory(c);
-                setPage(1);
+                listQuery.setMany({ category: c, page: "" });
               }}
               className={`px-3 h-9 text-sm transition-colors ${
                 category === c
@@ -160,10 +174,7 @@ export function MediaManager() {
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => handleSearchInput(e.target.value)}
             placeholder={t("admin.media.searchPlaceholder")}
             className="pl-8"
           />
@@ -218,7 +229,7 @@ export function MediaManager() {
                       {t("admin.media.open")}
                     </a>
                     <span className="flex-1" />
-                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleDelete(m)}>
+                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setDeleteTarget(m)}>
                       <Trash2 className="h-3.5 w-3.5 text-destructive" />
                     </Button>
                   </div>
@@ -229,16 +240,43 @@ export function MediaManager() {
         </div>
       )}
 
+      {/* P2：删除媒体改为输入文件名确认 */}
+      <DangerConfirm
+        open={!!deleteTarget}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTarget(null);
+        }}
+        title={t("admin.media.deleteConfirm", {
+          name: deleteTarget ? deleteTarget.original_name || deleteTarget.filename : "",
+        })}
+        phrase={deleteTarget ? deleteTarget.original_name || deleteTarget.filename : ""}
+        confirmLabel={t("common.delete")}
+        busy={deleteBusy}
+        onConfirm={() => {
+          if (deleteTarget) return runDelete(deleteTarget);
+        }}
+      />
+
       {/* 分页 */}
       {totalPages > 1 && (
         <div className="flex items-center justify-end gap-2 text-sm">
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => listQuery.setValue("page", String(Math.max(1, page - 1)))}
+          >
             {t("common.prevPage")}
           </Button>
           <span className="text-muted-foreground">
             {page} / {totalPages}
           </span>
-          <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page >= totalPages}
+            onClick={() => listQuery.setValue("page", String(Math.min(totalPages, page + 1)))}
+          >
             {t("common.nextPage")}
           </Button>
         </div>

@@ -282,7 +282,7 @@ async def admin_update_announcement(
 async def admin_delete_announcement(
     aid: int,
     request: Request,
-    user: dict = Depends(require_permission("announcements", "manage")),
+    user: dict = Depends(require_permission("announcements", "delete")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     a = await db.get(Announcement, aid)
@@ -482,7 +482,7 @@ async def admin_delete_announcement_attachment(
     aid: int,
     att_id: int,
     request: Request,
-    user: dict = Depends(require_permission("announcements", "manage")),
+    user: dict = Depends(require_permission("announcements", "delete")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     """删除公告附件：同时移除落盘文件。"""

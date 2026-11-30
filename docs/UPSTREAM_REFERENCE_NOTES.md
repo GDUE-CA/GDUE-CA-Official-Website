@@ -2,6 +2,7 @@
 
 > 本目录只用于阅读参考。`legacy/` 已写入根 `.gitignore`，不会进入仓库、不会参与构建，
 > 也不会被复制进产品代码。所有借鉴均以「理解设计意图后独立实现」为准，不搬运源码。
+> **例外**：CrossPet 的角色素材已按 CC BY-NC-SA 4.0 复制到 `frontend/public/pets/`，必须保留署名与许可文件；见第 6 节。
 
 ## 0. 来源与授权边界
 
@@ -10,6 +11,8 @@
 | `Xinghongia/Kirameku` | `legacy/Kirameku` | 个人内容站后端 + 后台（后台基于 vue-pure-admin 模板） |
 | `heiehiehi/XinghuisamaBlogs` | `legacy/XinghuisamaBlogs` | Next.js 个人博客前台 + 管理端 |
 | `kobaridev/RyuChan` | `legacy/RyuChan` | Astro 5 + React 19 + Tailwind 静态博客模板（内容仓 / CMS 分离） |
+| `lokicorvus/crosspet` | `legacy/crosspet` | 跨 AI 桌面桌宠（Electron），网页桌宠的动作/状态/小本子参考 |
+| `claudia-pet` | `legacy/claudia-pet` | 桌宠交互与视觉参考 |
 
 第三个仓库 `RyuChan` 已补齐，见第 3 节。
 
@@ -50,3 +53,18 @@
 
 - 本笔记服务于「主题样式 / 功能学习」，不改变审计报告的问题等级。
 - 目录属于功能增强，不涉及既有接口契约；上线前只做前端 typecheck + build 验证。
+
+## 6. Coopanion：网页桌宠的直接上游
+
+- 仓库：`Pal-AI-Lab/Coopanion`，快照放在 `legacy/coopanion`；接入 commit `5210501189e96bd605719635b961c72a9ece8b83`（`v0.2.25`）。
+- 形态：Electron 桌面桌宠；官网只接 `web/kit` 的动作/表情模拟与 `web/whale` 的大肥鱼本体，不接 Electron 宿主、Coo 形象、电脑操作和本地语音识别。
+- 整页舞台：`CoopanionStage` 用 `fixed inset-0` 铺满视口，`roam: "free"` + `ground: "free"`，由 Coopanion 自己走动、拎起、抛掷；工具栏/面板只跟随脚底坐标。
+- 已复制素材（`frontend/public/coopanion/`）：
+  - `kit/body.js`、`kit/rig.js`
+  - `whale/figure.js`、`model.json`、`tex/`、`feat/`、`schemes/`（8 套配色）
+  - `whale/outfits/`（maid、cape、crew）、`whale/thumbs/`
+  - `LICENSE`、`THIRD_PARTY_NOTICES.md`
+- 角色装扮：10 个站内角色按 `<scheme>-<outfit>` 映射，不再全用 DeepSeek 默认女仆装；缩略图也来自 `whale/thumbs/`。
+- CrossPet：旧静态帧、WebM、`BigFishPet.tsx`、`BigFishAnimation.tsx` 与 `frontend/public/pets/` 已移除，只保留历史提交可回滚。
+- 授权边界：Coopanion 代码 AGPL-3.0-or-later；`web/whale` 贴图不随 AGPL 授权；围裙上的第三方标志归各自公司。
+- 实现状态与接口见 [AI_PET.md](AI_PET.md)。

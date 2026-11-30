@@ -7,7 +7,7 @@
  * - 新建 → /admin/blog/new；编辑 → /admin/blog/{id}/edit；标签管理 → /admin/blog/tags
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
 import { useRouter } from "next/navigation";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
 import Plus from "@/assets/icons/action/plus.svg";
@@ -18,12 +18,14 @@ import Tags from "@/assets/icons/status/tags.svg";
 import Check from "@/assets/icons/action/check.svg";
 import X from "@/assets/icons/action/x.svg";
 import { useI18n } from "@/i18n/provider";
+import { notify } from "@/components/ui/notice";
 import { useLocalizedPath } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/admin/review/StatusBadge";
 import { AdminList } from "@/components/admin/shared/AdminList";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
 import { FormattedUserActionTime } from "@/components/shared/FormattedUserActionTime";
 import {
   adminListBlogPosts,
@@ -55,13 +57,22 @@ export function BlogManager() {
   const [notice, setNotice] = useState<string | null>(null);
 
   // 搜索（300ms 防抖）+ 状态/标签筛选 + 分页
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  // P0-2：全部筛选与页码写进 URL（?q=&status=&tag=&page=），刷新/分享都能还原
+  const listQuery = useListQuery(["q", "status", "tag", "page"] as const, { page: "1" });
+  const query = listQuery.values.q;
+  const statusFilter = listQuery.values.status as "" | BlogPostStatus;
+  const tagFilter = listQuery.values.tag;
+  const page = Math.max(1, Number(listQuery.values.page) || 1);
+  // 输入框即时反馈用的草稿值，防抖后才提交到 URL
+  const [q, setQ] = useState(query);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [statusFilter, setStatusFilter] = useState<"" | BlogPostStatus>("");
-  const [tagFilter, setTagFilter] = useState("");
-  const [page, setPage] = useState(1);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  function handleSearchInput(value: string) {
+    setQ(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => listQuery.setMany({ q: value, page: "" }), 300);
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -94,26 +105,31 @@ export function BlogManager() {
       .catch(() => setTags([]));
   }, []);
 
-  // 搜索防抖：变更时回到第一页
+  // 卸载时清掉未触发的搜索防抖
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setQuery(q);
-      setPage(1);
-    }, 300);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [q]);
+  }, []);
 
-  async function handleDelete(id: number) {
-    if (!confirm(t("admin.blog.deleteConfirm"))) return;
+  const [delTarget, setDelTarget] = useState<BlogPost | null>(null);
+  const [delBusy, setDelBusy] = useState(false);
+
+  async function runDelete(post: BlogPost) {
+    setDelBusy(true);
     try {
-      await adminDeleteBlogPost(id);
+      await adminDeleteBlogPost(post.id);
       setNotice(t("admin.blog.deleted"));
       await load();
+      setDelTarget(null);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Delete failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
+    } finally {
+      setDelBusy(false);
     }
   }
 
@@ -159,8 +175,7 @@ export function BlogManager() {
               <select
                 value={statusFilter}
                 onChange={(e) => {
-                  setStatusFilter(e.target.value as "" | BlogPostStatus);
-                  setPage(1);
+                  listQuery.setMany({ status: e.target.value, page: "" });
                 }}
                 className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                 aria-label={t("admin.blog.colStatus")}
@@ -174,8 +189,7 @@ export function BlogManager() {
               <select
                 value={tagFilter}
                 onChange={(e) => {
-                  setTagFilter(e.target.value);
-                  setPage(1);
+                  listQuery.setMany({ tag: e.target.value, page: "" });
                 }}
                 className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                 aria-label={t("admin.blog.colTags")}
@@ -188,7 +202,7 @@ export function BlogManager() {
               <Input
                 placeholder={t("admin.blog.searchPlaceholder")}
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
+                onChange={(e) => handleSearchInput(e.target.value)}
                 className="max-w-xs"
               />
             </div>
@@ -208,6 +222,7 @@ export function BlogManager() {
             </p>
           ) : (
             <AdminList<BlogPost>
+              settingsId="admin.blog"
               rows={items}
               rowKey={(p) => p.id}
               tableClassName="w-full text-sm"
@@ -380,7 +395,7 @@ export function BlogManager() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => handleDelete(p.id)}
+                    onClick={() => setDelTarget(p)}
                     aria-label={t("admin.blog.deleteBtn")}
                   >
                     <Trash2 className="h-4 w-4 text-destructive" />
@@ -403,7 +418,7 @@ export function BlogManager() {
                   size="sm"
                   variant="outline"
                   disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  onClick={() => listQuery.setValue("page", String(Math.max(1, page - 1)))}
                 >
                   {t("admin.security.prev")}
                 </Button>
@@ -411,7 +426,7 @@ export function BlogManager() {
                   size="sm"
                   variant="outline"
                   disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  onClick={() => listQuery.setValue("page", String(Math.min(totalPages, page + 1)))}
                 >
                   {t("admin.security.next")}
                 </Button>
@@ -420,6 +435,19 @@ export function BlogManager() {
           )}
         </CardContent>
       </Card>
+      {/* P2：删除改为输入对象名确认 */}
+      <DangerConfirm
+        open={!!delTarget}
+        onOpenChange={(next) => {
+          if (!next) setDelTarget(null);
+        }}
+        title={t("admin.blog.deleteConfirm")}
+        phrase={delTarget?.title ?? ""}
+        busy={delBusy}
+        onConfirm={() => {
+          if (delTarget) return runDelete(delTarget);
+        }}
+      />
     </div>
   );
 }

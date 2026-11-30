@@ -6,7 +6,7 @@
  * - 筛选（搜索/角色/状态）+ 状态启停 + 重置密码 + 权限矩阵 + 创建账号（Dialog）
  * - 所有角色可见自己的信息并可编辑；super_admin 可管理所有人
  */
-import { useState, useEffect, useCallback, useRef } from "react";
+import { Suspense, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
 import Trash2 from "@/assets/icons/action/trash-2.svg";
@@ -50,6 +50,9 @@ import { fetchRolesOverview } from "@/lib/api/roles";
 import { BatchBar } from "@/components/admin/review/BatchBar";
 import { useBatchSelection } from "@/components/admin/review/useBatchSelection";
 import { AdminList } from "@/components/admin/shared/AdminList";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
+import { ConfirmDialog } from "@/components/admin/shared/ConfirmDialog";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
 import { UserFilterBar, type UserFilters } from "@/components/admin/users/UserFilterBar";
 import { UserCreateDialog } from "@/components/admin/users/UserCreateDialog";
 import { ResetPasswordDialog } from "@/components/admin/users/ResetPasswordDialog";
@@ -57,6 +60,15 @@ import { PermissionMatrixDialog } from "@/components/admin/users/PermissionMatri
 import type { AdminUser, AdminRole, CustomRoleDef, UserUpdatePayload } from "@/types/api";
 
 export default function UsersPage() {
+  // 页面使用 useSearchParams（筛选 URL 化），包一层 Suspense 边界以满足静态渲染要求
+  return (
+    <Suspense fallback={null}>
+      <UsersPageInner />
+    </Suspense>
+  );
+}
+
+function UsersPageInner() {
   const { t } = useI18n();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [myId, setMyId] = useState<number | null>(null);
@@ -64,7 +76,15 @@ export default function UsersPage() {
   const [isBreakGlass, setIsBreakGlass] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const [filters, setFilters] = useState<UserFilters>({ q: "", role: "all", active: "all" });
+  // P0-2：搜索 / 角色 / 启用状态写进 URL（?q=&role=&active=），刷新与分享都能还原
+  const query = useListQuery(["q", "role", "active"] as const, { role: "all", active: "all" });
+  const filters = useMemo<UserFilters>(
+    () => ({ q: query.values.q, role: query.values.role, active: query.values.active }),
+    [query.values],
+  );
+  function setFilters(next: UserFilters) {
+    query.setMany({ q: next.q, role: next.role, active: next.active });
+  }
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<AdminUser | null>(null);
   const [editForm, setEditForm] = useState<UserUpdatePayload>({});
@@ -72,6 +92,9 @@ export default function UsersPage() {
   const [customRoles, setCustomRoles] = useState<CustomRoleDef[]>([]);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  /** 删除确认：普通账号弹一次确认，Break-Glass 账号额外要求逐字输入用户名 */
+  const [delTarget, setDelTarget] = useState<{ id: number; name: string } | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [resetTarget, setResetTarget] = useState<AdminUser | null>(null);
   const [permTarget, setPermTarget] = useState<AdminUser | null>(null);
@@ -171,19 +194,18 @@ export default function UsersPage() {
 
   async function handleDelete(id: number) {
     const target = users.find((u) => u.id === id);
-    const targetName = target?.username ?? `#${id}`;
-    if (!confirm(t("admin.users.deleteConfirm"))) return;
-    // Break-Glass：额外强确认——要求输入目标用户名
-    if (isBreakGlass) {
-      const input = prompt(
-        `⚠️ 您当前以 Break-Glass 应急账号执行高风险操作\n\n此操作将永久删除账号「${targetName}」，无法恢复。\n\n请输入目标用户名 "${targetName}" 以确认删除：`,
-      );
-      if (input?.trim() !== targetName) return;
-    }
+    setDelTarget({ id, name: target?.username ?? `#${id}` });
+  }
+
+  /** DangerConfirm 确认后执行；Break-Glass 场景的额外校验已由输入用户名承担 */
+  async function runDelete() {
+    if (!delTarget) return;
+    const id = delTarget.id;
     setDeletingId(id);
     setError(null);
     try {
       await deleteUser(id);
+      setDelTarget(null);
       await load(filters);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -246,10 +268,13 @@ export default function UsersPage() {
   const [batching, setBatching] = useState(false);
   const selection = useBatchSelection(users, canToggleActive);
 
-  async function handleBatch(next: boolean) {
-    const ids = [...selection.selected];
+  /** 批量停用是破坏性操作，先组件化确认；批量启用不拦 */
+  const [pendingDisableIds, setPendingDisableIds] = useState<number[] | null>(null);
+
+  async function handleBatch(next: boolean, presetIds?: number[]) {
+    const ids = presetIds ?? [...selection.selected];
     if (ids.length === 0) return;
-    if (!next && !confirm(t("admin.users.batchDisableConfirm", { count: ids.length }))) return;
+    setPendingDisableIds(null);
     setBatching(true);
     setError(null);
     try {
@@ -295,9 +320,18 @@ export default function UsersPage() {
 
       {/* 用户列表 */}
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
+        <Card>
+          <CardContent className="p-0">
+            {/* V1.0 P0-3：加载态骨架（桌面 6 行 / 移动 3 卡），与空态区分 */}
+            <AdminList<AdminUser>
+              loading
+              rows={[]}
+              rowKey={(u) => u.id}
+              columns={[]}
+              mobileTitle={() => null}
+            />
+          </CardContent>
+        </Card>
       ) : users.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
@@ -310,6 +344,7 @@ export default function UsersPage() {
         <Card>
           <CardContent className="p-0">
             <AdminList<AdminUser>
+              settingsId="admin.users"
               rows={users}
               rowKey={(u) => u.id}
               tableClassName="w-full table-fixed text-sm"
@@ -338,6 +373,8 @@ export default function UsersPage() {
               columns={[
                 {
                   key: "username",
+                  sortable: true,
+                  alwaysVisible: true,
                   header: t("admin.users.colDisplayName"),
                   headerClassName: "w-[12%]",
                   cellClassName: "truncate font-medium",
@@ -346,6 +383,7 @@ export default function UsersPage() {
                 },
                 {
                   key: "real_name",
+                  sortable: true,
                   header: t("admin.users.colRealName"),
                   headerClassName: "w-[11%]",
                   cellClassName: "truncate",
@@ -354,6 +392,7 @@ export default function UsersPage() {
                 },
                 {
                   key: "student_id",
+                  sortable: true,
                   header: t("admin.users.colStudentId"),
                   headerClassName: "w-[11%]",
                   cellClassName: "truncate font-mono text-xs",
@@ -372,6 +411,7 @@ export default function UsersPage() {
                 },
                 {
                   key: "email",
+                  sortable: true,
                   header: t("admin.users.colEmail"),
                   headerClassName: "w-[15%]",
                   cellClassName: "truncate text-muted-foreground",
@@ -380,6 +420,7 @@ export default function UsersPage() {
                 },
                 {
                   key: "role",
+                  sortable: true,
                   header: t("admin.users.colRole"),
                   headerClassName: "w-[14%]",
                   mobileLabel: t("admin.users.colRole"),
@@ -400,6 +441,7 @@ export default function UsersPage() {
                 {
                   key: "status",
                   header: t("admin.users.colStatus"),
+                  sortValue: (u) => (u.is_active ? 1 : 0),
                   headerClassName: "w-[10%]",
                   mobileLabel: t("admin.users.colStatus"),
                   mobileRender: (u) =>
@@ -481,7 +523,7 @@ export default function UsersPage() {
                       size="icon"
                       onClick={() => handleDelete(u.id)}
                       disabled={deletingId === u.id}
-                      aria-label="delete"
+                      aria-label={t("admin.users.deleteLabel")}
                     >
                       {deletingId === u.id ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -504,7 +546,7 @@ export default function UsersPage() {
           loading={batching}
           actions={[
             { key: "enable", label: t("admin.users.batchEnable"), icon: Power, onClick: () => handleBatch(true) },
-            { key: "disable", label: t("admin.users.batchDisable"), icon: PowerOff, variant: "destructive", onClick: () => handleBatch(false) },
+            { key: "disable", label: t("admin.users.batchDisable"), icon: PowerOff, variant: "destructive", onClick: () => setPendingDisableIds([...selection.selected]) },
           ]}
           cancelLabel={t("admin.users.cancel")}
           onCancel={selection.clear}
@@ -630,6 +672,39 @@ export default function UsersPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* 删除账号：Break-Glass 应急账号需逐字输入用户名 */}
+      <DangerConfirm
+        open={delTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setDelTarget(null);
+        }}
+        title={t("admin.users.deleteConfirm")}
+        description={
+          isBreakGlass ? t("admin.users.breakGlassHint") : undefined
+        }
+        phrase={delTarget?.name ?? ""}
+        confirmLabel={t("admin.users.deleteLabel")}
+        onConfirm={runDelete}
+        busy={deletingId !== null}
+      />
+
+      {/* 批量停用确认 */}
+      <ConfirmDialog
+        open={pendingDisableIds !== null}
+        onOpenChange={(o) => {
+          if (!o) setPendingDisableIds(null);
+        }}
+        title={t("admin.users.batchDisableConfirm", {
+          count: pendingDisableIds?.length ?? 0,
+        })}
+        tone="danger"
+        confirmLabel={t("admin.users.batchDisable")}
+        onConfirm={() => {
+          if (pendingDisableIds) void handleBatch(false, pendingDisableIds);
+        }}
+        busy={batching}
+      />
     </div>
   );
 }

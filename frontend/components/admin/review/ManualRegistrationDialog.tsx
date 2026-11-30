@@ -9,6 +9,7 @@ import { useState } from "react";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
 import UserPlus from "@/assets/icons/user/user-plus.svg";
 import { useI18n } from "@/i18n/provider";
+import { notify } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -128,7 +129,10 @@ export function ManualRegistrationDialog({
         introduction: form.introduction || undefined,
         remark: form.remark || undefined,
       });
-      alert(t("admin.review.manual.success").replace("{code}", reg.receipt_code));
+      notify({
+        kind: "success",
+        message: t("admin.review.manual.success").replace("{code}", reg.receipt_code),
+      });
       onCreated(reg);
       onOpenChange(false);
     } catch (e) {

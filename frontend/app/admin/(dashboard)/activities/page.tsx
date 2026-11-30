@@ -15,6 +15,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AdminListCard } from "@/components/admin/shared/AdminListCard";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
+import { ConfirmDialog } from "@/components/admin/shared/ConfirmDialog";
+import { notify } from "@/components/ui/notice";
 import {
   deleteActivity,
   listActivities,
@@ -64,13 +67,27 @@ export default function ActivitiesPage() {
     setOpen(true);
   }
 
-  async function handleDelete(id: number) {
-    if (!confirm(t("admin.activities.deleteConfirm"))) return;
+  /** 删除 / 归档确认：都走组件化弹窗，删库级操作要求输入活动名 */
+  const [delTarget, setDelTarget] = useState<Activity | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<Activity | null>(null);
+
+  function handleDelete(a: Activity) {
+    setDelTarget(a);
+  }
+
+  async function runDelete() {
+    if (!delTarget) return;
+    const id = delTarget.id;
+    setDelTarget(null);
     try {
       await deleteActivity(id);
       await refresh();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Delete failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     }
   }
 
@@ -80,23 +97,34 @@ export default function ActivitiesPage() {
       await updateActivity(a.id, { checkin_open: !a.checkin_open });
       await refresh();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Update failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     }
   }
 
-  // 归档 / 取消归档（P0：二次确认；归档后报名/取消报名/签到接口后端强制 403；
+  // 归档 / 取消归档（双击确认；归档后报名/取消报名/签到接口后端强制 403；
   // 变更由后端写入审计日志 activity.update）
-  async function toggleArchive(a: Activity) {
+  function toggleArchive(a: Activity) {
+    setArchiveTarget(a);
+  }
+
+  async function runArchive() {
+    if (!archiveTarget) return;
+    const a = archiveTarget;
     const archiving = a.status !== "archived";
-    const msg = archiving
-      ? t("admin.activities.archiveConfirm", { title: a.title })
-      : t("admin.activities.unarchiveConfirm", { title: a.title });
-    if (!confirm(msg)) return;
+    setArchiveTarget(null);
     try {
       await updateActivity(a.id, { status: archiving ? "archived" : "published" });
       await refresh();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Update failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     }
   }
 
@@ -201,7 +229,7 @@ export default function ActivitiesPage() {
                 <Button variant="ghost" size="icon" onClick={() => openEdit(a)} aria-label="Edit">
                   <Pencil className="h-4 w-4" />
                 </Button>
-                <Button variant="ghost" size="icon" onClick={() => handleDelete(a.id)} aria-label="Delete">
+                <Button variant="ghost" size="icon" onClick={() => handleDelete(a)} aria-label="Delete">
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </>
@@ -253,6 +281,42 @@ export default function ActivitiesPage() {
           />
         </DialogContent>
       </Dialog>
+
+      {/* 删除活动：输入活动名解锁 */}
+      <DangerConfirm
+        open={delTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setDelTarget(null);
+        }}
+        title={t("admin.activities.deleteConfirm")}
+        phrase={delTarget?.title ?? ""}
+        confirmLabel={t("admin.activities.delete")}
+        onConfirm={runDelete}
+      />
+
+      {/* 归档 / 取消归档：归档会立即关闭报名与签到 */}
+      <ConfirmDialog
+        open={archiveTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setArchiveTarget(null);
+        }}
+        title={
+          archiveTarget?.status === "archived"
+            ? t("admin.activities.unarchiveConfirm", {
+                title: archiveTarget?.title ?? "",
+              })
+            : t("admin.activities.archiveConfirm", {
+                title: archiveTarget?.title ?? "",
+              })
+        }
+        tone={archiveTarget?.status === "archived" ? "default" : "danger"}
+        confirmLabel={
+          archiveTarget?.status === "archived"
+            ? t("admin.activities.unarchive")
+            : t("admin.activities.archive")
+        }
+        onConfirm={runArchive}
+      />
     </div>
   );
 }

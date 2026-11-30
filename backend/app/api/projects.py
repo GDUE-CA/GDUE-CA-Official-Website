@@ -199,7 +199,7 @@ async def admin_update_project(
 async def admin_delete_project(
     project_id: int,
     request: Request,
-    user: dict = Depends(require_permission("projects", "manage")),
+    user: dict = Depends(require_permission("projects", "delete")),
     db = Depends(get_db, scope="function"),
 ):
     p = await _get_or_404(db, project_id)

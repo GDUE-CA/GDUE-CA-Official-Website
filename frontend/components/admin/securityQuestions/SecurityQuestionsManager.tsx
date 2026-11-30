@@ -14,6 +14,7 @@ import Trash2 from "@/assets/icons/action/trash-2.svg";
 import Plus from "@/assets/icons/action/plus.svg";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
@@ -188,8 +189,16 @@ export function SecurityQuestionsManager() {
       )}
 
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="space-y-2 rounded-lg border border-border/60 p-4">
+              <Skeleton className="h-4 w-56" />
+              <div className="flex gap-2 pt-1">
+                <Skeleton className="h-6 w-16 rounded-full" />
+                <Skeleton className="h-6 w-24 rounded-full" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : items.length === 0 ? (
         <Card>

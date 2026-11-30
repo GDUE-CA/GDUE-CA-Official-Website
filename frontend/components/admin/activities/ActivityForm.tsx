@@ -5,11 +5,14 @@
  *
  * 规范校验：名称/描述/分类/报名起止必填，人数上限为 ≥0 整数，截止须晚于开始。
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
+import Upload from "@/assets/icons/action/upload.svg";
 import { useI18n } from "@/i18n/provider";
 import { utcToLocalInput } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { notify } from "@/components/ui/notice";
+import { ImageCropDialog } from "@/components/admin/shared/ImageCropDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,6 +20,7 @@ import {
   createActivity,
   updateActivity,
 } from "@/lib/api/activities";
+import { adminUploadMedia } from "@/lib/api/media";
 import { adminListActivityCategories } from "@/lib/api/activity-categories";
 import type { Activity, ActivityCategory, ActivityStatus } from "@/types/api";
 import { useServerFieldErrors } from "@/lib/hooks/useServerFieldErrors";
@@ -92,6 +96,11 @@ export function ActivityForm({
     initial?.status ?? "draft"
   );
   const [coverUrl, setCoverUrl] = useState(initial?.cover_url ?? "");
+  // 封面：选图 → 裁 16:9（前台 aspect-video）→ 上传媒体库 → 回填 URL
+  const [coverUploading, setCoverUploading] = useState(false);
+  const [cropOpen, setCropOpen] = useState(false);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
   const fieldErrors = useServerFieldErrors<ActivityField>();
   const fe = fieldErrors.errors;
   const [saving, setSaving] = useState(false);
@@ -132,8 +141,31 @@ export function ActivityForm({
     return !fieldErrors.set(next);
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  /** 裁切确认：canvas 输出 JPEG → 传媒体库 cover 分类 → 回填 URL */
+  async function handleCoverCrop(blob: Blob, file: File) {
+    setCoverUploading(true);
+    try {
+      const name = `${file.name.replace(/\.[^.]+$/, "") || "activity-cover"}-crop.jpg`;
+      const uploaded = await adminUploadMedia(
+        new File([blob], name, { type: "image/jpeg" }),
+        "cover"
+      );
+      setCoverUrl(uploaded.storage_path);
+      notify({ kind: "success", message: t("admin.activities.coverUploaded") });
+      setCropOpen(false);
+    } catch (err) {
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setCoverUploading(false);
+      if (coverInputRef.current) coverInputRef.current.value = "";
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {    e.preventDefault();
     if (!validate()) return;
     setSaving(true);
     setError(null);
@@ -340,13 +372,45 @@ export function ActivityForm({
         </div>
         <div className="space-y-2" data-field="cover_url">
           <Label htmlFor="coverUrl">{t("admin.activities.coverUrl")}</Label>
-          <Input
-            id="coverUrl"
-            aria-invalid={!!fe.cover_url}
-            value={coverUrl}
-            onChange={(e) => setCoverUrl(e.target.value)}
-            placeholder={t("admin.activities.coverUrlPlaceholder")}
-          />
+          <div className="flex gap-2">
+            <Input
+              id="coverUrl"
+              className="flex-1"
+              aria-invalid={!!fe.cover_url}
+              value={coverUrl}
+              onChange={(e) => setCoverUrl(e.target.value)}
+              placeholder={t("admin.activities.coverUrlPlaceholder")}
+            />
+            <input
+              ref={coverInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const picked = e.target.files?.[0];
+                if (picked) {
+                  setCropFile(picked);
+                  setCropOpen(true);
+                }
+                // 允许重复选择同一文件；真正的上传在裁切确认后进行
+                e.target.value = "";
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0"
+              disabled={coverUploading}
+              onClick={() => coverInputRef.current?.click()}
+            >
+              {coverUploading ? (
+                <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+              ) : (
+                <Upload className="mr-1 h-4 w-4" />
+              )}
+              {t("admin.activities.coverUpload")}
+            </Button>
+          </div>
           <FieldError>{fe.cover_url}</FieldError>
         </div>
       </div>
@@ -355,6 +419,20 @@ export function ActivityForm({
         {saving && <Loader2 className="h-4 w-4 animate-spin mr-1" />}
         {t("admin.activities.save")}
       </Button>
+
+      {/* 封面裁切：前台用 aspect-video，这里统一 16:9 / 1920 长边 */}
+      <ImageCropDialog
+        open={cropOpen}
+        onOpenChange={(next) => {
+          setCropOpen(next);
+          if (!next) setCropFile(null);
+        }}
+        file={cropFile}
+        aspect={16 / 9}
+        outputLongEdge={1920}
+        busy={coverUploading}
+        onConfirm={handleCoverCrop}
+      />
     </form>
   );
 }

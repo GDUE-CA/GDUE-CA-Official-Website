@@ -19,6 +19,7 @@ import Upload from "@/assets/icons/action/upload.svg";
 import X from "@/assets/icons/action/x.svg";
 import ArrowLeft from "@/assets/icons/navigation/arrow-left.svg";
 import { useI18n } from "@/i18n/provider";
+import { notify } from "@/components/ui/notice";
 import { useLocalizedPath } from "@/lib/navigation";
 import { utcToLocalInput } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -134,7 +135,11 @@ export function BlogEditor({ postId }: { postId?: number }) {
       const res = await adminUploadBlogImage(file);
       return res.url;
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Upload failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
       return null;
     }
   }

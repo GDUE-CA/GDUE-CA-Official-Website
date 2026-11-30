@@ -9,6 +9,8 @@
  * - 时间以 datetime-local 输入，提交时转 UTC ISO；展示用 FormattedUserActionTime
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
 import Plus from "@/assets/icons/action/plus.svg";
 import Pencil from "@/assets/icons/action/pencil.svg";
@@ -21,6 +23,8 @@ import Search from "@/assets/icons/action/search.svg";
 import { useI18n } from "@/i18n/provider";
 import { LOCALE_LIST } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { notify } from "@/components/ui/notice";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -99,15 +103,23 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // 搜索（300ms 防抖）+ 状态筛选 + 分页
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState(""); // 防抖后的实际查询词
+  // P0-2：全部筛选与页码写进 URL（?q=&status=&page=），刷新/分享都能还原
+  const listQuery = useListQuery(["q", "status", "page"] as const, { page: "1" });
+  const query = listQuery.values.q;
+  const statusFilter = listQuery.values.status as "" | AnnouncementStatus;
+  const page = Math.max(1, Number(listQuery.values.page) || 1);
+  // 输入框即时反馈用的草稿值，防抖后才提交到 URL
+  const [q, setQ] = useState(query);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [statusFilter, setStatusFilter] = useState<"" | AnnouncementStatus>("");
-  const [page, setPage] = useState(1);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  function handleSearchInput(value: string) {
+    setQ(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => listQuery.setMany({ q: value, page: "" }), 300);
+  }
 
   // 表单
   const [open, setOpen] = useState(false);
@@ -137,6 +149,8 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  /** 待确认删除的附件 id：弹窗内联二次确认，避免模态套模态 */
+  const [confirmAttId, setConfirmAttId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -162,17 +176,12 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
     load();
   }, [load]);
 
-  // 搜索防抖：变更时回到第一页
+  // 卸载时清掉未触发的搜索防抖
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setQuery(q);
-      setPage(1);
-    }, 300);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [q]);
+  }, []);
 
   function openCreate() {
     setEditing(null);
@@ -234,7 +243,7 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
     try {
       await adminUploadAnnouncementAttachment(editing.id, file);
       setEditing(await adminGetAnnouncement(editing.id));
-      setNotice(t("admin.announcements.saved"));
+      notify({ kind: "success", message: t("admin.announcements.saved") });
       await load();
     } catch (e) {
       setAttachmentError(e instanceof Error ? e.message : "Upload failed");
@@ -244,15 +253,15 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
     }
   }
 
-  /** 删除附件（后端同时移除落盘文件） */
+  /** 删除附件（后端同时移除落盘文件）；调用前需内联二次确认 */
   async function handleAttachmentDelete(attachmentId: number) {
     if (!editing) return;
-    if (!confirm(t("admin.announcements.attachmentDeleteConfirm"))) return;
+    setConfirmAttId(null);
     setAttachmentError(null);
     try {
       await adminDeleteAnnouncementAttachment(editing.id, attachmentId);
       setEditing(await adminGetAnnouncement(editing.id));
-      setNotice(t("admin.announcements.deleted"));
+      notify({ kind: "success", message: t("admin.announcements.deleted") });
       await load();
     } catch (e) {
       setAttachmentError(e instanceof Error ? e.message : "Delete failed");
@@ -294,7 +303,7 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
         await adminCreateAnnouncement({ ...payload, category });
       }
       setOpen(false);
-      setNotice(t("admin.announcements.saved"));
+      notify({ kind: "success", message: t("admin.announcements.saved") });
       await load();
     } catch (e) {
       setFormError(fieldErrors.capture(e));
@@ -303,25 +312,29 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
     }
   }
 
-  async function handleDelete(id: number) {
-    if (!confirm(t("admin.announcements.deleteConfirm"))) return;
+  const [delTarget, setDelTarget] = useState<Announcement | null>(null);
+  const [delBusy, setDelBusy] = useState(false);
+
+  async function runDelete(a: Announcement) {
+    setDelBusy(true);
     try {
-      await adminDeleteAnnouncement(id);
-      setNotice(t("admin.announcements.deleted"));
+      await adminDeleteAnnouncement(a.id);
+      notify({ kind: "success", message: t("admin.announcements.deleted") });
       await load();
+      setDelTarget(null);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Delete failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
+    } finally {
+      setDelBusy(false);
     }
   }
 
   return (
     <div className="space-y-4">
-      {notice && (
-        <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-[13px] text-emerald-600">
-          {notice}
-        </p>
-      )}
-
       {/* 工具栏：搜索 + 状态分段 + 新增（移动端纵向铺满，桌面单行） */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative w-full sm:w-64">
@@ -329,7 +342,7 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
           <Input
             placeholder={t("admin.announcements.searchPlaceholder")}
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => handleSearchInput(e.target.value)}
             className="h-11 rounded-xl pl-9 sm:h-9 sm:rounded-lg"
           />
         </div>
@@ -338,8 +351,7 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
           ariaLabel={t("admin.announcements.colEnabled")}
           value={statusFilter || "all"}
           onChange={(next) => {
-            setStatusFilter(next === "all" ? "" : (next as AnnouncementStatus));
-            setPage(1);
+            listQuery.setMany({ status: next === "all" ? "" : (next as AnnouncementStatus), page: "" });
           }}
           options={[
             { value: "all", label: t("admin.announcements.filterAll") },
@@ -356,9 +368,16 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
       <Card>
         <CardContent className="p-0">
           {loading ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-[13px] text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t("common.loading")}
+            <div className="space-y-2 p-2">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-3 rounded-lg border border-border/60 px-3 py-2.5">
+                  <div className="flex-1 space-y-1.5">
+                    <Skeleton className="h-3.5 w-2/3" />
+                    <Skeleton className="h-3 w-24" />
+                  </div>
+                  <Skeleton className="h-7 w-14 rounded-full" />
+                </div>
+              ))}
             </div>
           ) : error ? (
             <p className="py-10 text-center text-[13px] text-destructive">{error}</p>
@@ -368,6 +387,7 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
             </p>
           ) : (
             <AdminList<Announcement>
+              settingsId="admin.announcements"
               rows={items}
               rowKey={(a) => a.id}
               tableClassName="w-full table-fixed text-sm"
@@ -483,7 +503,7 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => handleDelete(a.id)}
+                    onClick={() => setDelTarget(a)}
                     aria-label={t("admin.announcements.deleteBtn")}
                   >
                     <Trash2 className="h-4 w-4 text-destructive" />
@@ -506,7 +526,7 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
                   size="sm"
                   variant="outline"
                   disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  onClick={() => listQuery.setValue("page", String(Math.max(1, page - 1)))}
                 >
                   {t("admin.security.prev")}
                 </Button>
@@ -514,7 +534,7 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
                   size="sm"
                   variant="outline"
                   disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  onClick={() => listQuery.setValue("page", String(Math.min(totalPages, page + 1)))}
                 >
                   {t("admin.security.next")}
                 </Button>
@@ -525,7 +545,7 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
       </Card>
 
       {/* 创建 / 编辑弹窗 */}
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(next) => { if (!next) setConfirmAttId(null); setOpen(next); }}>
         <DialogContent {...fieldErrors.rootProps} className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
@@ -777,25 +797,59 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
                       {editing.attachments.map((att) => (
                         <li
                           key={att.id}
-                          className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5"
+                          className={`flex items-center justify-between gap-2 rounded-md border px-2 py-1.5 ${
+                            confirmAttId === att.id
+                              ? "border-destructive/60 bg-destructive/5"
+                              : "border-border"
+                          }`}
                         >
-                          <span className="flex min-w-0 items-center gap-1.5 text-xs">
-                            <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                            <span className="truncate">{att.original_name ?? att.url}</span>
-                            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-                              {formatBytes(att.size)}
-                            </span>
-                          </span>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 shrink-0"
-                            aria-label={t("admin.announcements.deleteBtn")}
-                            onClick={() => handleAttachmentDelete(att.id)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                          </Button>
+                          {confirmAttId === att.id ? (
+                            <>
+                              <span className="min-w-0 truncate text-xs text-destructive">
+                                {t("admin.announcements.attachmentDeleteConfirm")}
+                              </span>
+                              <span className="flex shrink-0 items-center gap-1">
+                                <Button
+                                  type="button"
+                                  variant="destructive"
+                                  size="sm"
+                                  className="h-7 px-2 text-xs"
+                                  onClick={() => handleAttachmentDelete(att.id)}
+                                >
+                                  {t("common.confirm")}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 px-2 text-xs"
+                                  onClick={() => setConfirmAttId(null)}
+                                >
+                                  {t("common.cancel")}
+                                </Button>
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <span className="flex min-w-0 items-center gap-1.5 text-xs">
+                                <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                <span className="truncate">{att.original_name ?? att.url}</span>
+                                <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                                  {formatBytes(att.size)}
+                                </span>
+                              </span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 shrink-0"
+                                aria-label={t("admin.announcements.deleteBtn")}
+                                onClick={() => setConfirmAttId(att.id)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                              </Button>
+                            </>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -857,6 +911,19 @@ export function AnnouncementsManager({ category }: { category: AnnouncementCateg
           </div>
         </DialogContent>
       </Dialog>
+      {/* P2：删除改为输入对象名确认 */}
+      <DangerConfirm
+        open={!!delTarget}
+        onOpenChange={(next) => {
+          if (!next) setDelTarget(null);
+        }}
+        title={t("admin.announcements.deleteConfirm")}
+        phrase={delTarget?.title ?? ""}
+        busy={delBusy}
+        onConfirm={() => {
+          if (delTarget) return runDelete(delTarget);
+        }}
+      />
     </div>
   );
 }

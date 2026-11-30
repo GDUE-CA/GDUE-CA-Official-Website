@@ -19,6 +19,8 @@ import RefreshCw from "@/assets/icons/action/refresh-cw.svg";
 import Eye from "@/assets/icons/status/eye.svg";
 import ExternalLink from "@/assets/icons/navigation/external-link.svg";
 import { useI18n } from "@/i18n/provider";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useLocalizedPath } from "@/lib/navigation";
 import { useEffectivePermissions } from "@/lib/permissions";
 import { Button } from "@/components/ui/button";
@@ -76,11 +78,16 @@ export function ReportAuditManager() {
 
   const [items, setItems] = useState<ReportOut[]>([]);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [typeFilter, setTypeFilter] = useState<ReportType | "all">("all");
-  const [statusFilter, setStatusFilter] = useState<ReportStatus | "all">("pending");
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
+  // P0-2：类型 / 状态 / 起止日期 / 页码写进 URL；状态默认 pending
+  const listQuery = useListQuery(
+    ["type", "status", "start", "end", "page"] as const,
+    { status: "pending", page: "1" }
+  );
+  const page = Math.max(1, Number(listQuery.values.page) || 1);
+  const typeFilter = (listQuery.values.type || "all") as ReportType | "all";
+  const statusFilter = (listQuery.values.status || "pending") as ReportStatus | "all";
+  const start = listQuery.values.start;
+  const end = listQuery.values.end;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -227,10 +234,7 @@ export function ReportAuditManager() {
           <Label className="text-xs">{t("admin.reportAudit.filterType")}</Label>
           <Select
             value={typeFilter}
-            onValueChange={(v) => {
-              setTypeFilter(v as ReportType | "all");
-              setPage(1);
-            }}
+            onValueChange={(v) => listQuery.setMany({ type: v, page: "" })}
           >
             <SelectTrigger className="w-40">
               <SelectValue />
@@ -247,10 +251,7 @@ export function ReportAuditManager() {
           <Label className="text-xs">{t("admin.reportAudit.filterStatus")}</Label>
           <Select
             value={statusFilter}
-            onValueChange={(v) => {
-              setStatusFilter(v as ReportStatus | "all");
-              setPage(1);
-            }}
+            onValueChange={(v) => listQuery.setMany({ status: v, page: "" })}
           >
             <SelectTrigger className="w-36">
               <SelectValue />
@@ -268,10 +269,7 @@ export function ReportAuditManager() {
           <Input
             type="date"
             value={start}
-            onChange={(e) => {
-              setStart(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => listQuery.setMany({ start: e.target.value, page: "" })}
             className="w-40"
           />
         </div>
@@ -280,10 +278,7 @@ export function ReportAuditManager() {
           <Input
             type="date"
             value={end}
-            onChange={(e) => {
-              setEnd(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => listQuery.setMany({ end: e.target.value, page: "" })}
             className="w-40"
           />
         </div>
@@ -291,11 +286,8 @@ export function ReportAuditManager() {
           variant="outline"
           size="sm"
           onClick={() => {
-            setTypeFilter("all");
-            setStatusFilter("pending");
-            setStart("");
-            setEnd("");
-            setPage(1);
+            // 清空全部筛选：status 回到默认 pending，其余空值即从 URL 移除
+            listQuery.setMany({ type: "", status: "", start: "", end: "", page: "" });
           }}
         >
           {t("admin.reportAudit.resetFilter")}
@@ -307,7 +299,17 @@ export function ReportAuditManager() {
       )}
 
       {loading ? (
-        <div className="text-muted-foreground">{t("common.loading")}</div>
+        <div className="space-y-2" aria-hidden="true">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="rounded-xl border border-border p-4">
+              <div className="flex items-center gap-3">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-3 w-32" />
+              </div>
+              <Skeleton className="mt-2.5 h-3 w-3/4" />
+            </div>
+          ))}
+        </div>
       ) : items.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
@@ -396,7 +398,12 @@ export function ReportAuditManager() {
             {t("admin.reportAudit.total", { total })}
           </p>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => listQuery.setValue("page", String(Math.max(1, page - 1)))}
+            >
               {t("common.prevPage")}
             </Button>
             <span className="px-2 py-1.5 text-sm">
@@ -406,7 +413,7 @@ export function ReportAuditManager() {
               variant="outline"
               size="sm"
               disabled={page >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => listQuery.setValue("page", String(page + 1))}
             >
               {t("common.nextPage")}
             </Button>

@@ -20,6 +20,10 @@ import MessageSquare from "@/assets/icons/status/message-square.svg";
 import Power from "@/assets/icons/action/power.svg";
 import Trash2 from "@/assets/icons/action/trash-2.svg";
 import { useI18n } from "@/i18n/provider";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
+import { notify } from "@/components/ui/notice";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -66,14 +70,18 @@ export function CommentsManager() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
-  // 搜索（300ms 防抖）+ 状态筛选 + 分页
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  // 搜索 + 状态筛选 + 分页：P0-2 起一律写进 URL，刷新/分享可还原
+  const listQuery = useListQuery(
+    ["q", "status", "page"] as const,
+    { page: "1" }
+  );
+  const query = listQuery.values.q;
+  const statusFilter = listQuery.values.status as StatusFilter;
+  const page = Math.max(1, Number(listQuery.values.page) || 1);
+  // 输入草稿：防抖 300ms 后提交到 URL
+  const [q, setQ] = useState(query);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
-  const [page, setPage] = useState(1);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   // 全局评论开关
@@ -120,17 +128,21 @@ export function CommentsManager() {
       .catch(() => setGlobalEnabled(true));
   }, []);
 
-  // 搜索防抖：变更时回到第一页
-  useEffect(() => {
+  // 搜索输入：即时反馈草稿值，防抖 300ms 后写 URL（页码回默认）
+  function handleSearch(value: string) {
+    setQ(value);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setQuery(q);
-      setPage(1);
-    }, 300);
+    debounceRef.current = setTimeout(
+      () => listQuery.setMany({ q: value, page: "" }),
+      300
+    );
+  }
+
+  useEffect(() => {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [q]);
+  }, []);
 
   async function handleToggleGlobal() {
     if (toggling) return;
@@ -139,28 +151,53 @@ export function CommentsManager() {
       const next = !globalEnabled;
       const s = await adminUpdateCommentSettings(next);
       setGlobalEnabled(s.comments_enabled);
-      setNotice(
-        s.comments_enabled ? t("admin.comments.globalOn") : t("admin.comments.globalOff")
-      );
+      notify({
+        kind: "success",
+        message: s.comments_enabled
+          ? t("admin.comments.globalOn")
+          : t("admin.comments.globalOff"),
+      });
       await load();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Toggle failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     } finally {
       setToggling(false);
     }
   }
 
-  async function handleHide(id: number) {
-    if (!confirm(t("admin.comments.hideConfirm"))) return;
-    setActingId(id);
+  /** 屏蔽 / 永久删除：统一走 DangerConfirm（输入昵称解锁） */
+  const [moderation, setModeration] = useState<{
+    kind: "hide" | "delete";
+    comment: CommentAdmin;
+  } | null>(null);
+  const [moderating, setModerating] = useState(false);
+
+  async function runModeration() {
+    if (!moderation) return;
+    const { kind, comment } = moderation;
+    setModerating(true);
     try {
-      await adminHideComment(id);
-      setNotice(t("admin.comments.hidden"));
+      if (kind === "hide") {
+        await adminHideComment(comment.id);
+        notify({ kind: "success", message: t("admin.comments.hidden") });
+      } else {
+        await adminDeleteComment(comment.id);
+        notify({ kind: "success", message: t("admin.comments.deleted") });
+      }
+      setModeration(null);
       await load();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Hide failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     } finally {
-      setActingId(null);
+      setModerating(false);
     }
   }
 
@@ -168,24 +205,14 @@ export function CommentsManager() {
     setActingId(id);
     try {
       await adminUnhideComment(id);
-      setNotice(t("admin.comments.unhidden"));
+      notify({ kind: "success", message: t("admin.comments.unhidden") });
       await load();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Unhide failed");
-    } finally {
-      setActingId(null);
-    }
-  }
-
-  async function handleDelete(id: number) {
-    if (!confirm(t("admin.comments.deleteConfirm"))) return;
-    setActingId(id);
-    try {
-      await adminDeleteComment(id);
-      setNotice(t("admin.comments.deleted"));
-      await load();
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "Delete failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     } finally {
       setActingId(null);
     }
@@ -206,11 +233,7 @@ export function CommentsManager() {
 
   return (
     <div className="space-y-4">
-      {notice && (
-        <p className="text-sm text-emerald-600 bg-emerald-500/10 px-3 py-2 rounded-md">
-          {notice}
-        </p>
-      )}
+      {error && <p className="text-sm text-destructive py-2">{error}</p>}
 
       {/* 全局评论开关 */}
       <Card>
@@ -248,10 +271,7 @@ export function CommentsManager() {
             <div className="flex items-center gap-2">
               <select
                 value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value as StatusFilter);
-                  setPage(1);
-                }}
+                onChange={(e) => listQuery.setMany({ status: e.target.value, page: "" })}
                 className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                 aria-label={t("admin.comments.colStatus")}
               >
@@ -263,7 +283,7 @@ export function CommentsManager() {
               <Input
                 placeholder={t("admin.comments.searchPlaceholder")}
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
+                onChange={(e) => handleSearch(e.target.value)}
                 className="max-w-xs"
               />
             </div>
@@ -271,9 +291,19 @@ export function CommentsManager() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="flex items-center gap-2 text-muted-foreground py-8 justify-center">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t("common.loading")}
+            <div aria-hidden="true">
+              <div className="flex gap-3 border-b border-border pb-2">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <Skeleton key={i} className="h-3 flex-1" />
+                ))}
+              </div>
+              {Array.from({ length: 6 }).map((_, r) => (
+                <div key={r} className="flex gap-3 py-3">
+                  {Array.from({ length: 5 }).map((_, c) => (
+                    <Skeleton key={c} className="h-3 flex-1" />
+                  ))}
+                </div>
+              ))}
             </div>
           ) : error ? (
             <p className="text-sm text-destructive py-8 text-center">{error}</p>
@@ -345,7 +375,7 @@ export function CommentsManager() {
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                onClick={() => handleHide(c.id)}
+                                onClick={() => setModeration({ kind: "hide", comment: c })}
                                 disabled={isActing}
                                 aria-label={t("admin.comments.hideBtn")}
                                 title={t("admin.comments.hideBtn")}
@@ -360,7 +390,7 @@ export function CommentsManager() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              onClick={() => handleDelete(c.id)}
+                              onClick={() => setModeration({ kind: "delete", comment: c })}
                               disabled={isActing}
                               aria-label={t("admin.comments.deleteBtn")}
                               title={t("admin.comments.deleteBtn")}
@@ -390,7 +420,7 @@ export function CommentsManager() {
                   size="sm"
                   variant="outline"
                   disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  onClick={() => listQuery.setValue("page", String(Math.max(1, page - 1)))}
                 >
                   {t("admin.security.prev")}
                 </Button>
@@ -398,7 +428,7 @@ export function CommentsManager() {
                   size="sm"
                   variant="outline"
                   disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  onClick={() => listQuery.setValue("page", String(Math.min(totalPages, page + 1)))}
                 >
                   {t("admin.security.next")}
                 </Button>
@@ -407,6 +437,32 @@ export function CommentsManager() {
           )}
         </CardContent>
       </Card>
+
+      {/* 屏蔽 / 永久删除确认：删除评论需逐字输入昵称 */}
+      <DangerConfirm
+        open={moderation !== null}
+        onOpenChange={(o) => {
+          if (!o) setModeration(null);
+        }}
+        title={
+          moderation?.kind === "delete"
+            ? t("admin.comments.deleteBtn")
+            : t("admin.comments.hideBtn")
+        }
+        description={
+          moderation?.kind === "delete"
+            ? t("admin.comments.deleteConfirm")
+            : t("admin.comments.hideConfirm")
+        }
+        phrase={moderation?.comment.author_name ?? ""}
+        confirmLabel={
+          moderation?.kind === "delete"
+            ? t("admin.comments.deleteBtn")
+            : t("admin.comments.hideBtn")
+        }
+        onConfirm={runModeration}
+        busy={moderating}
+      />
     </div>
   );
 }

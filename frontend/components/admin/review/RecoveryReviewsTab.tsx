@@ -14,6 +14,8 @@ import Check from "@/assets/icons/action/check.svg";
 import X from "@/assets/icons/action/x.svg";
 import Mail from "@/assets/icons/status/mail.svg";
 import { useI18n } from "@/i18n/provider";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
@@ -42,7 +44,9 @@ export function RecoveryReviewsTab() {
 
   const [items, setItems] = useState<ManualReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"pending" | "all">("pending");
+  // P0-2：筛选写进 URL（缺省 pending，?filter=all 才看全部）
+  const listQuery = useListQuery(["filter"] as const, { filter: "pending" });
+  const filter = (listQuery.values.filter || "pending") as "pending" | "all";
 
   const [approving, setApproving] = useState<ManualReviewItem | null>(null);
   const [approveAction, setApproveAction] =
@@ -137,7 +141,7 @@ export function RecoveryReviewsTab() {
         <select
           className="h-9 rounded-md border border-input bg-background px-3 text-sm"
           value={filter}
-          onChange={(e) => setFilter(e.target.value as "pending" | "all")}
+          onChange={(e) => listQuery.setValue("filter", e.target.value)}
         >
           <option value="pending">{t("admin.recoveryReviews.filterPending")}</option>
           <option value="all">{t("admin.recoveryReviews.filterAll")}</option>
@@ -145,8 +149,16 @@ export function RecoveryReviewsTab() {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <div className="space-y-3" aria-hidden="true">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="rounded-xl border border-border p-4">
+              <div className="flex items-center justify-between gap-3">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-4 w-16" rounded="full" />
+              </div>
+              <Skeleton className="mt-2.5 h-3 w-2/3" />
+            </div>
+          ))}
         </div>
       ) : items.length === 0 ? (
         <Card>

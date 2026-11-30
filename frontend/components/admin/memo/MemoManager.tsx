@@ -5,9 +5,10 @@
  * 列表（支持搜索 / 可见性 / 状态 / 归档 筛选） + 单条下架 / 恢复。
  * 复用 lib/api/memos.adminXxx 系列。
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/provider";
-import Loader2 from "@/assets/icons/status/loader-2.svg";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
+import { Skeleton } from "@/components/ui/skeleton";
 import Search from "@/assets/icons/action/search.svg";
 import Eye from "@/assets/icons/status/eye.svg";
 import Ban from "@/assets/icons/status/ban.svg";
@@ -25,19 +26,45 @@ type Tab = "all" | "removed" | "archived";
 
 export function MemoManager() {
   const { t } = useI18n();
-  const [tab, setTab] = useState<Tab>("all");
+  // P0-2：Tab / 关键词 / 作者 / 可见性写进 URL，刷新和分享都能还原筛选
+  const listQuery = useListQuery(
+    ["tab", "q", "author", "visibility"] as const,
+    { tab: "all", visibility: "all" }
+  );
+  const tab = listQuery.values.tab as Tab;
+  const search = listQuery.values.q;
+  const author = listQuery.values.author;
+  const visibility = listQuery.values.visibility as
+    | "all"
+    | "public"
+    | "member_only"
+    | "private";
+  // 输入草稿：防抖 300ms 后写进 URL，避免每敲一个字都打接口
+  const [searchDraft, setSearchDraft] = useState(search);
+  const [authorDraft, setAuthorDraft] = useState(author);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [items, setItems] = useState<MemoBriefOut[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [author, setAuthor] = useState("");
-  const [visibility, setVisibility] = useState<"all" | "public" | "member_only" | "private">("all");
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [active, setActive] = useState<MemoOut | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
+  /** 筛选改动统一防抖 300ms 后写进 URL（URL 变化会触发重新加载） */
+  function setManyFilters(next: Partial<Record<"q" | "author" | "visibility" | "tab", string>>) {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      listQuery.setMany(next);
+    }, 300);
+  }
+
   useEffect(() => {
-    setPage(1);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
     void load(1, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, search, author, visibility]);
@@ -113,7 +140,7 @@ export function MemoManager() {
           <button
             key={tb.key}
             type="button"
-            onClick={() => setTab(tb.key)}
+            onClick={() => listQuery.setMany({ tab: tb.key })}
             className={cn(
               "px-3 h-9 text-sm border-b-2 -mb-px",
               tab === tb.key
@@ -130,27 +157,30 @@ export function MemoManager() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void load(1, true);
+            listQuery.setMany({ q: searchDraft });
           }}
           className="relative"
         >
           <Search className="h-4 w-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            value={searchDraft}
+            onChange={(e) => setSearchDraft(e.target.value)}
             placeholder="正文关键词"
             className="pl-8 h-9"
           />
         </form>
         <Input
-          value={author}
-          onChange={(e) => setAuthor(e.target.value)}
+          value={authorDraft}
+          onChange={(e) => {
+            setAuthorDraft(e.target.value);
+            setManyFilters({ author: e.target.value });
+          }}
           placeholder="作者用户名"
           className="h-9"
         />
         <select
           value={visibility}
-          onChange={(e) => setVisibility(e.target.value as typeof visibility)}
+          onChange={(e) => listQuery.setMany({ visibility: e.target.value })}
           className="h-9 rounded-md border border-border bg-background px-3 text-sm"
         >
           <option value="all">全部可见性</option>
@@ -161,8 +191,14 @@ export function MemoManager() {
       </div>
 
       {loading && items.length === 0 ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <div className="space-y-3" aria-hidden="true">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="space-y-2 rounded-xl border border-border p-3">
+              <Skeleton className="h-4 w-1/3" />
+              <Skeleton className="h-3 w-3/4" />
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+          ))}
         </div>
       ) : items.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground text-sm">无数据</div>

@@ -146,7 +146,8 @@
       "loginNow": "立即登入",
       "noAccount": "還沒有帳戶？",
       "registerNow": "立即註冊"
-    }
+    },
+    "friends": "友鏈"
   },
   "common": {
     "learnMore": "瞭解更多",
@@ -1896,7 +1897,8 @@
       "securityQuestions": "安全問題",
       "systemReset": "系統重置",
       "auditLogs": "日誌審計",
-      "petAudit": "桌寵審計"
+      "petAudit": "桌寵審計",
+      "sessions": "線上工作階段"
     },
     "nav": {
       "dashboard": "概覽",
@@ -2137,7 +2139,9 @@
         "published": "已發佈",
         "registration_open": "報名開放中",
         "archived": "已歸檔"
-      }
+      },
+      "coverUpload": "上傳封面",
+      "coverUploaded": "封面已上傳"
     },
     "recycle": {
       "title": "內容回收站",
@@ -2466,13 +2470,16 @@
           "vice_president": "副社長",
           "member": "社員"
         }
-      }
+      },
+      "deleteLabel": "刪除帳號",
+      "breakGlassHint": "Break-Glass 應急帳號：此操作不可逆，請輸入目標用戶名解鎖。"
     },
     "permissions": {
       "moduleCol": "模塊",
       "actions": {
         "view": "查看",
-        "manage": "管理"
+        "manage": "管理",
+        "delete": "刪除"
       },
       "modules": {
         "dashboard": "工作台概覽",
@@ -2509,7 +2516,7 @@
       "roleDefsTitle": "角色定義",
       "memberCount": "成員 {count} 人",
       "matrixTitle": "權限矩陣",
-      "matrixHint": "「允許」= 查看+管理；「只讀」= 僅查看；「拒絕」= 無權限。super_admin 列已鎖定，儲存後實時生效。",
+      "matrixHint": "「允許」= 檢視+修改+刪除；「可改」= 能改不能刪；「僅刪」= 只能刪；「只讀」= 僅檢視；「拒絕」= 無權限。super_admin 欄已鎖定，儲存後即時生效。",
       "colModule": "權限模塊",
       "actionManage": "管理",
       "actionView": "查看",
@@ -2543,7 +2550,9 @@
       "matrixDirtyHint": "有未儲存的修改",
       "levelAllow": "允許",
       "levelView": "唯讀",
-      "levelNone": "拒絕"
+      "levelNone": "拒絕",
+      "levelEdit": "可改",
+      "levelDeleteOnly": "僅刪"
     },
     "systemReset": {
       "title": "系統重置（高危操作）",
@@ -2980,7 +2989,8 @@
       "regSearchPlaceholder": "搜尋姓名 / 學號 / 學院",
       "regFilterAll": "全部",
       "regEmpty": "暫無報名記錄",
-      "errNotEnded": "活動尚未結束，無法生成統計快照"
+      "errNotEnded": "活動尚未結束，無法生成統計快照",
+      "finalizeDesc": "會按現時報名資料重新產生統計快照，舊有快照將被覆蓋。"
     },
     "oauth": {
       "title": "第三方登入渠道",
@@ -3046,7 +3056,9 @@
         "cover": "封面",
         "member": "成員",
         "misc": "其他"
-      }
+      },
+      "uploaded": "檔案已上傳",
+      "deleted": "檔案已刪除"
     },
     "auditLogs": {
       "title": "操作日誌",
@@ -3158,6 +3170,77 @@
       "emojiPlaceholder": "例如：🌟",
       "bgColor": "背景色",
       "textColor": "文字色"
+    },
+    "command": {
+      "title": "快速跳轉",
+      "placeholder": "搜尋頁面、功能…",
+      "empty": "沒有相符的頁面",
+      "recent": "最近瀏覽",
+      "hint": "按 ⌘K 或 Ctrl+K 喚起"
+    },
+    "notice": {
+      "done": "已完成",
+      "batchDone": "已處理 {count} 項",
+      "failed": "操作失敗"
+    },
+    "list": {
+      "columns": "欄位設定",
+      "columnsHint": "勾選要顯示的欄位",
+      "reset": "還原預設",
+      "density": "行距",
+      "densityCozy": "標準",
+      "densityCompact": "緊湊",
+      "sortAsc": "遞增",
+      "sortDesc": "遞減",
+      "clearSort": "取消排序",
+      "fullscreen": "全屏",
+      "fullscreenExit": "退出全屏"
+    },
+    "danger": {
+      "hint": "請鍵入「{phrase}」以確認此操作",
+      "confirm": "核實執行",
+      "mismatch": "鍵入不符，請重新核對",
+      "purgeTitle": "永久刪除核實"
+    },
+    "crop": {
+      "title": "裁切圖片",
+      "hint": "拖動圖片調整位置，用滑桿縮放後再確認",
+      "zoom": "縮放",
+      "apply": "使用此裁切"
+    },
+    "friends": {
+      "saved": "友鏈已儲存",
+      "deleted": "友鏈已刪除"
+    },
+    "sessions": {
+      "title": "線上工作階段",
+      "subtitle": "全站登入工作階段與裝置；強制登出後該裝置需重新登入",
+      "account": "帳號",
+      "device": "裝置",
+      "ip": "IP / 地點",
+      "unknownLocation": "未知地點",
+      "lastActive": "最近活動",
+      "loginAt": "登入時間",
+      "remember": "記住裝置",
+      "rememberYes": "是",
+      "rememberNo": "否",
+      "current": "目前工作階段",
+      "revokedBadge": "已登出",
+      "revoke": "強制登出",
+      "revokeTitle": "強制登出此工作階段？",
+      "revokeConfirm": "裝置「{device}」將立即失效，需要重新登入。",
+      "revoked": "已強制登出此工作階段",
+      "revokedSelf": "已登出目前工作階段，請重新登入",
+      "searchPlaceholder": "帳號 / 電郵 / IP / 裝置",
+      "onlyActive": "僅看線上",
+      "allSessions": "全部紀錄",
+      "empty": "暫無工作階段",
+      "idle": {
+        "0": "不限時間",
+        "30": "近 30 分鐘",
+        "120": "近 2 小時",
+        "1440": "近 24 小時"
+      }
     }
   },
   "ban": {

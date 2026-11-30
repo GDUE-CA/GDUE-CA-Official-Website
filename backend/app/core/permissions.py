@@ -20,9 +20,66 @@ from app.db.session import get_db
 class PermAction(str, Enum):
     VIEW = "view"
     MANAGE = "manage"
+    DELETE = "delete"
 
 
-ALL_ACTIONS = ("view", "manage")
+ALL_ACTIONS = ("view", "manage", "delete")
+
+# 存储层专用标记：显式「禁止删除」。
+# 旧矩阵只有 view/manage，没有删除概念，按下述兼容规则推得 delete = manage；
+# 只有管理员在矩阵里显式关掉删除时才会写这个标记，避免「manage 但不可删」被旧规则重新解释成可删。
+DELETE_DENY = "!delete"
+STORED_ACTIONS = (*ALL_ACTIONS, DELETE_DENY)
+
+
+def _actions_of(value: object) -> list[str]:
+    """把存储值收成动作列表（非 list / 脏数据一律按空处理）。"""
+    if not isinstance(value, list):
+        return []
+    return [a for a in value if isinstance(a, str)]
+
+
+def module_allows(value: object, action: str) -> bool:
+    """按旧矩阵兼容规则判定单个模块是否允许某动作。
+
+    delete 的判定顺序：显式禁止 > 显式允许 > 旧规则（manage 隐含可删）。
+    其余动作用简单成员判定。
+    """
+    actions = _actions_of(value)
+    if action == PermAction.DELETE.value:
+        if DELETE_DENY in actions:
+            return False
+        if PermAction.DELETE.value in actions:
+            return True
+        return PermAction.MANAGE.value in actions
+    return action in actions
+
+
+def expand_actions(value: object) -> list[str]:
+    """把（可能是旧格式的）模块动作展开成显式列表，供快照下发给前端。
+
+    旧数据 ["view","manage"] → ["view","manage","delete"]；
+    显式关删除 → ["view","manage","!delete"]；
+    只读（无 manage）不额外标 !delete，删除本就不可用，避免快照噪音；
+    拒绝（空列表）仍返回 []，语义不变。
+    """
+    actions = _actions_of(value)
+    if not actions:
+        return []
+    out: list[str] = []
+    if PermAction.VIEW.value in actions:
+        out.append(PermAction.VIEW.value)
+    if PermAction.MANAGE.value in actions:
+        out.append(PermAction.MANAGE.value)
+    # 删除维度只在「与 manage 相关」或「显式声明」时才写出来
+    if DELETE_DENY in actions:
+        if PermAction.MANAGE.value in actions:
+            out.append(DELETE_DENY)
+    elif PermAction.DELETE.value in actions:
+        out.append(PermAction.DELETE.value)
+    elif PermAction.MANAGE.value in actions:
+        out.append(PermAction.DELETE.value)
+    return out
 
 # 合法模块集合（覆盖 overrides 时用于拒绝未知模块键）
 # 现有 7 模块 + CMS 扩展 14 模块（13 内容/安全/登录/统计 + audit_logs）
@@ -235,23 +292,37 @@ def merge_group_permissions(groups: list[dict | None]) -> dict[str, list[str]]:
     """多用户组三态合并：任一 allow 优先 → 其次 readonly → 全部 deny 才 deny。
 
     三态在存储层保持为 actions 数组：["view","manage"]=allow、["view"]=readonly、
-    []=deny。合并后仍输出同样格式，避免"只读"在运行时退化成"可管理"。
+    []=deny。delete 是第四维：任一组合显式允许即可删（与 allow 优先原则一致），
+    合并结果在涉及修改能力时给出显式 delete / !delete，避免下游再按旧规则推一遍。
     """
     merged: dict[str, list[str]] = {}
     for module in PERMISSION_MODULES:
-        best = 0
+        view = False
+        manage = False
+        delete = False
         for perms in groups:
             if not isinstance(perms, dict):
                 continue
-            actions = perms.get(module, [])
-            if not isinstance(actions, list):
-                continue
-            if "manage" in actions:
-                best = max(best, 2)
-            elif "view" in actions:
-                best = max(best, 1)
-        merged[module] = ["view", "manage"] if best == 2 else (["view"] if best == 1 else [])
+            actions = _actions_of(perms.get(module))
+            if PermAction.VIEW.value in actions:
+                view = True
+            if PermAction.MANAGE.value in actions:
+                manage = True
+            if module_allows(actions, PermAction.DELETE.value):
+                delete = True
+        out: list[str] = []
+        if view:
+            out.append(PermAction.VIEW.value)
+        if manage:
+            out.append(PermAction.MANAGE.value)
+        if delete:
+            out.append(PermAction.DELETE.value)
+        elif manage:
+            # 有修改但没有删除 → 显式标记，防止下游按旧规则重新解释成可删
+            out.append(DELETE_DENY)
+        merged[module] = out
     return merged
+
 
 
 def has_permission(
@@ -276,18 +347,16 @@ def has_permission(
     if role_value == Role.SUPER_ADMIN.value:
         return True
     if overrides and module in overrides:
-        actions = overrides[module]
-        return isinstance(actions, list) and action in actions
+        return module_allows(overrides[module], action)
     groups = list(group_perms or [])
     if custom_perms is not None:
         groups.append(custom_perms)
     if groups:
-        return action in merge_group_permissions(groups).get(module, [])
+        return module_allows(merge_group_permissions(groups).get(module, []), action)
     if builtin_perms and module in builtin_perms:
-        actions = builtin_perms[module]
-        return isinstance(actions, list) and action in actions
+        return module_allows(builtin_perms[module], action)
     role = Role(role_value)
-    return action in ROLE_DEFAULTS.get(module, {}).get(role, set())
+    return module_allows(sorted(ROLE_DEFAULTS.get(module, {}).get(role, set())), action)
 
 
 def resolve_role_permissions(
@@ -313,13 +382,14 @@ def resolve_role_permissions(
     for module, per_role in ROLE_DEFAULTS.items():
         actions = per_role.get(Role(role_value))
         if actions:
-            merged[module] = sorted(actions)
+            merged[module] = sorted(expand_actions(sorted(actions)))
     if builtin_perms:
         for module, actions in builtin_perms.items():
             if module not in PERMISSION_MODULES:
                 continue
-            if actions:
-                merged[module] = sorted(set(actions))
+            expanded = expand_actions(actions)
+            if expanded:
+                merged[module] = sorted(expanded)
             else:
                 merged.pop(module, None)
     return merged

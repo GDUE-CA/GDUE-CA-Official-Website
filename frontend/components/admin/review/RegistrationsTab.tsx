@@ -6,10 +6,11 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
 import UserPlus from "@/assets/icons/user/user-plus.svg";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
+import { notify } from "@/components/ui/notice";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
@@ -19,16 +20,19 @@ import {
 } from "@/components/ui/dialog";
 import { listActivities } from "@/lib/api/activities";
 import {
-  listRegistrations,
+  listRegistrationsPaged,
   setRegistrationStatus,
   batchSetRegistrationStatus,
   exportRegistrationsUrl,
+  type RegistrationListParams,
+  type RegistrationSortKey,
 } from "@/lib/api/register";
 import { batchTranslate } from "@/lib/api/translations";
 import { StatusBadge } from "./StatusBadge";
 import { BatchBar } from "./BatchBar";
 import { useBatchSelection } from "./useBatchSelection";
 import { AdminList } from "@/components/admin/shared/AdminList";
+import { ConfirmDialog } from "@/components/admin/shared/ConfirmDialog";
 import { ManualRegistrationDialog } from "./ManualRegistrationDialog";
 import { useEffectivePermissions } from "@/lib/permissions";
 import { FormattedUserActionTime } from "@/components/shared/FormattedUserActionTime";
@@ -50,6 +54,8 @@ import SquareCheck from "@/assets/icons/action/square-check.svg";
 
 const STATUSES: RegistrationStatus[] = ["pending", "approved", "rejected", "checked_in"];
 const TYPES: RegistrationType[] = ["activity", "club"];
+/** 每页条数：与后端 /api/registrations 默认 per_page 保持一致 */
+const PAGE_SIZE = 50;
 
 function typeLabel(t: RegistrationType, tfn: (k: string) => string) {
   return t === "activity" ? tfn("admin.registrations.typeActivity") : tfn("admin.registrations.typeClub");
@@ -57,14 +63,34 @@ function typeLabel(t: RegistrationType, tfn: (k: string) => string) {
 
 export function RegistrationsTab() {
   const { t, locale } = useI18n();
-  const search = useSearchParams();
   const { can } = useEffectivePermissions();
   const canManage = can("review.registrations", "manage");
   const [items, setItems] = useState<Registration[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
-  const [activityId, setActivityId] = useState<string>(search.get("activity_id") ?? "");
-  const [status, setStatus] = useState<string>(search.get("status") ?? "");
-  const [typeFilter, setTypeFilter] = useState<string>("");
+  // P0-2：筛选条件与 URL 同步（?activity_id=&status=&type=），刷新、前进后退、分享链接都能还原同一屏
+  // P2：排序也写进 URL（?sort=&order=），分页/刷新后跨页顺序一致；页码同样进 URL
+  const query = useListQuery(
+    ["activity_id", "status", "type", "sort", "order", "page"] as const
+  );
+  const activityId = query.values.activity_id;
+  const status = query.values.status;
+  const typeFilter = query.values.type;
+  const setActivityId = (v: string) => query.setValue("activity_id", v);
+  const setStatus = (v: string) => query.setValue("status", v);
+  const setTypeFilter = (v: string) => query.setValue("type", v);
+  /** 服务端排序状态（空串 = 后端默认顺序：提交时间倒序） */
+  const sortKey = query.values.sort ?? "";
+  const sortOrder: "asc" | "desc" =
+    query.values.order === "asc" ? "asc" : "desc";
+  const remoteSort = sortKey
+    ? { key: sortKey, dir: sortOrder }
+    : null;
+  /** 服务端分页：之前没有分页控件，超过 50 条报名会被静默截断 */
+  const rawPage = Math.max(1, Number(query.values.page) || 1);
+  const [total, setTotal] = useState(0);
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  // 筛选后总数变少时把页码收回最后一页，避免停在空白页
+  const page = Math.min(rawPage, totalPages);
   const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState<Registration | null>(null);
   // 手动补录弹窗
@@ -80,15 +106,21 @@ export function RegistrationsTab() {
   async function refresh() {
     setLoading(true);
     try {
-      const params: {
-        activity_id?: number;
-        status?: RegistrationStatus;
-        registration_type?: RegistrationType;
-      } = {};
+      const params: RegistrationListParams = {
+        page,
+        per_page: PAGE_SIZE,
+      };
       if (activityId) params.activity_id = Number(activityId);
       if (status) params.status = status as RegistrationStatus;
       if (typeFilter) params.registration_type = typeFilter as RegistrationType;
-      setItems(await listRegistrations(params));
+      // 排序交给后端：列表已服务端分页，本地排只会排到当前这一页
+      if (sortKey) {
+        params.sort = sortKey as RegistrationSortKey;
+        params.order = sortOrder;
+      }
+      const res = await listRegistrationsPaged(params);
+      setItems(res.items);
+      setTotal(res.total);
     } finally {
       setLoading(false);
     }
@@ -100,9 +132,10 @@ export function RegistrationsTab() {
 
   useEffect(() => {
     refresh();
+    // 筛选或排序一变就清空多选：避免把上一次视图里勾的人带到新视图里批量处理
     clear();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activityId, status, typeFilter]);
+  }, [activityId, status, typeFilter, sortKey, sortOrder, page]);
 
   /** 列表变化或显示语言变化时，自动把非当前语言的文本批量翻译 */
   useEffect(() => {
@@ -151,23 +184,45 @@ export function RegistrationsTab() {
       await refresh();
       setDetail(null);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Update failed");
+      notify({
+        kind: "error",
+        message: t("admin.notice.failed"),
+        description: e instanceof Error ? e.message : undefined,
+        timeout: 6000,
+      });
     }
   }
 
+  /** 批量改状态：先弹组件化确认，再执行（替代原生 confirm） */
+  const [pendingBatch, setPendingBatch] = useState<"approved" | "rejected" | null>(null);
+
   async function batchAction(newStatus: "approved" | "rejected") {
+    setPendingBatch(null);
     if (selected.size === 0) return;
-    if (!confirm(t(`admin.registrations.batchConfirm.${newStatus}`).replace("{count}", String(selected.size)))) return;
     setBatchLoading(true);
     try {
       const res = await batchSetRegistrationStatus([...selected], newStatus);
+      const done = selected.size - res.skipped.length;
+      notify({
+        kind: "success",
+        message: t("admin.notice.batchDone").replace("{count}", String(done)),
+      });
       if (res.skipped.length > 0) {
-        alert(t("admin.registrations.batchSkipped").replace("{count}", String(res.skipped.length)));
+        notify({
+          kind: "warning",
+          message: t("admin.registrations.batchSkipped").replace("{count}", String(res.skipped.length)),
+          timeout: 6000,
+        });
       }
       setSelected(new Set());
       await refresh();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Batch update failed");
+      notify({
+        kind: "error",
+        message: t("admin.notice.failed"),
+        description: e instanceof Error ? e.message : undefined,
+        timeout: 6000,
+      });
     } finally {
       setBatchLoading(false);
     }
@@ -184,7 +239,7 @@ export function RegistrationsTab() {
     }
     // activity 类型必须指定 activity_id
     if (!activityId) {
-      alert(t("register.selectEvent"));
+      notify({ kind: "warning", message: t("register.selectEvent") });
       return;
     }
     window.open(
@@ -258,7 +313,18 @@ export function RegistrationsTab() {
       </div>
 
       {loading ? (
-        <div className="text-muted-foreground">{t("common.loading")}</div>
+        <Card>
+          <CardContent className="p-0">
+            {/* V1.0 P0-3：加载态用骨架屏，与「暂无报名记录」的空态明确区分 */}
+            <AdminList<Registration>
+              loading
+              rows={[]}
+              rowKey={(r) => r.id}
+              columns={[]}
+              mobileTitle={() => null}
+            />
+          </CardContent>
+        </Card>
       ) : items.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
@@ -269,6 +335,14 @@ export function RegistrationsTab() {
         <Card>
           <CardContent className="p-0">
             <AdminList<Registration>
+              settingsId="admin.review.registrations"
+              remoteSort={remoteSort}
+              onSortChange={(next) =>
+                query.setMany({
+                  sort: next?.key ?? "",
+                  order: next?.dir ?? "",
+                })
+              }
               rows={items}
               rowKey={(r) => r.id}
               tableClassName="w-full text-sm"
@@ -355,6 +429,7 @@ export function RegistrationsTab() {
                 },
                 {
                   key: "name",
+                  sortable: true,
                   header: t("admin.registrations.colName"),
                   cellClassName: "font-medium",
                   mobileLabel: t("admin.registrations.colName"),
@@ -369,6 +444,7 @@ export function RegistrationsTab() {
                 },
                 {
                   key: "student_id",
+                  sortable: true,
                   header: t("admin.registrations.colStudentId"),
                   cellClassName: "font-mono text-xs",
                   mobileLabel: t("admin.registrations.colStudentId"),
@@ -377,6 +453,7 @@ export function RegistrationsTab() {
                 },
                 {
                   key: "college",
+                  sortable: true,
                   header: t("admin.registrations.colCollege"),
                   headerClassName: "hidden md:table-cell",
                   cellClassName: "hidden md:table-cell",
@@ -401,6 +478,7 @@ export function RegistrationsTab() {
                 },
                 {
                   key: "status",
+                  sortable: true,
                   header: t("admin.registrations.colStatus"),
                   // 状态徽标在移动端卡片右上角展示
                   render: (r) => (
@@ -435,6 +513,7 @@ export function RegistrationsTab() {
                 },
                 {
                   key: "submitted_at",
+                  sortable: true,
                   header: t("admin.registrations.colSubmittedAt"),
                   headerClassName: "hidden sm:table-cell",
                   cellClassName:
@@ -451,6 +530,33 @@ export function RegistrationsTab() {
               )}
             />
           </CardContent>
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-border px-3 py-2">
+              <span className="text-xs text-muted-foreground">
+                {t("admin.security.pageInfo")
+                  .replace("{page}", String(page))
+                  .replace("{total}", String(totalPages))}
+              </span>
+              <div className="flex gap-1">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page <= 1}
+                  onClick={() => query.setValue("page", String(page - 1))}
+                >
+                  {t("admin.security.prev")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page >= totalPages}
+                  onClick={() => query.setValue("page", String(page + 1))}
+                >
+                  {t("admin.security.next")}
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
       )}
 
@@ -549,18 +655,44 @@ export function RegistrationsTab() {
               label: t("admin.registrations.batchApprove"),
               icon: CheckCheck,
               variant: "default",
-              onClick: () => batchAction("approved"),
+              onClick: () => setPendingBatch("approved"),
             },
             {
               key: "reject",
               label: t("admin.registrations.batchReject"),
               icon: XCircle,
               variant: "destructive",
-              onClick: () => batchAction("rejected"),
+              onClick: () => setPendingBatch("rejected"),
             },
           ]}
         />
       )}
+
+      {/* 批量确认：替代原生 confirm，保留数量与被影响对象的可读性 */}
+      <ConfirmDialog
+        open={pendingBatch !== null}
+        onOpenChange={(o) => {
+          if (!o) setPendingBatch(null);
+        }}
+        title={
+          pendingBatch
+            ? t(`admin.registrations.batchConfirm.${pendingBatch}`).replace(
+                "{count}",
+                String(selected.size)
+              )
+            : ""
+        }
+        tone={pendingBatch === "rejected" ? "danger" : "default"}
+        confirmLabel={
+          pendingBatch === "rejected"
+            ? t("admin.registrations.batchReject")
+            : t("admin.registrations.batchApprove")
+        }
+        onConfirm={() => {
+          if (pendingBatch) void batchAction(pendingBatch);
+        }}
+        busy={batchLoading}
+      />
     </div>
   );
 }

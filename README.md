@@ -152,7 +152,7 @@ GDUE-CA-Official-Website/
 │   └── tests/                        #   pytest 测试
 ├── deploy/                           # 部署目录
 │   └── scripts/post_deploy.sh        #   静态维护页部署脚本（同步到 /var/www/maintenance）
-├── docs/                             # SPEC.md / BREAK_GLASS_OPS.md 等文档
+├── docs/                             # 文档入口：docs/README.md（架构/后台 IA/桌宠/i18n/运维）
 └── .env.example 环境变量模板
 ```
 

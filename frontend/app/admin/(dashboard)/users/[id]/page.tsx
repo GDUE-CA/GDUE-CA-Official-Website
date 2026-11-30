@@ -31,6 +31,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { BadgeChip } from "@/components/user/BadgeChip";
+import { ConfirmDialog } from "@/components/admin/shared/ConfirmDialog";
 import { fetchUserDetail, updateUser } from "@/lib/api/auth";
 import {
   createUserBadge,
@@ -526,9 +527,18 @@ function BadgePanel({ userId, data, canManage, onChanged, onError, onNotice }: B
     });
   }
 
+  /** 删除徽章：组件化确认（替代原生 confirm） */
+  const [pendingDelete, setPendingDelete] = useState<AdminCustomBadge | null>(null);
+
   function handleDelete(b: AdminCustomBadge) {
-    if (!confirm(t("admin.badges.deleteConfirm", { name: b.name }))) return;
-    run(() => deleteUserBadge(userId, b.id));
+    setPendingDelete(b);
+  }
+
+  function runDelete() {
+    const target = pendingDelete;
+    if (!target) return;
+    setPendingDelete(null);
+    run(() => deleteUserBadge(userId, target.id));
   }
 
   function handleToggle(b: AdminCustomBadge) {
@@ -700,6 +710,20 @@ function BadgePanel({ userId, data, canManage, onChanged, onError, onNotice }: B
           </ul>
         </div>
       </CardContent>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(o) => {
+          if (!o) setPendingDelete(null);
+        }}
+        title={t("admin.badges.deleteConfirm", {
+          name: pendingDelete?.name ?? "",
+        })}
+        tone="danger"
+        confirmLabel={t("admin.badges.delete")}
+        onConfirm={runDelete}
+        busy={busy}
+      />
     </Card>
   );
 }

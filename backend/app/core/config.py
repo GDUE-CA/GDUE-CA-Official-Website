@@ -158,6 +158,24 @@ class Settings(BaseSettings):
     # 自定义接口地址（一般无需配置，留空按 key 类型自动选择）
     DEEPL_API_URL: str = ""
 
+    # ---- 网页 AI 桌宠 ----
+    # auto：dev 开启 / prod 关闭；true/false 显式覆盖。生产建议先 false，按需灰度。
+    PET_WEB_ENABLED: str = "auto"
+    # OpenAI-compatible 网关；留空走 mock，不产生费用
+    PET_AI_PROVIDER: str = "deepseek"
+    PET_AI_BASE_URL: str = ""
+    PET_AI_API_KEY: str = ""
+    PET_AI_MODEL: str = "deepseek-chat"
+    PET_AI_TIMEOUT_SECONDS: int = 45
+    # 普通登录用户额度（管理员 / 有 club_position 的社团成员不限额）
+    PET_DAILY_REQUESTS: int = 20
+    PET_DAILY_TOKENS: int = 30000
+    # 平台全局日预算（估算 token），防止单个坏请求把账单打穿
+    PET_GLOBAL_DAILY_TOKENS: int = 2_000_000
+    # 保留原始聊天记录的天数；长期记忆单独保存
+    PET_CHAT_RETENTION_DAYS: int = 120
+
+
     @property
     def break_glass_enabled(self) -> bool:
         return self.SUPER_ADMIN_ENABLED.strip().lower() == "true"
@@ -171,6 +189,14 @@ class Settings(BaseSettings):
     def is_dev(self) -> bool:
         """是否开发环境（ENVIRONMENT=dev）：true 时跳过真实邮件投递。"""
         return self.ENVIRONMENT.strip().lower() == "dev"
+
+    @property
+    def pet_web_enabled(self) -> bool:
+        """网页 AI 桌宠开关：auto=开发开、生产关；也可用 true/false 显式覆盖。"""
+        value = self.PET_WEB_ENABLED.strip().lower()
+        if value == "auto":
+            return self.is_dev
+        return value == "true"
 
     @property
     def bind_host(self) -> str:

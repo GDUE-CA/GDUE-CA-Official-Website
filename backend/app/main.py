@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import delete as sa_delete
 from sqlalchemy import func, select
 
-from app.api import account, activities, activity_categories, admin_stats, announcements, audit, auth, auth_admin, auth_sessions, background_tasks, badges, blog, bug_report, club_apply, comments, content, db_maintenance, email_change, friends, geo, hero, i18n_public, health, memos, media, members, notifications, oauth, private_files, projects, query, realname, recovery_codes, recovery_review, recruitment, recycle, register, reports, roles, school_verify, security, security_questions, site, sso, stats, sys_data, system, system_init, system_reset, tags, themes, translations, users, version
+from app.api import account, activities, activity_categories, admin_stats, announcements, audit, auth, auth_admin, auth_sessions, background_tasks, badges, blog, bug_report, club_apply, comments, content, db_maintenance, email_change, friends, geo, hero, i18n_public, health, memos, media, members, notifications, oauth, private_files, projects, query, realname, recovery_codes, recovery_review, recruitment, recycle, register, reports, roles, school_verify, security, security_questions, site, sso, stats, sys_data, system, system_init, system_reset, tags, themes, translations, users, version, pet
 from app.core.config import PROJECT_VERSION, get_settings
 from app.core.csrf import CSRF_HEADER, csrf_middleware
 from app.core.exceptions import register_exception_handlers
@@ -76,7 +76,7 @@ faulthandler.enable()
 logger = logging.getLogger("gdueca")
 
 # Alembic 基线 revision；数据库处于该版本时启动期不再执行任何 DDL。
-SCHEMA_REVISION = "0007"
+SCHEMA_REVISION = "0011"
 
 
 async def _schema_at_head(conn) -> bool:
@@ -640,6 +640,8 @@ app.add_api_route(
 )
 app.include_router(announcements.public_router)
 app.include_router(announcements.admin_router)
+app.include_router(pet.router)
+app.include_router(pet.admin_router)
 app.include_router(notifications.router)
 app.include_router(content.public_router)
 app.include_router(content.admin_router)

@@ -106,8 +106,8 @@ def test_formatters():
     rec.request_id = "abc12345"
     rec.trace_id = None
     rec.status = 200
-    # 新排版：时间 级别 logger 文案，request id 收在行尾（不再夹在中间撑长整行）
-    assert re.search(r"INFO .*gdueca\.test .*hello 世界  req=abc12345$", TextFormatter().format(rec))
+    # 新排版：级别前置成 [INFO]，时间 / logger / 文案定宽对齐，request id 收在行尾
+    assert re.search(r"\[INFO\] .*gdueca\.test .*hello 世界  req=abc12345$", TextFormatter().format(rec))
     data = json.loads(JsonFormatter().format(rec))
     assert data["request_id"] == "abc12345" and "trace_id" not in data
     assert data["msg"] == "hello 世界" and data["status"] == 200
@@ -118,7 +118,7 @@ def test_formatters():
 
 
 def test_text_formatter_access_line():
-    """access 日志单独排版：方法 / 路径 / 状态 / 耗时 / IP 分列对齐，request id 在行尾。"""
+    """access 日志单独排版：级别 / 时间 / 方法 / 状态 / 耗时 / IP 定宽对齐，路径收在行尾。"""
     from app.core.log import TextFormatter
 
     rec = logging.LogRecord(
@@ -131,7 +131,9 @@ def test_text_formatter_access_line():
         "GET", "/api/site-config", 200, 24.9, "127.0.0.1",
     )
     line = TextFormatter().format(rec)
-    assert re.search(r"GET .*/api/site-config .*200 .*24\.9ms.*127\.0\.0\.1 .*req=abc12345$", line)
+    # 路径必须在最后：长路径只往右延展，不会把状态码 / 耗时挤歪
+    assert re.search(r"\[INFO\] .*GET .* 200 .*24\.9ms.*127\.0\.0\.1\s+req=abc12345  /api/site-config$", line)
+    assert line.rstrip().endswith("/api/site-config")
 
 
 def test_log_language_switch():

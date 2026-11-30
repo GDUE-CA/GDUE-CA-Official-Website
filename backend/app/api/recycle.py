@@ -149,7 +149,7 @@ async def purge_recycle_item(
     rtype: Literal["user", "activity"],
     rid: int,
     request: Request,
-    user: dict = Depends(require_role(Role.EDITOR)),
+    user: dict = Depends(require_permission("content", "delete")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     """永久物理删除（管理员手动提前清除；正常流程由定时任务 30 天后自动执行）。"""

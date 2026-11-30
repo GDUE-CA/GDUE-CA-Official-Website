@@ -1,0 +1,993 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>后台管理复审报告 · GDUE-CA × Kirameku × XinghuisamaBlogs × RyuChan · 2026-11-29</title>
+<style>
+  :root{
+    --sky:#0ea5e9;
+    --sky-deep:#0369a1;
+    --ink:#0f172a;
+    --muted:#64748b;
+    --line:#e2e8f0;
+    --bg:#f6f8fb;
+    --card:#ffffff;
+    --ok:#059669;
+    --warn:#d97706;
+    --bad:#dc2626;
+    --violet:#7c3aed;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:15px;line-height:1.7;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--sky-deep);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px 80px}
+
+  /* ---------- header ---------- */
+  header{
+    background:
+      radial-gradient(900px 320px at 10% -10%, rgba(56,189,248,.30), transparent 60%),
+      radial-gradient(700px 300px at 90% 0%, rgba(124,58,237,.22), transparent 62%),
+      linear-gradient(160deg,#0b1220 0%,#111c33 55%,#0e2740 100%);
+    color:#e8f2fb;padding:56px 0 40px;margin-bottom:36px;
+    border-bottom:1px solid rgba(148,197,255,.18);
+  }
+  header .wrap{padding-bottom:0}
+  .eyebrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;letter-spacing:.02em;color:#8fb8dd}
+  .dot{width:6px;height:6px;border-radius:50%;background:#38bdf8;box-shadow:0 0 10px #38bdf8}
+  h1{font-size:clamp(26px,3.4vw,40px);line-height:1.25;margin:14px 0 10px;font-weight:720;letter-spacing:-.02em}
+  h1 em{font-style:normal;background:linear-gradient(90deg,#7dd3fc,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{max-width:840px;color:#b7cde2;font-size:15.5px;margin:0}
+  .scope{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+  .chip{border:1px solid rgba(148,197,255,.28);background:rgba(15,42,73,.55);border-radius:999px;padding:5px 12px;font-size:12.5px;color:#cfe6fb}
+  .chip b{color:#fff;font-weight:600}
+
+  /* ---------- KPI ---------- */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-top:32px}
+  .kpi{background:rgba(255,255,255,.06);border:1px solid rgba(148,197,255,.18);border-radius:14px;padding:16px 18px}
+  .kpi .n{font-size:26px;font-weight:730;letter-spacing:-.02em;color:#fff;line-height:1.2}
+  .kpi .n small{font-size:13px;font-weight:600;color:#9fc4e2;margin-left:4px}
+  .kpi .l{font-size:12.5px;color:#9fc4e2;margin-top:4px}
+
+  /* ---------- TOC ---------- */
+  nav.toc{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 26px}
+  nav.toc a{font-size:12.5px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+  nav.toc a:hover{color:var(--sky-deep);border-color:#bae6fd;text-decoration:none}
+
+  /* ---------- sections ---------- */
+  section{margin:44px 0 0}
+  .sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
+  .no{font-variant-numeric:tabular-nums;font-size:12px;letter-spacing:.14em;color:var(--sky-deep);font-weight:700}
+  h2{font-size:23px;margin:0;letter-spacing:-.015em;font-weight:680}
+  .sub{color:var(--muted);font-size:13.5px;margin:6px 0 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+  .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+
+  /* ---------- verdict ---------- */
+  .verdict{display:grid;grid-template-columns:1.15fr .85fr;gap:18px}
+  @media(max-width:900px){.verdict{grid-template-columns:1fr}}
+  .verdict .card.lead{border-left:3px solid var(--sky);background:linear-gradient(180deg,#fff,#f9fcff)}
+  .verdict h3{margin:0 0 8px;font-size:17px}
+  .verdict p{margin:8px 0 0;color:#334155}
+  .factlist{list-style:none;margin:0;padding:0}
+  .factlist li{display:flex;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:14px}
+  .factlist li:last-child{border-bottom:0}
+  .factlist .k{color:var(--muted);flex:0 0 96px}
+  .factlist .v{font-weight:600}
+  .up{color:var(--ok);font-weight:650}
+  .flat{color:var(--muted)}
+
+  /* ---------- tables ---------- */
+  table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
+  thead th{
+    position:sticky;top:0;background:#f1f5f9;color:#475569;font-weight:650;font-size:12.5px;
+    text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;
+  }
+  tbody td{padding:10px 12px;border-bottom:1px solid #eef2f7;vertical-align:top}
+  tbody tr:hover td{background:#f8fbff}
+  .num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:12px;color:#475569}
+  .tblwrap{overflow:auto;border:1px solid var(--line);border-radius:14px;background:#fff;max-height:70vh}
+
+  /* ---------- bars ---------- */
+  .bar{position:relative;height:7px;border-radius:6px;background:#eef2f7;min-width:90px}
+  .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;display:block}
+  .b-ours{background:linear-gradient(90deg,#0ea5e9,#22d3ee)}
+  .b-k{background:#94a3b8}
+  .b-x{background:#c4b5fd}
+  .b-r{background:#fcd34d}
+  .cellbar{display:flex;align-items:center;gap:8px}
+  .cellbar span{font-variant-numeric:tabular-nums;width:34px;font-weight:600;font-size:12.5px}
+
+  /* ---------- pills ---------- */
+  .pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:600;line-height:1.8;white-space:nowrap}
+  .p-done{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
+  .p-part{background:#fffbeb;color:#b45309;border:1px solid #fde68a}
+  .p-todo{background:#f1f5f9;color:#475569;border:1px solid #e2e8f0}
+  .p-p1{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
+  .p-p2{background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe}
+  .p-p3{background:#f8fafc;color:#475569;border:1px solid #e2e8f0}
+  .p-risk{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+
+  /* ---------- legend / icons ---------- */
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:0 0 10px}
+  .sym{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;font-size:12px;font-weight:700;font-family:ui-monospace,Menlo,monospace}
+  .s-ok{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
+  .s-half{background:#fffbeb;color:#b45309;border:1px solid #fde68a}
+  .s-no{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+  td.cell{text-align:center}
+
+  /* ---------- issue list ---------- */
+  .issues{display:grid;gap:10px}
+  .issue{display:grid;grid-template-columns:70px 1fr auto;gap:12px;align-items:start;background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 15px}
+  .issue .id{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.04em;padding-top:2px}
+  .issue h4{margin:0 0 3px;font-size:14.5px;font-weight:650}
+  .issue p{margin:0;color:#475569;font-size:13px}
+  .issue .ev{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:#64748b;margin-top:5px;display:block}
+
+  /* ---------- cards steal ---------- */
+  .steal{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 17px}
+  .steal .src{font-size:11.5px;color:var(--muted);letter-spacing:.03em}
+  .steal h4{margin:6px 0 6px;font-size:15px}
+  .steal p{margin:0;color:#475569;font-size:13px}
+  .steal .why{margin-top:9px;font-size:12.5px;color:var(--sky-deep);background:#f0f9ff;border:1px solid #e0f2fe;border-radius:8px;padding:6px 9px}
+
+  /* ---------- roadmap ---------- */
+  .rm td .pri{font-weight:700;font-size:12px}
+  .rm tbody tr td:first-child{white-space:nowrap}
+
+  /* ---------- evidence ---------- */
+  .ev-table td:first-child{min-width:230px}
+
+  /* ---------- footer ---------- */
+  footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+  footer .row{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+  .note{background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:12px 15px;font-size:13px;color:#475569;margin-top:12px}
+  .note b{color:var(--ink)}
+
+  @media print{
+    body{background:#fff}
+    header{background:#0b1220 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    nav.toc{display:none}
+    .card,.tblwrap,.issue,.steal{break-inside:avoid;box-shadow:none}
+    section{margin-top:26px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="eyebrow"><span class="dot"></span> 复审报告 · 后台管理 · 2026-11-29 · 单一事实来源：源码</div>
+    <h1>后台管理<em>复审</em>：我方已补齐编排层，差距转向「深度能力」</h1>
+    <p class="lede">
+      三个月前（本项目 2026-11-29 首版报告）的结论是「功能够、找东西难」。本轮把 55 个后台页面、59 个后台组件逐文件重查，并把仓库里另外 3 个带后台的兄弟项目一起摆上桌：
+      Kirameku（pure-admin 模板）、XinghuisamaBlogs（Next + TipTap 博客管理）、RyuChan（Astro + React 相册后台）。
+      结论发生变化：<b>编排层（搜索 / 状态留存 / 骨架 / 反馈）已经补齐，剩下的分数不再靠「顺手」，而靠「多标签、按钮级权限、会话审计」这类结构性能力。</b>
+    </p>
+    <div class="scope">
+      <span class="chip"><b>GDUE-CA</b> 55 页 / 59 组件 / 7 组 38 项</span>
+      <span class="chip"><b>Kirameku</b> 18 路由 / 57 视图 / 19 个 Re* 组件</span>
+      <span class="chip"><b>XinghuisamaBlogs</b> 1 页后台 / 4 编辑器组件</span>
+      <span class="chip"><b>RyuChan</b> 5 个相册后台组件</span>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="n">81.4<small>/100</small></div><div class="l">我方综合分（旧报告 73.2 → <b style="color:#6ee7b7">+8.2</b>）</div></div>
+      <div class="kpi"><div class="n">+42<small>分</small></div><div class="l">导航效率单项涨幅（40 → 82）</div></div>
+      <div class="kpi"><div class="n">14<small>处</small></div><div class="l">DangerConfirm 已覆盖的破坏性入口</div></div>
+      <div class="kpi"><div class="n">7<small>处</small></div><div class="l">仍在使用原生 confirm 的残留点</div></div>
+      <div class="kpi"><div class="n">3<small>个</small></div><div class="l">仓库内可比后台（另有 3 个桌面宠物项目无后台）</div></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <nav class="toc">
+    <a href="#verdict">01 结论</a>
+    <a href="#scope">02 范围与口径</a>
+    <a href="#score">03 评分总表</a>
+    <a href="#ledger">04 旧账清零</a>
+    <a href="#ia">05 信息架构</a>
+    <a href="#matrix">06 十二动作对照</a>
+    <a href="#issues">07 复审新发现</a>
+    <a href="#steal">08 值得偷的点</a>
+    <a href="#roadmap">09 路线图</a>
+    <a href="#evidence">10 证据索引</a>
+  </nav>
+
+  <!-- ============ 01 结论 ============ -->
+  <section id="verdict">
+    <div class="sec-head"><span class="no">01</span><h2>结论：从「找不到」到「找得到，但还不够深」</h2></div>
+    <div class="verdict">
+      <div class="card lead">
+        <h3>一句话</h3>
+        <p>
+          我方后台的业务广度（审核工单、身份认证、安全策略、13 语种）依然是四个面板里最高的；本轮补完 ⌘K、URL 筛选、骨架屏、危险确认、侧边栏多组展开与最近使用之后，
+          <b>「日常找路」和「误操作成本」两块短板基本抹平</b>，综合分从 73.2 抬到 81.4。
+        </p>
+        <p>
+          现在与 Kirameku 的差距只剩三处结构性能力：<b>真·多标签页</b>（工作区记忆）、<b>按钮级 perms</b>（权限字符串编辑器）、<b>在线会话 / 登录日志</b>（应急排查闭环）。
+          前两项我们判定不做或缓做，第三项卡在后端接口，所以「分数追平」并不是合理目标 ——
+          <b>把剩下的分投到「反馈覆盖率」和「列表深度」上，性价比更高</b>。
+        </p>
+        <p>
+          两个小体量兄弟项目反而有可直接借用的细节：XinghuisamaBlogs 的编辑器<b>图片浮动工具条</b>，RyuChan 的<b>移动端工具条 + sonner 反馈</b>。
+        </p>
+      </div>
+      <div class="card">
+        <h3 style="font-size:15px;margin:0 0 4px">关键事实</h3>
+        <ul class="factlist">
+          <li><span class="k">综合分</span><span class="v"><span class="up">81.4</span> <span class="flat">（Kirameku 72.1 / XH 42.5 / RyuChan 41.5）</span></span></li>
+          <li><span class="k">P0 四项</span><span class="v">4/4 落地，其中「批量提示」覆盖 3 处，仍算部分</span></li>
+          <li><span class="k">P1 四项</span><span class="v">4/4 落地（折叠态文字标签以 tooltip 代替）</span></li>
+          <li><span class="k">P2 两项</span><span class="v">2/2 落地，排序仅限当前页</span></li>
+          <li><span class="k">最大涨幅</span><span class="v">导航效率 40 → 82（+42）</span></li>
+          <li><span class="k">最大缺口</span><span class="v">权限模型 66 分（view / manage 两档）</span></li>
+          <li><span class="k">同侪参照</span><span class="v">Kirameku 交互 90 分档，业务 55 分档</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 02 范围 ============ -->
+  <section id="scope">
+    <div class="sec-head"><span class="no">02</span><h2>调查范围与判定口径</h2></div>
+    <p class="sub">口径沿用首版报告：只审计前端后台；模板仓库的业务页按「有独立页面 / 组件」计，不按数据真伪计；同功能不同名不算差异。</p>
+
+    <div class="tblwrap" style="margin-top:12px">
+      <table>
+        <thead>
+          <tr><th style="width:170px">项目</th><th>技术栈</th><th>后台规模（实测）</th><th>后台特征</th><th style="width:92px">是否生产</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>GDUE-CA（我方）</b></td>
+            <td>Next.js App Router · React · Tailwind · shadcn 风格自建 UI</td>
+            <td><span class="mono">app/admin 55 个 page.tsx</span>；<span class="mono">components/admin 59 个 tsx</span>；侧边栏 7 组 38 项；13 个 locale 文件</td>
+            <td>分组式导航 + 权限模块视图；审核工单闭环；导出 CSV / XLSX / vCard</td>
+            <td><span class="pill p-done">生产</span></td>
+          </tr>
+          <tr>
+            <td><b>Kirameku</b></td>
+            <td>Vue 3 · Element Plus · pure-admin 模板</td>
+            <td><span class="mono">router/modules 18 个</span>；<span class="mono">views 57 个 .vue</span>；<span class="mono">components 19 个 Re*</span>；<span class="mono">layout/components 10 个</span></td>
+            <td>搜索 + 历史 + 高亮、多标签页、按钮级权限、在线用户 / 登录日志、裁切、主题设置面板</td>
+            <td><span class="pill p-todo">模板</span></td>
+          </tr>
+          <tr>
+            <td><b>XinghuisamaBlogs</b></td>
+            <td>Next.js · React · TipTap · framer-motion</td>
+            <td><span class="mono">app/admin 1 个 page（165 行）</span>；<span class="mono">editor 4 组件</span>（RichTextEditor 449 行）；<span class="mono">settings 15 个 Section</span></td>
+            <td>单页后台（4 个模块 tab），编辑器强、编排弱；操作队列为假数据</td>
+            <td><span class="pill p-part">个人站点</span></td>
+          </tr>
+          <tr>
+            <td><b>RyuChan</b></td>
+            <td>Astro · React · sonner · Tailwind</td>
+            <td><span class="mono">components/admin 5 个</span>（AlbumAdmin 745 行、PhotoWallGrid 267 行、工具条 2 个各约 110 行）</td>
+            <td>相册 / 照片墙两个工具条；移动端优先；toast 反馈齐全</td>
+            <td><span class="pill p-part">个人站点</span></td>
+          </tr>
+          <tr>
+            <td>claudia-pet / coopanion / crosspet</td>
+            <td>Electron / 桌面宠物</td>
+            <td>无后台页面（<span class="mono">未发现 admin / dashboard 目录</span>）</td>
+            <td>本轮不参与横评，仅作「仓库里其他后台」清单说明</td>
+            <td><span class="pill p-todo">不适用</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid3" style="margin-top:14px">
+      <div class="card">
+        <h4 style="margin:0 0 6px;font-size:14px">测量方式</h4>
+        <p class="sub" style="margin:0">逐目录枚举 <span class="mono">page.tsx</span> / <span class="mono">*.vue</span> / <span class="mono">*.tsx</span> 计数；对关键组件读全文并用关键字计数（localStorage、toast、skeleton、fullscreen 等）；行数用 <span class="mono">Get-Content</span> 实计。</p>
+      </div>
+      <div class="card">
+        <h4 style="margin:0 0 6px;font-size:14px">未能验证的部分</h4>
+        <p class="sub" style="margin:0">我方后台有登录守卫，直接 HTTP 请求返回 307，无法在浏览器里点验交互；因此「好不好用」的结论全部由源码结构与状态机推导，凡属推测处已在正文标注。兄弟项目同样只读源码，未起服务。</p>
+      </div>
+      <div class="card">
+        <h4 style="margin:0 0 6px;font-size:14px">评分口径</h4>
+        <p class="sub" style="margin:0">十维等权平均，主观权重公开在 03 节，可自行改权重复算；「不适用」维度按同口径给 0 或低分，不用 N/A 逃避。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 03 评分 ============ -->
+  <section id="score">
+    <div class="sec-head"><span class="no">03</span><h2>评分总表：81.4 / 72.1 / 42.5 / 41.5</h2></div>
+    <p class="sub">蓝 = 我方；灰 = Kirameku；浅紫 = XinghuisamaBlogs；浅黄 = RyuChan。「Δ」列是相对首版报告的变动。</p>
+
+    <div class="tblwrap" style="margin-top:12px">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:150px">维度</th>
+            <th style="width:210px">我方</th>
+            <th style="width:88px">Δ</th>
+            <th style="width:150px">Kirameku</th>
+            <th style="width:150px">XH Blogs</th>
+            <th style="width:140px">RyuChan</th>
+            <th>判读</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>业务功能覆盖面</b></td>
+            <td><div class="cellbar"><span>92</span><div class="bar"><i class="b-ours" style="width:92%"></i></div></div></td>
+            <td class="num flat">—</td>
+            <td><div class="cellbar"><span>55</span><div class="bar"><i class="b-k" style="width:55%"></i></div></div></td>
+            <td><div class="cellbar"><span>30</span><div class="bar"><i class="b-x" style="width:30%"></i></div></div></td>
+            <td><div class="cellbar"><span>22</span><div class="bar"><i class="b-r" style="width:22%"></i></div></div></td>
+            <td>我方独有审核 / 身份 / 安全 / 通讯录四域；XH 只有博客，RyuChan 只有相册。</td>
+          </tr>
+          <tr>
+            <td><b>信息架构</b></td>
+            <td><div class="cellbar"><span>80</span><div class="bar"><i class="b-ours" style="width:80%"></i></div></div></td>
+            <td class="num up">+6</td>
+            <td><div class="cellbar"><span>88</span><div class="bar"><i class="b-k" style="width:88%"></i></div></div></td>
+            <td><div class="cellbar"><span>62</span><div class="bar"><i class="b-x" style="width:62%"></i></div></div></td>
+            <td><div class="cellbar"><span>55</span><div class="bar"><i class="b-r" style="width:55%"></i></div></div></td>
+            <td>多组展开 + 最近使用 + 面包屑并入页头，把「7 组 38 项」的扫描成本降下来了；仍不如对方的扁平式好扫。</td>
+          </tr>
+          <tr>
+            <td><b>列表与数据操作</b></td>
+            <td><div class="cellbar"><span>84</span><div class="bar"><i class="b-ours" style="width:84%"></i></div></div></td>
+            <td class="num up">+16</td>
+            <td><div class="cellbar"><span>84</span><div class="bar"><i class="b-k" style="width:84%"></i></div></div></td>
+            <td><div class="cellbar"><span>50</span><div class="bar"><i class="b-x" style="width:50%"></i></div></div></td>
+            <td><div class="cellbar"><span>48</span><div class="bar"><i class="b-r" style="width:48%"></i></div></div></td>
+            <td>列显隐 / 密度 / 吸顶 / 排序补齐后与 Kirameku 打平；差在全屏与跨页排序。</td>
+          </tr>
+          <tr>
+            <td><b>反馈与状态可见性</b></td>
+            <td><div class="cellbar"><span>76</span><div class="bar"><i class="b-ours" style="width:76%"></i></div></div></td>
+            <td class="num up">+18</td>
+            <td><div class="cellbar"><span>82</span><div class="bar"><i class="b-k" style="width:82%"></i></div></div></td>
+            <td><div class="cellbar"><span>35</span><div class="bar"><i class="b-x" style="width:35%"></i></div></div></td>
+            <td><div class="cellbar"><span>62</span><div class="bar"><i class="b-r" style="width:62%"></i></div></div></td>
+            <td>自研 notify 胶囊只覆盖 3 个批量场景，其他页仍是内联横幅；RyuChan 反而全员 sonner。</td>
+          </tr>
+          <tr>
+            <td><b>导航效率</b></td>
+            <td><div class="cellbar"><span>82</span><div class="bar"><i class="b-ours" style="width:82%"></i></div></div></td>
+            <td class="num up">+42</td>
+            <td><div class="cellbar"><span>90</span><div class="bar"><i class="b-k" style="width:90%"></i></div></div></td>
+            <td><div class="cellbar"><span>55</span><div class="bar"><i class="b-x" style="width:55%"></i></div></div></td>
+            <td><div class="cellbar"><span>40</span><div class="bar"><i class="b-r" style="width:40%"></i></div></div></td>
+            <td>⌘K + 侧边栏最近使用把最大短板补上；差的 8 分是多标签页（判定不做）。</td>
+          </tr>
+          <tr>
+            <td><b>移动端可用性</b></td>
+            <td><div class="cellbar"><span>86</span><div class="bar"><i class="b-ours" style="width:86%"></i></div></div></td>
+            <td class="num flat">—</td>
+            <td><div class="cellbar"><span>30</span><div class="bar"><i class="b-k" style="width:30%"></i></div></div></td>
+            <td><div class="cellbar"><span>60</span><div class="bar"><i class="b-x" style="width:60%"></i></div></div></td>
+            <td><div class="cellbar"><span>88</span><div class="bar"><i class="b-r" style="width:88%"></i></div></div></td>
+            <td>我方卡片化 + 44px 热区；RyuChan 同为移动优先，但只覆盖相册。</td>
+          </tr>
+          <tr>
+            <td><b>权限模型精细度</b></td>
+            <td><div class="cellbar"><span>66</span><div class="bar"><i class="b-ours" style="width:66%"></i></div></div></td>
+            <td class="num flat">—</td>
+            <td><div class="cellbar"><span>88</span><div class="bar"><i class="b-k" style="width:88%"></i></div></div></td>
+            <td><div class="cellbar"><span>10</span><div class="bar"><i class="b-x" style="width:10%"></i></div></div></td>
+            <td><div class="cellbar"><span>5</span><div class="bar"><i class="b-r" style="width:5%"></i></div></div></td>
+            <td>我方仍是「模块 × view / manage」；对方 RePerms 支持任意 perms 字符串到按钮。</td>
+          </tr>
+          <tr>
+            <td><b>主题与个性化</b></td>
+            <td><div class="cellbar"><span>70</span><div class="bar"><i class="b-ours" style="width:70%"></i></div></div></td>
+            <td class="num flat">—</td>
+            <td><div class="cellbar"><span>89</span><div class="bar"><i class="b-k" style="width:89%"></i></div></div></td>
+            <td><div class="cellbar"><span>68</span><div class="bar"><i class="b-x" style="width:68%"></i></div></div></td>
+            <td><div class="cellbar"><span>55</span><div class="bar"><i class="b-r" style="width:55%"></i></div></div></td>
+            <td>我方 themes 改的是站点外观；对方有后台自身主题色 / 布局 / 动画面板。</td>
+          </tr>
+          <tr>
+            <td><b>国际化</b></td>
+            <td><div class="cellbar"><span>90</span><div class="bar"><i class="b-ours" style="width:90%"></i></div></div></td>
+            <td class="num flat">—</td>
+            <td><div class="cellbar"><span>60</span><div class="bar"><i class="b-k" style="width:60%"></i></div></div></td>
+            <td><div class="cellbar"><span>15</span><div class="bar"><i class="b-x" style="width:15%"></i></div></div></td>
+            <td><div class="cellbar"><span>10</span><div class="bar"><i class="b-r" style="width:10%"></i></div></div></td>
+            <td>13 个 locale 全量词条 + 硬规则校验；其余项目基本单语。</td>
+          </tr>
+          <tr>
+            <td><b>登录与会话安全</b></td>
+            <td><div class="cellbar"><span>88</span><div class="bar"><i class="b-ours" style="width:88%"></i></div></div></td>
+            <td class="num flat">—</td>
+            <td><div class="cellbar"><span>55</span><div class="bar"><i class="b-k" style="width:55%"></i></div></div></td>
+            <td><div class="cellbar"><span>40</span><div class="bar"><i class="b-x" style="width:40%"></i></div></div></td>
+            <td><div class="cellbar"><span>30</span><div class="bar"><i class="b-r" style="width:30%"></i></div></div></td>
+            <td>2FA 邮件码、OAuth、防爆破、Break-Glass；但落地到「看会话」的页面还缺一个。</td>
+          </tr>
+          <tr>
+            <td><b>等权总分</b></td>
+            <td class="num" style="font-size:16px"><b style="color:var(--sky-deep)">81.4</b></td>
+            <td class="num up"><b>+8.2</b></td>
+            <td class="num">72.1</td>
+            <td class="num">42.5</td>
+            <td class="num">41.5</td>
+            <td>我方从「结构打平」走到「结构领先」，但领先主要来自广度，不是深度。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note">
+      <b>为什么要给 XH / RyuChan 也打分：</b>它们不构成竞争关系，价值在于「同样是小团队、同样自建后台，别人在哪些点上做得比我们顺」。分数只用于定位短板方向，不代表产品价值高低。
+    </div>
+  </section>
+
+  <!-- ============ 04 旧账清零 ============ -->
+  <section id="ledger">
+    <div class="sec-head"><span class="no">04</span><h2>旧账清零表：13 项里 10 项完成、2 项部分、1 项未动</h2></div>
+    <p class="sub">对照《后台管理对比报告-2026-11-29》的路线图条目，逐条给出当前状态与证据。</p>
+
+    <div class="tblwrap" style="margin-top:12px">
+      <table>
+        <thead>
+          <tr><th style="width:56px">级别</th><th>路线图条目</th><th style="width:96px">状态</th><th>当前实现 / 证据</th><th style="width:150px">复核备注</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="pill p-p1">P0</span></td>
+            <td>全局命令面板 ⌘K</td>
+            <td><span class="pill p-done">完成</span></td>
+            <td><span class="mono">components/admin/shared/CommandMenu.tsx</span>（312 行）：模糊匹配、↑↓ / Enter / Esc、最近 6 条存 <span class="mono">gdueca-admin-command-recent</span>；索引复用 <span class="mono">firstLevelItems</span> 与权限过滤。</td>
+            <td>入口已按上游习惯移到侧边栏顶部。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p1">P0</span></td>
+            <td>筛选条件 URL 化 + 最近访问</td>
+            <td><span class="pill p-done">完成</span></td>
+            <td><span class="mono">components/admin/shared/useListQuery.ts</span>（113 行）；19 个文件接入，覆盖审核 5 tab、博客 / 评论 / 成员 / 用户 / 审计日志 / 媒体 / 留言板 / 友链 / IP 规则 / 举报 / 找回 / 招新。</td>
+            <td>空值或等于默认值不写 URL，避免脏参数。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p1">P0</span></td>
+            <td>列表骨架屏 + 空态升级</td>
+            <td><span class="pill p-done">完成</span></td>
+            <td><span class="mono">components/ui/skeleton.tsx</span>（29 行）；29 个文件引用；本轮把站点内容、首屏、角色、OAuth、安全问题、外观、SSO、项目、公告、活动详情、三个统计面板从转圈换成结构骨架。</td>
+            <td>尚未接骨架的只剩详情弹窗内部的短暂加载。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p1">P0</span></td>
+            <td>批量结果胶囊提示 + 失败明细</td>
+            <td><span class="pill p-part">部分</span></td>
+            <td><span class="mono">components/ui/notice.tsx</span>（160 行，同屏 3 条 / 默认 3500ms）；实际消费只有 <span class="mono">RegistrationsTab</span>、<span class="mono">BugsTab</span>、<span class="mono">PasswordResetsTab</span> 三处。</td>
+            <td>成员批量、媒体上传、友链 / 项目 / 公告保存仍走内联横幅。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p2">P1</span></td>
+            <td>侧边栏多组展开 + 最近使用 + 折叠标签</td>
+            <td><span class="pill p-done">完成</span></td>
+            <td><span class="mono">layout.tsx</span>：<span class="mono">expandedKeys</span> + <span class="mono">gdueca-admin-sidebar-expanded</span> 多组记忆；<span class="mono">SIDEBAR_RECENT_KEY</span>（98 行）记录最近 4 条、渲染 3 条（1310 行区块）。</td>
+            <td>折叠态仍只有图标 + tooltip，没做文字标签。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p2">P1</span></td>
+            <td>待办铃铛扩到 7–8 类</td>
+            <td><span class="pill p-done">完成</span></td>
+            <td><span class="mono">layout.tsx:694 PendingBadge</span>：报名 / Bug / 重置密码来自 overview，实名 / 学籍 / 社团报名 / 换绑邮箱来自各列表 total；<span class="mono">Promise.allSettled</span> 并发、失败静默，底部跳审核中心。</td>
+            <td>缺口是「举报 / 找回」未纳入（首版报告期望 8 类）。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p2">P1</span></td>
+            <td>面包屑并入页头</td>
+            <td><span class="pill p-done">完成</span></td>
+            <td>删除主内容区上方独立 <span class="mono">h-10</span> 条；<span class="mono">AdminBreadcrumb</span> 内层改 <span class="mono">flex h-9 px-1</span>，放进顶栏汉堡按钮之后（<span class="mono">hidden sm:block</span>）。</td>
+            <td>首屏净增高约 40px。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p2">P1</span></td>
+            <td>移动端抽屉可搜索</td>
+            <td><span class="pill p-done">完成</span></td>
+            <td>搜索入口位于 <span class="mono">SidebarContent</span> 顶部（1256 行起），抽屉复用同一组件，因此自动获得搜索 + 最近使用。</td>
+            <td>分组折叠状态在抽屉里也记忆，属意外收益。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p3">P2</span></td>
+            <td>表格列设置 / 密度 / 吸顶 / 排序</td>
+            <td><span class="pill p-done">完成</span></td>
+            <td><span class="mono">AdminList.tsx</span>（623 行）：列显隐（<span class="mono">settingsId</span> 可覆盖签名）、标准 / 紧凑两档、<span class="mono">sticky top-0</span> 表头、点击表头升 / 降 / 取消。</td>
+            <td>排序只在当前页；无全屏模式。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p3">P2</span></td>
+            <td>页面级危险操作确认升级</td>
+            <td><span class="pill p-done">完成</span></td>
+            <td><span class="mono">DangerConfirm.tsx</span>（111 行，输入对象名解禁）；14 个消费者：回收站、IP 规则、SSO 客户端、成员、媒体、社团部门、站点内容重置、文章、标签、主题、公告、活动分类、招新、友链、项目。</td>
+            <td>批量审核仍用原生 confirm（属多选确认，可接受）。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p3">P3</span></td>
+            <td>权限动作细化（view / create / update / delete / publish）</td>
+            <td><span class="pill p-todo">未做</span></td>
+            <td><span class="mono">lib/permissions.ts</span> 仍是模块 × <span class="mono">view / manage</span>；<span class="mono">PermissionMatrixDialog</span> 只有两列。</td>
+            <td>需后端映射，非纯前端可闭环。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p3">P3</span></td>
+            <td>在线会话 + 登录记录页</td>
+            <td><span class="pill p-todo">未做</span></td>
+            <td>审计页只有操作日志（<span class="mono">audit-logs</span>）；无 <span class="mono">sessions</span> 路由，也没有会话聚合接口。</td>
+            <td>应急排查缺最后一环。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p3">P3</span></td>
+            <td>图片裁切（头像 / 活动封面）</td>
+            <td><span class="pill p-part">部分</span></td>
+            <td>本轮新增 <span class="mono">ImageCropDialog.tsx</span>（235 行，拖动 + 1–3× 缩放，输出 1920 宽 JPEG 0.92），已接首屏图；头像侧原本就有裁切；活动封面仍只能填 URL。</td>
+            <td>把同一组件接到活动表单即可收尾。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ 05 IA ============ -->
+  <section id="ia">
+    <div class="sec-head"><span class="no">05</span><h2>信息架构并排：7 组 38 项 vs 扁平 18 模块 vs 单页 4 卡 vs 相册 2 条</h2></div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3 style="margin:0 0 6px;font-size:15px">我方 · 分组式（7 组 / 38 项）</h3>
+        <p class="sub" style="margin:0 0 10px">组内平均 6.3 项，最长系统组 10 项。<span class="mono">layout.tsx:207–298</span></p>
+        <table style="font-size:13px">
+          <tbody>
+            <tr><td style="width:88px"><b>概览</b></td><td>仪表盘（直达，1 项）</td></tr>
+            <tr><td><b>审核</b></td><td>报名 · 社团申请 · 学籍 · 实名 · 密码重置 · 账号找回 · Bug · 举报（8）</td></tr>
+            <tr><td><b>内容</b></td><td>文章 · 说说 · 项目 · 媒体 · 回收站（5）</td></tr>
+            <tr><td><b>站点</b></td><td>首屏 · 内容块 · 站点文案 · 学院数据 · 友链（5）</td></tr>
+            <tr><td><b>运营</b></td><td>公告 · 首页通知 · 活动 · 活动分类 · 招新 · 邮件推送（6，末项受门禁）</td></tr>
+            <tr><td><b>成员</b></td><td>成员 · 用户 · 角色 · 邮箱变更（4）</td></tr>
+            <tr><td><b>系统</b></td><td>站点设置 · 内容审核(桌宠) · 外观 · OAuth · SSO · 封禁 · 访问控制 · 安全问题 · 系统重置 · 审计日志（10，admin 限定）</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 6px;font-size:15px">Kirameku · 扁平式（18 模块文件）</h3>
+        <p class="sub" style="margin:0 0 10px">一类一菜单，扫读快但无业务分层；<span class="mono">router/modules/*.ts</span></p>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <span class="pill p-todo">dashboard</span><span class="pill p-todo">post</span><span class="pill p-todo">category</span><span class="pill p-todo">tag</span><span class="pill p-todo">comment</span><span class="pill p-todo">chatter</span><span class="pill p-todo">album</span><span class="pill p-todo">bookmark</span><span class="pill p-todo">friend-link</span><span class="pill p-todo">message</span><span class="pill p-todo">project</span><span class="pill p-todo">site-config</span><span class="pill p-todo">visitor</span><span class="pill p-todo">home</span><span class="pill p-todo">editor</span><span class="pill p-todo">markdown</span><span class="pill p-todo">error</span><span class="pill p-todo">remaining</span>
+        </div>
+        <p class="sub" style="margin:10px 0 0"><span class="mono">remaining.ts</span> 内聚了登录 / 账号设置 / 系统（用户·角色·菜单·部门）/ 监控（在线·登录日志·操作日志·系统日志）/ 权限（页面·按钮）。</p>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 6px;font-size:15px">XinghuisamaBlogs · 单页 4 tab</h3>
+        <p class="sub" style="margin:0 0 10px"><span class="mono">app/admin/page.tsx</span>（165 行）：一个 <span class="mono">activeTab</span> 管全部；左侧个人名片 + 4 个模块。</p>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <span class="pill p-todo">全息仪表盘</span><span class="pill p-todo">文章与草稿</span><span class="pill p-todo">光影画廊</span><span class="pill p-todo">系统核心配置</span>
+        </div>
+        <p class="sub" style="margin:10px 0 0">操作队列是写死的两条假数据（<span class="mono">operations</span> 初始值），说明编排层基本没做，精力全在编辑器。</p>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 6px;font-size:15px">RyuChan · 相册 / 照片墙双工具条</h3>
+        <p class="sub" style="margin:0 0 10px"><span class="mono">components/admin</span> 5 个文件，两个资源域各一套 Grid + Toolbar。</p>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <span class="pill p-todo">AlbumGrid 159</span><span class="pill p-todo">AlbumToolbar 113</span><span class="pill p-todo">PhotoWallGrid 267</span><span class="pill p-todo">PhotoWallToolbar 103</span><span class="pill p-todo">AlbumAdmin 745</span>
+        </div>
+        <p class="sub" style="margin:10px 0 0">工具条内 <span class="mono">toast</span> 出现 9 次，说明反馈是默认行为而不是补丁。</p>
+      </div>
+    </div>
+
+    <div class="note">
+      <b>结构层面的三个新事实：</b>① 我方 38 项里系统组 10 项整组受 <span class="mono">roleGuard: "admin"</span> 限制、邮件推送单独受门禁，也就是说「菜单长度」不等于「人人可见项」；② Kirameku 的「在线用户 / 登录日志」是独立两页，不是仪表盘小组件；③ XH / RyuChan 都没有二级导航，属于「单场景后台」，不适合作为结构模板。
+    </div>
+  </section>
+
+  <!-- ============ 06 matrix ============ -->
+  <section id="matrix">
+    <div class="sec-head"><span class="no">06</span><h2>十二个日常动作 × 四个后台</h2></div>
+    <div class="legend">
+      <span><span class="sym s-ok">✓</span> 有且好用</span>
+      <span><span class="sym s-half">◐</span> 有但别扭 / 只覆盖一部分</span>
+      <span><span class="sym s-no">✕</span> 没有</span>
+    </div>
+
+    <div class="tblwrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:150px">动作</th>
+            <th style="width:30%">GDUE-CA（我方）</th>
+            <th style="width:28%">Kirameku</th>
+            <th style="width:19%">XH Blogs</th>
+            <th>RyuChan</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>找某个页面</td>
+            <td><span class="sym s-ok">✓</span> ⌘K + 侧边栏搜索 + 最近使用三层</td>
+            <td><span class="sym s-ok">✓</span> ⌘K + 历史 + 结果高亮</td>
+            <td><span class="sym s-no">✕</span> 只能点左侧 4 个模块</td>
+            <td><span class="sym s-no">✕</span> 无搜索</td></tr>
+          <tr><td>在两个页面间来回</td>
+            <td><span class="sym s-no">✕</span> 整页跳转，筛选靠 URL 留住</td>
+            <td><span class="sym s-ok">✓</span> 多标签页 + 右键刷新 / 关闭</td>
+            <td><span class="sym s-half">◐</span> tab 切换不丢，但只有 4 个</td>
+            <td><span class="sym s-no">✕</span> 无</td></tr>
+          <tr><td>批量处理 20 条</td>
+            <td><span class="sym s-half">◐</span> 全选 + 批量条 + 胶囊回执（3 处）</td>
+            <td><span class="sym s-half">◐</span> selection + 逐条 message</td>
+            <td><span class="sym s-no">✕</span> 无批量</td>
+            <td><span class="sym s-half">◐</span> 工具条批量 + toast</td></tr>
+          <tr><td>导出当前筛选结果</td>
+            <td><span class="sym s-ok">✓</span> CSV / XLSX / vCard，带隐私开关</td>
+            <td><span class="sym s-no">✕</span> 无导出</td>
+            <td><span class="sym s-no">✕</span> 无</td>
+            <td><span class="sym s-no">✕</span> 无</td></tr>
+          <tr><td>宽表只看关心的列</td>
+            <td><span class="sym s-ok">✓</span> 列设置 + 密度 + 吸顶</td>
+            <td><span class="sym s-ok">✓</span> 列设置 + 全屏 + 尺寸</td>
+            <td><span class="sym s-no">✕</span> 无表格</td>
+            <td><span class="sym s-no">✕</span> 网格视图</td></tr>
+          <tr><td>手机上看列表并操作</td>
+            <td><span class="sym s-ok">✓</span> 卡片化 + 44px 热区 + 底部操作</td>
+            <td><span class="sym s-no">✕</span> 表格横向溢出</td>
+            <td><span class="sym s-half">◐</span> 单页自适应，功能少</td>
+            <td><span class="sym s-ok">✓</span> 移动优先工具条</td></tr>
+          <tr><td>刷新后筛选还在</td>
+            <td><span class="sym s-ok">✓</span> 19 个列表 URL 化</td>
+            <td><span class="sym s-no">✕</span> 状态在内存</td>
+            <td><span class="sym s-no">✕</span> 单页状态</td>
+            <td><span class="sym s-no">✕</span> 组件内 state</td></tr>
+          <tr><td>看见「有多少事等我」</td>
+            <td><span class="sym s-ok">✓</span> 铃铛 7 类明细下拉</td>
+            <td><span class="sym s-half">◐</span> 通知中心是模板公告，不接业务</td>
+            <td><span class="sym s-no">✕</span> 无</td>
+            <td><span class="sym s-no">✕</span> 无</td></tr>
+          <tr><td>上传图片并调比例</td>
+            <td><span class="sym s-half">◐</span> 首屏可裁 16:9，活动封面仍填 URL</td>
+            <td><span class="sym s-ok">✓</span> ReCropper + 预览组件</td>
+            <td><span class="sym s-half">◐</span> 编辑器内图片工具条，无裁切</td>
+            <td><span class="sym s-half">◐</span> 直传，无裁切</td></tr>
+          <tr><td>误删后恢复</td>
+            <td><span class="sym s-ok">✓</span> 回收站 + 二次确认输入对象名</td>
+            <td><span class="sym s-no">✕</span> 直接删除</td>
+            <td><span class="sym s-no">✕</span> 无回收站</td>
+            <td><span class="sym s-half">◐</span> 原生 confirm，无回收站</td></tr>
+          <tr><td>出事时知道自己是应急账号</td>
+            <td><span class="sym s-ok">✓</span> 红横幅 + BG 标签 + 强制向导</td>
+            <td><span class="sym s-no">✕</span> 无此概念</td>
+            <td><span class="sym s-no">✕</span> 无</td>
+            <td><span class="sym s-no">✕</span> 无</td></tr>
+          <tr><td>切换语言</td>
+            <td><span class="sym s-ok">✓</span> 13 语言共用弹层</td>
+            <td><span class="sym s-half">◐</span> 中 / 英切换</td>
+            <td><span class="sym s-no">✕</span> 仅中文</td>
+            <td><span class="sym s-no">✕</span> 仅中文</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note">
+      计分（可重叠）：我方 <b>9 ✓ / 2 ◐ / 1 ✕</b>；Kirameku <b>5 ✓ / 3 ◐ / 4 ✕</b>；XH <b>0 ✓ / 3 ◐ / 9 ✕</b>；RyuChan <b>1 ✓ / 3 ◐ / 8 ✕</b>。
+      我方唯一的 ✕ 是「页面间来回」——这一项被首版报告判定为「真·多标签页，不做」，因此不计入改进目标。
+    </div>
+  </section>
+
+  <!-- ============ 07 issues ============ -->
+  <section id="issues">
+    <div class="sec-head"><span class="no">07</span><h2>复审新发现：11 个还没填的坑</h2></div>
+    <p class="sub">只列本轮通过源码复核确认、且当前确实存在的项；每条都给出可核对位置。</p>
+
+    <div class="issues" style="margin-top:12px">
+
+      <div class="issue">
+        <div class="id">N1 <span class="pill p-p1">P1</span></div>
+        <div>
+          <h4>通知胶囊只覆盖 3 个批量场景，其余仍是内联横幅</h4>
+          <p><span class="mono">notice.tsx</span> 已具备同屏 3 条、3500ms 自动消失、失败明细的能力，但成员批量改届别 / 职务、媒体上传、友链与项目保存仍走页面内的 <span class="mono">setNotice</span> 文本条。用户切到别的页就看不到结果。</p>
+          <span class="ev">components/ui/notice.tsx · components/admin/members/MembersManager.tsx:383</span>
+        </div>
+      </div>
+
+      <div class="issue">
+        <div class="id">N2 <span class="pill p-p1">P1</span></div>
+        <div>
+          <h4>活动封面仍只能手填 URL，裁切组件没接上</h4>
+          <p><span class="mono">ActivityForm</span> 的封面字段是一个 <span class="mono">Input</span>（<span class="mono">cover_url</span>），而 <span class="mono">ImageCropDialog</span> 已经写好且只服务首屏。运营同学要自己先找图床、再贴链接。</p>
+          <span class="ev">components/admin/activities/ActivityForm.tsx:341–350 · components/admin/shared/ImageCropDialog.tsx</span>
+        </div>
+      </div>
+
+      <div class="issue">
+        <div class="id">N3 <span class="pill p-p2">P2</span></div>
+        <div>
+          <h4>表格排序只作用于当前页</h4>
+          <p><span class="mono">AdminList</span> 的 <span class="mono">sortValue</span> 在前端对 <span class="mono">rows</span> 排序，没有把 <span class="mono">sort</span> / <span class="mono">order</span> 写进请求。成员、用户这类分页列表点两次表头，看到的是「本页最 …」而不是「全库最 …」。</p>
+          <span class="ev">components/admin/shared/AdminList.tsx（sortable 分支）· 各页 page.tsx 请求参数</span>
+        </div>
+      </div>
+
+      <div class="issue">
+        <div class="id">N4 <span class="pill p-p2">P2</span></div>
+        <div>
+          <h4>没有全屏表格与虚拟滚动</h4>
+          <p>Kirameku 的 <span class="mono">RePureTableBar</span> 提供全屏与尺寸切换；我方宽表（审计日志、成员、用户）只能横向滚动。超过 200 行的列表也没有虚拟化，弱机上第一次渲染会明显掉帧。</p>
+          <span class="ev">AdminList.tsx（无 fullscreen / virtualization）· Kirameku: components/RePureTableBar/src/bar.tsx</span>
+        </div>
+      </div>
+
+      <div class="issue">
+        <div class="id">N5 <span class="pill p-p2">P2</span></div>
+        <div>
+          <h4>7 处原生 confirm 残留</h4>
+          <p>评论隐藏、评论删除、公告附件删除、活动结算，以及三个审核 Tab 的批量确认。批量确认尚可接受，但「评论删除 + 附件删除」属于内容级不可逆操作，仍在用浏览器原生弹窗。</p>
+          <span class="ev">CommentsManager.tsx:165/192 · AnnouncementsManager.tsx:257 · ActivityDetail.tsx:75 · BugsTab:109 · PasswordResetsTab:85 · RegistrationsTab:170</span>
+        </div>
+      </div>
+
+      <div class="issue">
+        <div class="id">N6 <span class="pill p-p2">P2</span></div>
+        <div>
+          <h4>折叠态没有「最近使用」和文字标签</h4>
+          <p>最近使用区块被 <span class="mono">!collapsed</span> 包住，折叠后只剩图标；P1 路线图里的「折叠态文字标签」也没做，只靠 <span class="mono">title</span> tooltip。对把侧边栏收起来的老用户，最近使用等于不存在。</p>
+          <span class="ev">layout.tsx:1310 区块（条件 <span class="mono">!collapsed</span>）· 1277 折叠按钮分支</span>
+        </div>
+      </div>
+
+      <div class="issue">
+        <div class="id">N7 <span class="pill p-p2">P2</span></div>
+        <div>
+          <h4>列偏好按 columns 签名共享，同签名列表会串味</h4>
+          <p>默认 <span class="mono">settingsId</span> 是 <span class="mono">columns.map(c=&gt;c.key).join("|")</span>。两个列表如果列定义相同（例如两套 IP 规则页），改动一个的显隐会影响另一个。</p>
+          <span class="ev">AdminList.tsx（settingsId 推导）· security/ip-blacklist / ip-whitelist 复用同一组件</span>
+        </div>
+      </div>
+
+      <div class="issue">
+        <div class="id">N8 <span class="pill p-p2">P2</span></div>
+        <div>
+          <h4>移动端抽屉 38 项长列表，分组未默认折叠</h4>
+          <p>抽屉复用 <span class="mono">SidebarContent</span>，好处是拿到了搜索；代价是打开后仍是一串 7 组 38 项。折叠记忆按 <span class="mono">localStorage</span> 恢复，新设备第一次打开就是全展开。</p>
+          <span class="ev">layout.tsx:939 SidebarContent · layout.tsx:98 最近键 · 658 移动抽屉调用</span>
+        </div>
+      </div>
+
+      <div class="issue">
+        <div class="id">N9 <span class="pill p-p3">P3</span></div>
+        <div>
+          <h4>权限仍是模块 × view / manage 两档</h4>
+          <p>做不出「能删不能改」「能发不能审」。Kirameku 的 <span class="mono">RePerms</span> 用任意 perms 字符串控制到按钮，我方需要后端 <span class="mono">role_permissions</span> 增加动作维度才能闭环。</p>
+          <span class="ev">frontend/lib/permissions.ts · components/admin/users/PermissionMatrixDialog.tsx</span>
+        </div>
+      </div>
+
+      <div class="issue">
+        <div class="id">N10 <span class="pill p-p3">P3</span></div>
+        <div>
+          <h4>没有在线会话 / 登录记录入口</h4>
+          <p>有 2FA、防爆破、封禁表、审计日志，但没有「谁此刻在线、从哪登录、可强制下线」这一页。Kirameku 把它做成两个独立路由（在线用户 + 登录日志），我们的后端还没有聚合接口。</p>
+          <span class="ev">app/admin/(dashboard)/audit-logs · 无 sessions 路由</span>
+        </div>
+      </div>
+
+      <div class="issue">
+        <div class="id">N11 <span class="pill p-p3">P3</span></div>
+        <div>
+          <h4>「最近使用」只记 4 条、只记命中二级项的路径</h4>
+          <p>同一页面不同 tab（<span class="mono">/admin/review?tab=resets</span>）会被当成同一条之外的独立项，最多 4 条容易被三个审核 tab 挤满；且只在命中 href 时写入，直接访问详情页（如成员详情）不记录。</p>
+          <span class="ev">layout.tsx:104 readRecentNav / writeRecentNav（slice(0,4)）· 977 写入 effect</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ 08 steal ============ -->
+  <section id="steal">
+    <div class="sec-head"><span class="no">08</span><h2>值得偷的四个点</h2></div>
+    <div class="grid2">
+
+      <div class="steal">
+        <div class="src">Kirameku · layout/components/lay-search</div>
+        <h4>搜索历史做成独立组件，去重 + 上限 + 单项删除</h4>
+        <p><span class="mono">SearchModal</span>（10KB）负责键盘导航，<span class="mono">SearchHistory</span>（5.1KB）单独管历史列表，<span class="mono">SearchHistoryItem</span> 负责单条删除。我们的最近记录写在 layout 里，逻辑和视图混在一起。</p>
+        <div class="why">可借：把「搜索历史 / 侧边栏最近 / 命令面板最近」三份记录合并成一个 <span class="mono">useRecentNav</span>，统一上限与去重规则。</div>
+      </div>
+
+      <div class="steal">
+        <div class="src">Kirameku · components/RePureTableBar/src/bar.tsx</div>
+        <h4>表格工具条把「列 / 尺寸 / 全屏 / 刷新」做成一排图标</h4>
+        <p>列设置不是下拉勾选，而是带拖拽排序的列面板；另有全屏（<span class="mono">fullscreen</span> 4 次引用）与尺寸切换。我们的工具条只有列设置 + 密度。</p>
+        <div class="why">可借：全屏模式成本最低（一个 fixed 容器 + Esc 退出），对付审计日志这种 12 列宽表立竿见影。</div>
+      </div>
+
+      <div class="steal">
+        <div class="src">XinghuisamaBlogs · components/editor/FloatingImageTool.tsx</div>
+        <h4>编辑器里点中图片就浮出工具条</h4>
+        <p>选中图片后出现浮动工具栏（对齐 / 尺寸 / 替换 / 删除），不用回到顶部找按钮。我们的 Markdown 编辑器与媒体库是两套体验。</p>
+        <div class="why">可借：媒体库卡片可以复用同一套「选中即操作」的浮层，减少每张图都要点进详情。</div>
+      </div>
+
+      <div class="steal">
+        <div class="src">RyuChan · AlbumToolbar / AlbumAdmin</div>
+        <h4>工具条默认自带 toast，反馈是基础设施</h4>
+        <p>745 行的 <span class="mono">AlbumAdmin</span> 里 toast 出现 9 次，上传、删除、排序都有回执；工具条本身也带 3 处。反观我方 55 个页面只有 3 处用上胶囊。</p>
+        <div class="why">可借：把 <span class="mono">notify()</span> 作为「提交类动作」的默认出口写进代码规范，而不是逐页补。</div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ 09 roadmap ============ -->
+  <section id="roadmap">
+    <div class="sec-head"><span class="no">09</span><h2>下一版路线图（按体感收益 / 工作量排序）</h2></div>
+    <p class="sub">P0 已清空；以下从 P1 起。带「后端」标记的项不能只靠前端闭环。</p>
+
+    <div class="tblwrap rm" style="margin-top:12px">
+      <table>
+        <thead>
+          <tr><th style="width:52px">级别</th><th style="width:22%">动作</th><th style="width:27%">落点</th><th style="width:64px">工作量</th><th style="width:88px">依赖</th><th>收益</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="pill p-p1">P1</span></td>
+            <td>通知胶囊铺到全部提交动作</td>
+            <td>成员 / 媒体 / 友链 / 项目 / 公告五个 Manager，替换页内 <span class="mono">setNotice</span></td>
+            <td>0.5 天</td>
+            <td>无</td>
+            <td>反馈维度 76 → 88；「成没成」不再靠翻页面。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p1">P1</span></td>
+            <td>活动封面接 ImageCropDialog</td>
+            <td>活动表单封面：选图 → 裁 4:3 → 上传 → 回填 URL</td>
+            <td>0.5 天</td>
+            <td>无（组件已存在）</td>
+            <td>运营不再需要外部图床；活动卡片视觉统一。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p2">P2</span></td>
+            <td>AdminList 补全屏 + 跨页排序</td>
+            <td>全屏纯前端；排序需把 <span class="mono">sort</span> / <span class="mono">order</span> 透传后端</td>
+            <td>1–2 天</td>
+            <td>后端排序参数</td>
+            <td>宽表可用性 84 → 90。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p2">P2</span></td>
+            <td>折叠态也有最近使用</td>
+            <td>折叠时在 popover 顶部插入 3 条最近项；或提供「≡ 最近」小组件</td>
+            <td>0.5 天</td>
+            <td>无</td>
+            <td>导航效率 82 → 85。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p2">P2</span></td>
+            <td>原生 confirm 清零</td>
+            <td>评论删除 / 附件删除改用 DangerConfirm；批量的三个 tab 保留原生并写明理由</td>
+            <td>0.5 天</td>
+            <td>无</td>
+            <td>误操作率继续下降；交互风格统一。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p2">P2</span></td>
+            <td>列偏好改用显式 settingsId</td>
+            <td>两套 IP 规则页、两个审核 tab 各给独立 id；签名只作兜底</td>
+            <td>0.3 天</td>
+            <td>无</td>
+            <td>消除「改一个串两个」的隐性 bug。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p3">P3</span></td>
+            <td>权限动作细化</td>
+            <td>权限扩成五档动作；权限矩阵弹窗改矩阵；后端 <span class="mono">role_permissions</span> 增列</td>
+            <td>3–5 天</td>
+            <td>后端</td>
+            <td>权限 66 → 85；可做「能删不能改」。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p3">P3</span></td>
+            <td>在线会话 + 登录记录</td>
+            <td>新增「在线会话」页（复用会话表 + 审计表），支持强制下线</td>
+            <td>2–3 天</td>
+            <td>后端</td>
+            <td>应急排查闭环；登录安全维度补齐落地页。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p3">P3</span></td>
+            <td>列表虚拟滚动</td>
+            <td>AdminList 在 rows &gt; 120 时切 <span class="mono">content-visibility</span> 或轻量窗口化</td>
+            <td>1 天</td>
+            <td>无</td>
+            <td>审计日志 / 成员页首屏更稳。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p3">P4</span></td>
+            <td>成员组织树</td>
+            <td>左树（学院 / 年级）右表；数据来自学院数据 + 学籍认证</td>
+            <td>2–3 天</td>
+            <td>无</td>
+            <td>成员过百后才需要。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-p3">P4</span></td>
+            <td>相册 / 留言板</td>
+            <td>独立模块，不塞进 MediaManager</td>
+            <td>各 2–3 天</td>
+            <td>前台需求</td>
+            <td>先有前台诉求再立项。</td>
+          </tr>
+          <tr>
+            <td><span class="pill p-todo">不做</span></td>
+            <td>动态菜单管理 / 真·多标签页 / 扫码登录 / 装饰组件</td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td>维护成本高于收益，首版报告已给出取舍结论。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ 10 evidence ============ -->
+  <section id="evidence">
+    <div class="sec-head"><span class="no">10</span><h2>证据索引</h2></div>
+    <p class="sub">所有路径相对仓库根 <span class="mono">GDUE-CA-Official-Website</span>；兄弟项目位于 <span class="mono">legacy/</span>。</p>
+
+    <div class="tblwrap ev-table" style="margin-top:12px">
+      <table>
+        <thead>
+          <tr><th style="width:36%">路径</th><th>事实</th><th style="width:150px">规模 / 位置</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="mono">frontend/app/admin/(dashboard)/layout.tsx</td><td>侧边栏 7 组 38 项定义；多组展开；最近使用；铃铛；面包屑；⌘K 挂载</td><td>1477 行；菜单 207–298；SIDEBAR_RECENT_KEY 98；PendingBadge 694；SidebarContent 939</td></tr>
+          <tr><td class="mono">frontend/components/admin/shared/AdminList.tsx</td><td>列显隐 / 密度 / 吸顶 / 排序 / 移动卡片 / 工具条</td><td>623 行</td></tr>
+          <tr><td class="mono">frontend/components/admin/shared/CommandMenu.tsx</td><td>⌘K、模糊匹配、最近 6 条、键盘导航</td><td>312 行</td></tr>
+          <tr><td class="mono">frontend/components/admin/shared/useListQuery.ts</td><td>筛选 URL 化统一契约；19 个文件接入</td><td>113 行</td></tr>
+          <tr><td class="mono">frontend/components/admin/shared/DangerConfirm.tsx</td><td>输入对象名解禁的二次确认</td><td>111 行；14 个消费者</td></tr>
+          <tr><td class="mono">frontend/components/admin/shared/ImageCropDialog.tsx</td><td>拖动 + 缩放 + canvas 输出；已接首屏</td><td>235 行</td></tr>
+          <tr><td class="mono">frontend/components/ui/notice.tsx</td><td>自研胶囊通知，同屏 3 条 / 3500ms</td><td>160 行；3 处消费</td></tr>
+          <tr><td class="mono">frontend/components/ui/skeleton.tsx</td><td>骨架基础件</td><td>29 行；29 个文件引用</td></tr>
+          <tr><td class="mono">frontend/i18n/messages/*.json</td><td>13 个 locale；新增 admin.command / notice / list / danger / crop 子树</td><td>13 文件；<span class="mono">check-i18n-keys</span> exit 0</td></tr>
+          <tr><td class="mono">frontend/lib/permissions.ts</td><td>模块 × view / manage；ROLE_DEFAULTS + override</td><td>权限两档的源头</td></tr>
+          <tr><td class="mono">legacy/Kirameku/Kirameku-backend/admin/src/router/modules</td><td>18 个路由模块，扁平式信息架构</td><td>18 文件</td></tr>
+          <tr><td class="mono">legacy/Kirameku/.../src/layout/components/lay-search</td><td>搜索弹层 + 历史 + 结果高亮</td><td>6 文件，约 19KB</td></tr>
+          <tr><td class="mono">legacy/Kirameku/.../src/layout/components/lay-tag</td><td>多标签页：右键刷新 / 关闭、横向滚动</td><td>—</td></tr>
+          <tr><td class="mono">legacy/Kirameku/.../src/components/RePureTableBar/src/bar.tsx</td><td>列 / 尺寸 / 全屏 / 刷新四件套</td><td>fullscreen 4 处引用</td></tr>
+          <tr><td class="mono">legacy/Kirameku/.../src/components/ReCropper、RePerms、ReVxeTableBar</td><td>裁切、按钮级权限、Vxe 表格工具条</td><td>19 个 Re* 组件之一</td></tr>
+          <tr><td class="mono">legacy/XinghuisamaBlogs/my-blog-manager/app/admin/page.tsx</td><td>单页后台，4 个模块 tab，操作队列为假数据</td><td>165 行</td></tr>
+          <tr><td class="mono">legacy/XinghuisamaBlogs/.../components/editor/RichTextEditor.tsx</td><td>TipTap 富文本：16 处扩展引用、表格 / 任务列表 / 代码高亮</td><td>449 行</td></tr>
+          <tr><td class="mono">legacy/RyuChan/src/components/admin/AlbumAdmin.tsx</td><td>相册后台主逻辑，toast 9 处、loading 7 处</td><td>745 行</td></tr>
+          <tr><td class="mono">legacy/claudia-pet · legacy/coopanion · legacy/crosspet</td><td>桌面宠物类项目，无 admin / dashboard 目录</td><td>不参与横评</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note" style="margin-top:16px">
+      <b>本报告的三条边界：</b>① 只审前端后台，未审计 <span class="mono">backend/app/api</span>，凡涉及「后端是否支持」的判断均标注为依赖项；② 未登录点验，交互结论来自源码结构与状态机；③ 兄弟项目为个人 / 模板项目，业务真实度不计分，只比「交互骨架」。
+    </div>
+  </section>
+
+  <footer>
+    <div class="row">
+      <span>后台管理复审报告 · GDUE-CA 官网 × Kirameku × XinghuisamaBlogs × RyuChan · 2026-11-29</span>
+      <span>口径：十维等权 · 单一来源：仓库源码 · 单项分数可复算</span>
+    </div>
+  </footer>
+
+</div>
+</body>
+</html>

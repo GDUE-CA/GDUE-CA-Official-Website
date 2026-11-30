@@ -8,12 +8,14 @@
  * - 删除前确认；后端自动清理文章-标签关联
  */
 import { useCallback, useEffect, useState } from "react";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
 import Plus from "@/assets/icons/action/plus.svg";
 import Pencil from "@/assets/icons/action/pencil.svg";
 import Trash2 from "@/assets/icons/action/trash-2.svg";
 import Tags from "@/assets/icons/status/tags.svg";
 import { useI18n } from "@/i18n/provider";
+import { notify } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -113,14 +115,24 @@ export function BlogTagsManager() {
     }
   }
 
-  async function handleDelete(id: number) {
-    if (!confirm(t("admin.blog.tagDeleteConfirm"))) return;
+  const [delTarget, setDelTarget] = useState<BlogTag | null>(null);
+  const [delBusy, setDelBusy] = useState(false);
+
+  async function runDelete(tag: BlogTag) {
+    setDelBusy(true);
     try {
-      await adminDeleteBlogTag(id);
+      await adminDeleteBlogTag(tag.id);
       setNotice(t("admin.blog.deleted"));
       await load();
+      setDelTarget(null);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Delete failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
+    } finally {
+      setDelBusy(false);
     }
   }
 
@@ -194,7 +206,7 @@ export function BlogTagsManager() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleDelete(tg.id)}
+                            onClick={() => setDelTarget(tg)}
                             aria-label={t("admin.blog.deleteBtn")}
                           >
                             <Trash2 className="h-4 w-4 text-destructive" />
@@ -258,6 +270,19 @@ export function BlogTagsManager() {
           </div>
         </DialogContent>
       </Dialog>
+      {/* P2：删除改为输入对象名确认 */}
+      <DangerConfirm
+        open={!!delTarget}
+        onOpenChange={(next) => {
+          if (!next) setDelTarget(null);
+        }}
+        title={t("admin.blog.tagDeleteConfirm")}
+        phrase={delTarget?.name ?? ""}
+        busy={delBusy}
+        onConfirm={() => {
+          if (delTarget) return runDelete(delTarget);
+        }}
+      />
     </div>
   );
 }

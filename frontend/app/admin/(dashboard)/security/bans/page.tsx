@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
+import { Skeleton } from "@/components/ui/skeleton";
 import ShieldAlert from "@/assets/icons/status/shield-alert.svg";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
@@ -113,9 +114,14 @@ export default function BansPage() {
       <Card>
         <CardContent className="p-0">
           {loading ? (
-            <div className="flex items-center gap-2 text-muted-foreground py-8 justify-center">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t("common.loading")}
+            <div className="space-y-3 p-4" aria-hidden="true">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-3">
+                  <Skeleton className="h-3.5 w-32 shrink-0" />
+                  <Skeleton className="h-3.5 flex-1" />
+                  <Skeleton className="h-3.5 w-20 shrink-0" />
+                </div>
+              ))}
             </div>
           ) : error ? (
             <p className="text-sm text-destructive py-8 text-center">{error}</p>
@@ -127,6 +133,7 @@ export default function BansPage() {
             </p>
           ) : (
             <AdminList<BanEntry>
+              settingsId="admin.security.bans"
               rows={bans}
               rowKey={(b) => `${b.policy}-${b.account}-${b.dim}-${b.dim_value}-${b.stage}-${b.banned_at}`}              tableClassName="w-full table-fixed text-sm"
               headerCellBaseClassName="px-3 py-3"

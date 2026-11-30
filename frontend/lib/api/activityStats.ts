@@ -12,7 +12,16 @@ import type {
   RegistrationStatus,
 } from "@/types/api";
 
-/** 管理：活动报名明细（分页+筛选） */
+/** 管理：活动报名明细可排序字段（与后端白名单一一对应） */
+export type ActivityRegistrationSortKey =
+  | "name"
+  | "student_id"
+  | "college"
+  | "status"
+  | "submitted_at"
+  | "checked_in_at";
+
+/** 管理：活动报名明细（分页+筛选+服务端排序） */
 export function adminListActivityRegistrations(
   activityId: number,
   params: {
@@ -20,6 +29,8 @@ export function adminListActivityRegistrations(
     q?: string;
     page?: number;
     page_size?: number;
+    sort?: ActivityRegistrationSortKey;
+    order?: "asc" | "desc";
   } = {}
 ) {
   const qs = new URLSearchParams();
@@ -27,6 +38,10 @@ export function adminListActivityRegistrations(
   if (params.q) qs.set("q", params.q);
   if (params.page) qs.set("page", String(params.page));
   if (params.page_size) qs.set("page_size", String(params.page_size));
+  if (params.sort) {
+    qs.set("sort", params.sort);
+    qs.set("order", params.order ?? "desc");
+  }
   const query = qs.toString();
   return apiFetch<Paginated<Registration>>(
     `/api/admin/activities/${activityId}/registrations${query ? `?${query}` : ""}`,

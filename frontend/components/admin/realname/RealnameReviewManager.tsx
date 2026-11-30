@@ -12,6 +12,8 @@ import RefreshCw from "@/assets/icons/action/refresh-cw.svg";
 import Search from "@/assets/icons/action/search.svg";
 import X from "@/assets/icons/action/x.svg";
 import { useI18n } from "@/i18n/provider";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -53,9 +55,11 @@ export function RealnameReviewManager() {
   const { t } = useI18n();
   const [items, setItems] = useState<RealnameRequest[]>([]);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [statusFilter, setStatusFilter] = useState<RealnameStatus | "all">("pending");
-  const [q, setQ] = useState("");
+  // P0-2：状态/关键词/页码进 URL（?status=&q=&page=），status 缺省即 pending
+  const query = useListQuery(["status", "q", "page"] as const, { status: "pending", page: "1" });
+  const page = Math.max(1, Number(query.values.page) || 1);
+  const statusFilter = query.values.status as RealnameStatus | "all";
+  const q = query.values.q;
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -140,8 +144,7 @@ export function RealnameReviewManager() {
               key={s}
               type="button"
               onClick={() => {
-                setStatusFilter(s);
-                setPage(1);
+                query.setMany({ status: s, page: "" });
               }}
               className={`px-3 h-9 text-sm transition-colors ${
                 statusFilter === s
@@ -158,8 +161,7 @@ export function RealnameReviewManager() {
           <Input
             value={q}
             onChange={(e) => {
-              setQ(e.target.value);
-              setPage(1);
+              query.setMany({ q: e.target.value, page: "" });
             }}
             placeholder={t("admin.realname.searchPlaceholder")}
             className="pl-8"
@@ -172,9 +174,20 @@ export function RealnameReviewManager() {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center py-16 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" />
-        </div>
+        <Card>
+          <CardContent className="space-y-3 p-4" aria-hidden="true">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3">
+                <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-3.5 w-40" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+                <Skeleton className="h-8 w-20 shrink-0" />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       ) : items.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
@@ -264,7 +277,12 @@ export function RealnameReviewManager() {
       {/* 分页 */}
       {totalPages > 1 && (
         <div className="flex items-center justify-end gap-2 text-sm">
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => query.setValue("page", String(Math.max(1, page - 1)))}
+          >
             {t("common.prevPage")}
           </Button>
           <span className="text-muted-foreground">
@@ -274,7 +292,7 @@ export function RealnameReviewManager() {
             variant="outline"
             size="sm"
             disabled={page >= totalPages}
-            onClick={() => setPage((p) => p + 1)}
+            onClick={() => query.setValue("page", String(Math.min(totalPages, page + 1)))}
           >
             {t("common.nextPage")}
           </Button>

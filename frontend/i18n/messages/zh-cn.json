@@ -146,7 +146,8 @@
       "loginNow": "立即登录",
       "noAccount": "还没有账号？",
       "registerNow": "立即注册"
-    }
+    },
+    "friends": "友链"
   },
   "common": {
     "learnMore": "了解更多",
@@ -1896,7 +1897,8 @@
       "securityQuestions": "安全问题",
       "systemReset": "系统重置",
       "auditLogs": "日志审计",
-      "petAudit": "桌宠审计"
+      "petAudit": "桌宠审计",
+      "sessions": "在线会话"
     },
     "nav": {
       "dashboard": "概览",
@@ -2137,7 +2139,9 @@
         "published": "已发布",
         "registration_open": "报名开放中",
         "archived": "已归档"
-      }
+      },
+      "coverUpload": "上传封面",
+      "coverUploaded": "封面已上传"
     },
     "recycle": {
       "title": "内容回收站",
@@ -2466,13 +2470,16 @@
           "vice_president": "副社长",
           "member": "社员"
         }
-      }
+      },
+      "deleteLabel": "删除账号",
+      "breakGlassHint": "Break-Glass 应急账号：此操作不可逆，请输入目标用户名解锁。"
     },
     "permissions": {
       "moduleCol": "模块",
       "actions": {
         "view": "查看",
-        "manage": "管理"
+        "manage": "管理",
+        "delete": "删除"
       },
       "modules": {
         "dashboard": "工作台概览",
@@ -2509,7 +2516,7 @@
       "roleDefsTitle": "角色定义",
       "memberCount": "成员 {count} 人",
       "matrixTitle": "权限矩阵",
-      "matrixHint": "「允许」= 查看+管理；「只读」= 仅查看；「拒绝」= 无权限。super_admin 列已锁定，保存后实时生效。",
+      "matrixHint": "「允许」= 查看+修改+删除；「可改」= 能改不能删；「仅删」= 只能删；「只读」= 仅查看；「拒绝」= 无权限。super_admin 列已锁定，保存后实时生效。",
       "colModule": "权限模块",
       "actionManage": "管理",
       "actionView": "查看",
@@ -2543,7 +2550,9 @@
       "matrixDirtyHint": "有未保存的修改",
       "levelAllow": "允许",
       "levelView": "只读",
-      "levelNone": "拒绝"
+      "levelNone": "拒绝",
+      "levelEdit": "可改",
+      "levelDeleteOnly": "仅删"
     },
     "systemReset": {
       "title": "系统重置（高危操作）",
@@ -2980,7 +2989,8 @@
       "regSearchPlaceholder": "搜索姓名 / 学号 / 学院",
       "regFilterAll": "全部",
       "regEmpty": "暂无报名记录",
-      "errNotEnded": "活动尚未结束，无法生成统计快照"
+      "errNotEnded": "活动尚未结束，无法生成统计快照",
+      "finalizeDesc": "会以当前报名数据重新生成统计快照，已生成的旧快照会被覆盖。"
     },
     "oauth": {
       "title": "第三方登录渠道",
@@ -3046,7 +3056,9 @@
         "cover": "封面",
         "member": "成员",
         "misc": "其他"
-      }
+      },
+      "uploaded": "文件已上传",
+      "deleted": "文件已删除"
     },
     "auditLogs": {
       "title": "操作日志",
@@ -3158,6 +3170,77 @@
       "emojiPlaceholder": "例如：🌟",
       "bgColor": "背景色",
       "textColor": "文字色"
+    },
+    "command": {
+      "title": "快速跳转",
+      "placeholder": "搜索页面、功能…",
+      "empty": "没有匹配的页面",
+      "recent": "最近访问",
+      "hint": "按 ⌘K 或 Ctrl+K 唤起"
+    },
+    "notice": {
+      "done": "已完成",
+      "batchDone": "已处理 {count} 项",
+      "failed": "操作失败"
+    },
+    "list": {
+      "columns": "列设置",
+      "columnsHint": "勾选要显示的列",
+      "reset": "恢复默认",
+      "density": "行高",
+      "densityCozy": "标准",
+      "densityCompact": "紧凑",
+      "sortAsc": "升序",
+      "sortDesc": "降序",
+      "clearSort": "取消排序",
+      "fullscreen": "全屏",
+      "fullscreenExit": "退出全屏"
+    },
+    "danger": {
+      "hint": "请输入「{phrase}」以确认此操作",
+      "confirm": "确认执行",
+      "mismatch": "输入不一致，请重新核对",
+      "purgeTitle": "永久删除确认"
+    },
+    "crop": {
+      "title": "裁切图片",
+      "hint": "拖动图片调整位置，用滑杆缩放后再确认",
+      "zoom": "缩放",
+      "apply": "使用此裁切"
+    },
+    "friends": {
+      "saved": "友链已保存",
+      "deleted": "友链已删除"
+    },
+    "sessions": {
+      "title": "在线会话",
+      "subtitle": "全站登录会话与设备；强制下线后该设备需重新登录",
+      "account": "账号",
+      "device": "设备",
+      "ip": "IP / 地点",
+      "unknownLocation": "未知地点",
+      "lastActive": "最近活动",
+      "loginAt": "登录时间",
+      "remember": "记住设备",
+      "rememberYes": "是",
+      "rememberNo": "否",
+      "current": "当前会话",
+      "revokedBadge": "已退出",
+      "revoke": "强制下线",
+      "revokeTitle": "强制下线该会话？",
+      "revokeConfirm": "设备「{device}」将立即失效，需重新登录。",
+      "revoked": "已强制下线该会话",
+      "revokedSelf": "已下线当前会话，请重新登录",
+      "searchPlaceholder": "账号 / 邮箱 / IP / 设备",
+      "onlyActive": "仅看在线",
+      "allSessions": "全部记录",
+      "empty": "暂无会话",
+      "idle": {
+        "0": "不限时间",
+        "30": "近 30 分钟",
+        "120": "近 2 小时",
+        "1440": "近 24 小时"
+      }
     }
   },
   "ban": {

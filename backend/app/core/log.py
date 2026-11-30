@@ -32,8 +32,12 @@ _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
 # 访问日志等附加字段（logger.info(..., extra={...})），JSON 模式下原样输出
 _EXTRA_FIELDS = ("method", "path", "status", "duration_ms", "client_ip", "user_id")
 
-# 文本模式列宽（只做对数，不截断：超长路径整行变长，绝不吞内容）
-_PATH_WIDTH = 46
+# 文本模式列宽：除「路径」外所有列定宽，路径放在行尾——
+# 长路径只会让这一行往右延展，不会把后面的状态码 / 耗时挤歪（旧版把路径塞中间就会错位）
+_LEVEL_WIDTH = 10      # [CRITICAL] 是最长的级别标签
+_METHOD_WIDTH = 6
+_DURATION_WIDTH = 7
+_IP_WIDTH = 15         # IPv4 最大长度，IPv6 超宽时只影响其后的列
 _LOGGER_WIDTH = 22
 
 # ---------------------------------------------------------------- 运行时配置
@@ -343,7 +347,8 @@ def _fmt_duration(ms: float) -> str:
     return f"{ms:.1f}ms"
 
 
-def _request_tail(record: logging.LogRecord) -> str:
+def _request_ids(record: logging.LogRecord) -> str:
+    """request id / trace id 单元格的纯文本（不含上色与分隔空格）。"""
     rid = getattr(record, "request_id", "-") or "-"
     parts: list[str] = []
     if rid != "-":
@@ -351,7 +356,17 @@ def _request_tail(record: logging.LogRecord) -> str:
     tid = getattr(record, "trace_id", None)
     if tid:
         parts.append(f"trace={tid if _config['reqid'] == 'full' else tid[:8]}")
-    return ("  " + _paint(" ".join(parts), "\033[2m")) if parts else ""
+    return " ".join(parts)
+
+
+def _request_tail(record: logging.LogRecord) -> str:
+    ids = _request_ids(record)
+    return ("  " + _paint(ids, "\033[2m")) if ids else ""
+
+
+def _level_cell(record: logging.LogRecord, code: str | None) -> str:
+    """级别标签统一写成 [INFO]，定宽 10 保证后面的时间列从同一列开始。"""
+    return _paint(f"{f'[{record.levelname}]':<{_LEVEL_WIDTH}}", code)
 
 
 def _painted_time(record: logging.LogRecord) -> str:
@@ -374,8 +389,7 @@ class TextFormatter(logging.Formatter):
         if getattr(record, "path", None) is not None and getattr(record, "status", None) is not None:
             line = self._access_line(record, ts)
         else:
-            level = _paint(f"{record.levelname:<7}", _LEVEL_CODES.get(record.levelname, ""))
-            line = self._app_line(record, ts, level, message)
+            line = self._app_line(record, ts, message)
 
         if record.exc_info:
             line += "\n" + _paint(self.formatException(record.exc_info), "\033[31m")
@@ -395,24 +409,27 @@ class TextFormatter(logging.Formatter):
 
         # 访问日志的级别前缀与状态码同色：404 虽然记在 INFO 级别，也显示为红色，
         # 避免出现「绿色 INFO + 红色 404」的视觉冲突。
-        level = _paint(f"{record.levelname:<7}", _status_code(status))
-
         parts = [
+            _level_cell(record, _status_code(status)),
             ts,
-            level,
-            _paint(f"{method:<7}", "\033[1m"),
-            f"{path:<{_PATH_WIDTH}}",
+            _paint(f"{method:<{_METHOD_WIDTH}}", "\033[1m"),
             _paint(f"{status:>3}", _status_code(status)),
-            _paint(f"{_fmt_duration(duration):>7}", _duration_code(duration)),
+            _paint(f"{_fmt_duration(duration):>{_DURATION_WIDTH}}", _duration_code(duration)),
         ]
         client_ip = getattr(record, "client_ip", None)
         if client_ip:
-            parts.append(_paint(str(client_ip), "\033[2m"))
-        return "  ".join(parts) + _request_tail(record)
+            parts.append(_paint(f"{client_ip:<{_IP_WIDTH}}", "\033[2m"))
+        ids = _request_ids(record)
+        if ids:
+            parts.append(_paint(ids, "\033[2m"))
+        # 路径放行尾：定宽列在前，长路径只往右延展，状态码 / 耗时 / IP 永远对齐
+        parts.append(path)
+        return "  ".join(parts)
 
-    def _app_line(self, record: logging.LogRecord, ts: str, level: str, message: str) -> str:
+    def _app_line(self, record: logging.LogRecord, ts: str, message: str) -> str:
         logger_name = _paint(f"{record.name:<{_LOGGER_WIDTH}}", "\033[2m")
-        return f"{ts}  {level}  {logger_name} {message}{_request_tail(record)}"
+        level = _level_cell(record, _LEVEL_CODES.get(record.levelname, ""))
+        return f"{level}  {ts}  {logger_name} {message}{_request_tail(record)}"
 
 
 # ---------------------------------------------------------------- JSON 格式

@@ -1,5 +1,6 @@
 # i18n 文本翻译、术语与开发规范（V0.6.1 需求2）
 
+> 当前 13 语种的覆盖率、缺口和补齐操作见 [I18N_STATUS.md](I18N_STATUS.md)。
 > 适用范围：GDUCA 计算机协会官网全部界面文案、后端返回的多语言内容。
 > 本文档是全站翻译工作的唯一规范依据，供社团换届后的后续维护者直接沿用。
 > 关联实现：`frontend/lib/i18n.ts`（语种白名单与回退链）、`frontend/i18n/merge.ts`（兜底合并）、`frontend/i18n/provider.tsx`（缺 key 降级）、`backend/app/core/locales.py`（后端白名单）、`frontend/scripts/check-i18n-keys.mjs`（key 一致性校验）。

@@ -11,6 +11,7 @@ import Loader2 from "@/assets/icons/status/loader-2.svg";
 import Save from "@/assets/icons/action/save.svg";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -98,9 +99,13 @@ export function ContentBlockEditor({ ck }: { ck: string }) {
       </CardHeader>
       <CardContent {...fieldErrors.rootProps} className="space-y-4">
         {loading ? (
-          <div className="flex items-center gap-2 text-muted-foreground py-8 justify-center">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            {t("common.loading")}
+          <div className="space-y-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="space-y-2 rounded-lg border border-border/60 p-3">
+                <Skeleton className="h-3.5 w-24" />
+                <Skeleton className="h-16 w-full" />
+              </div>
+            ))}
           </div>
         ) : (
           <>

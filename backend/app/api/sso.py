@@ -289,7 +289,7 @@ async def reset_client_secret(
 async def delete_client(
     client_row_id: int,
     request: Request,
-    user: dict = Depends(require_permission("sso", "manage")),
+    user: dict = Depends(require_permission("sso", "delete")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     c = await db.get(SsoClient, client_row_id)

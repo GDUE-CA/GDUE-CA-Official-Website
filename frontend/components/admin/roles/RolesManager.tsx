@@ -21,6 +21,7 @@ import Trash2 from "@/assets/icons/action/trash-2.svg";
 import { useI18n } from "@/i18n/provider";
 import { useLocalizedPath } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,7 +33,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { PermissionMatrixDialog, type PermissionMatrixTarget } from "@/components/admin/users/PermissionMatrixDialog";
-import { useEffectivePermissions, PERMISSION_MODULES } from "@/lib/permissions";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
+import { notify } from "@/components/ui/notice";
+import { useEffectivePermissions, PERMISSION_MODULES, actionsAllow, DELETE_DENY } from "@/lib/permissions";
 import {
   createCustomRole,
   deleteCustomRole,
@@ -56,30 +59,46 @@ const ROLE_ACCENT: Record<string, string> = {
 const CUSTOM_ACCENT =
   "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30";
 
-/** 矩阵单元格三级：允许=[view,manage] / 只读=[view] / 拒绝=[] */
-type Level = "allow" | "view" | "none";
+/**
+ * 矩阵单元格五档（动作维度 v1：view / manage / delete 可拆）
+ *   allow = 完全（查看+修改+删除）→ ["view","manage","delete"]
+ *   edit  = 能改不能删       → ["view","manage","!delete"]
+ *   del   = 能删不能改       → ["view","delete"]
+ *   view  = 只读             → ["view"]
+ *   none  = 拒绝             → []
+ * `!delete` 是存储层显式禁止删除标记，避免旧矩阵「manage 隐含可删」把改回来。
+ */
+type Level = "allow" | "edit" | "del" | "view" | "none";
 
 function actionsToLevel(actions: string[] | undefined): Level {
-  if (!actions) return "none";
-  if (actions.includes("manage")) return "allow";
+  if (!actions || actions.length === 0) return "none";
+  const canDelete = actionsAllow(actions, "delete");
+  if (actions.includes("manage")) return canDelete ? "allow" : "edit";
+  if (canDelete && actions.includes("view")) return "del";
   if (actions.includes("view")) return "view";
   return "none";
 }
 
 function levelToActions(level: Level): string[] {
-  if (level === "allow") return ["view", "manage"];
+  if (level === "allow") return ["view", "manage", "delete"];
+  if (level === "edit") return ["view", "manage", DELETE_DENY];
+  if (level === "del") return ["view", "delete"];
   if (level === "view") return ["view"];
   return [];
 }
 
-const LEVELS: Level[] = ["allow", "view", "none"];
+const LEVELS: Level[] = ["allow", "edit", "del", "view", "none"];
 const LEVEL_LABEL_KEY: Record<Level, string> = {
   allow: "admin.rolesPage.levelAllow",
+  edit: "admin.rolesPage.levelEdit",
+  del: "admin.rolesPage.levelDeleteOnly",
   view: "admin.rolesPage.levelView",
   none: "admin.rolesPage.levelNone",
 };
 const LEVEL_ACTIVE_CLS: Record<Level, string> = {
   allow: "bg-primary/15 text-primary font-medium",
+  edit: "bg-amber-500/15 text-amber-600 dark:text-amber-400 font-medium",
+  del: "bg-destructive/15 text-destructive font-medium",
   view: "bg-muted text-foreground font-medium",
   none: "bg-border text-muted-foreground font-medium",
 };
@@ -208,7 +227,11 @@ export function RolesManager() {
       setNotice(t("admin.rolesPage.matrixSaved"));
       await load();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Save failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     } finally {
       setSavingMatrix(false);
     }
@@ -256,21 +279,27 @@ export function RolesManager() {
     }
   }
 
-  async function handleRoleDelete(c: CustomRoleDef) {
-    if (
-      !confirm(
-        t("admin.rolesPage.deleteConfirm")
-          .replace("{name}", c.name)
-          .replace("{count}", String(c.user_count))
-      )
-    )
-      return;
-    setRoleDeletingId(c.id);
+  /** 删除角色：角色可能挂着在用的用户，输入角色名解锁 */
+  const [roleDelTarget, setRoleDelTarget] = useState<CustomRoleDef | null>(null);
+
+  function handleRoleDelete(c: CustomRoleDef) {
+    setRoleDelTarget(c);
+  }
+
+  async function runRoleDelete() {
+    if (!roleDelTarget) return;
+    const id = roleDelTarget.id;
+    setRoleDelTarget(null);
+    setRoleDeletingId(id);
     try {
-      await deleteCustomRole(c.id);
+      await deleteCustomRole(id);
       await load();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Delete failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     } finally {
       setRoleDeletingId(null);
     }
@@ -278,8 +307,21 @@ export function RolesManager() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-24 text-muted-foreground">
-        <Loader2 className="h-6 w-6 animate-spin" />
+      <div className="space-y-4">
+        <Skeleton className="h-7 w-40" />
+        <Skeleton className="h-4 w-72" />
+        <div className="space-y-3 pt-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="space-y-2 rounded-lg border border-border/60 p-4">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-3 w-2/3" />
+              <div className="flex gap-2 pt-1">
+                <Skeleton className="h-6 w-20 rounded-full" />
+                <Skeleton className="h-6 w-20 rounded-full" />
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -652,6 +694,21 @@ export function RolesManager() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <DangerConfirm
+        open={roleDelTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setRoleDelTarget(null);
+        }}
+        title={t("admin.rolesPage.customRoleDelete")}
+        description={t("admin.rolesPage.deleteConfirm")
+          .replace("{name}", roleDelTarget?.name ?? "")
+          .replace("{count}", String(roleDelTarget?.user_count ?? 0))}
+        phrase={roleDelTarget?.name ?? ""}
+        confirmLabel={t("admin.rolesPage.customRoleDelete")}
+        onConfirm={runRoleDelete}
+        busy={roleDeletingId !== null}
+      />
 
       <PermissionMatrixDialog
         user={editing}

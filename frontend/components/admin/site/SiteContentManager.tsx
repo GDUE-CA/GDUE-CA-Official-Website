@@ -27,6 +27,8 @@ import { locales, localeDisplayName, type Locale } from "@/lib/i18n";
 import type { SiteAbout, SiteConfig } from "@/types/api";
 import { cn } from "@/lib/utils";
 import { SegmentedControl } from "@/components/ui/hig";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type Tab = "brand" | "footer" | "about";
 
@@ -144,8 +146,9 @@ export function SiteContentManager() {
     }
   }
 
+  const [resetOpen, setResetOpen] = useState(false);
+
   async function handleReset() {
-    if (!window.confirm(t("admin.siteContent.resetConfirm"))) return;
     setSaving(true);
     setMessage(null);
     setError(null);
@@ -153,6 +156,7 @@ export function SiteContentManager() {
       const next = await adminResetSiteConfig();
       applyConfig(next);
       setMessage(t("admin.siteContent.resetDone"));
+      setResetOpen(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Reset failed");
     } finally {
@@ -162,9 +166,17 @@ export function SiteContentManager() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" />
-        {t("common.loading")}
+      <div className="space-y-4">
+        <Skeleton className="h-6 w-40" />
+        <Skeleton className="h-4 w-80" />
+        <div className="space-y-3 pt-2">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="space-y-2 rounded-lg border border-border/60 p-4">
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="h-9 w-full" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -418,7 +430,7 @@ export function SiteContentManager() {
       )}
 
       <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-white/50 bg-white/70 p-3 shadow-lg backdrop-blur-2xl dark:border-white/10 dark:bg-card/80">
-        <Button variant="outline" onClick={handleReset} disabled={saving}>
+        <Button variant="outline" onClick={() => setResetOpen(true)} disabled={saving}>
           <RotateCcw className="h-4 w-4" />
           {t("admin.siteContent.reset")}
         </Button>
@@ -427,6 +439,18 @@ export function SiteContentManager() {
           {t("admin.siteContent.save")}
         </Button>
       </div>
+
+      {/* P2：站点内容重置改为输入短语确认 */}
+      <DangerConfirm
+        open={resetOpen}
+        onOpenChange={setResetOpen}
+        title={t("admin.siteContent.resetConfirm")}
+        description={t("admin.siteContent.desc")}
+        phrase={t("admin.list.reset")}
+        confirmLabel={t("admin.siteContent.reset")}
+        busy={saving}
+        onConfirm={() => handleReset()}
+      />
     </div>
   );
 }

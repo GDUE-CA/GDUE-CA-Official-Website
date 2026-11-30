@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>后台管理完整对比报告 · GDUE-CA vs Kirameku</title>
+<style>
+  :root{
+    --sky:#0ea5e9; --sky-deep:#0369a1; --sky-soft:#e0f2fe; --sky-line:#bae6fd;
+    --ink:#0f172a; --ink-2:#334155; --muted:#64748b; --faint:#94a3b8;
+    --bg:#f5f9fc; --card:#ffffff; --line:#e2e8f0; --line-2:#f1f5f9;
+    --ok:#059669; --ok-bg:#ecfdf5; --warn:#b45309; --warn-bg:#fffbeb;
+    --bad:#dc2626; --bad-bg:#fef2f2; --info:#0284c7; --info-bg:#e0f2fe;
+    --purple:#7c3aed; --purple-bg:#f5f3ff;
+    --shadow:0 1px 2px rgba(15,23,42,.04), 0 8px 24px -12px rgba(2,132,199,.18);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:15px; line-height:1.75; -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--sky-deep); text-decoration:none; border-bottom:1px solid var(--sky-line)}
+  code{
+    font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace; font-size:12.5px;
+    background:#f1f5f9; border:1px solid var(--line); border-radius:4px; padding:1px 5px; color:var(--ink-2);
+    word-break:break-all;
+  }
+  pre{background:#0b1727; color:#dbeafe; border-radius:10px; padding:14px 16px; overflow:auto; font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; line-height:1.6; margin:12px 0 0}
+  pre code{background:none;border:0;color:inherit;padding:0}
+  .wrap{max-width:1180px; margin:0 auto; padding:0 22px 90px}
+
+  .hero{
+    background:
+      radial-gradient(1200px 420px at 12% -10%, #dbeafe 0%, rgba(219,234,254,0) 62%),
+      radial-gradient(900px 380px at 92% 0%, #e0f2fe 0%, rgba(224,242,254,0) 60%),
+      linear-gradient(180deg,#ffffff 0%, #f5f9fc 100%);
+    border-bottom:1px solid var(--line); padding:56px 22px 40px;
+  }
+  .hero-in{max-width:1136px; margin:0 auto}
+  .kicker{display:inline-flex; align-items:center; gap:8px; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--sky-deep); font-weight:600}
+  .kicker::before{content:""; width:22px; height:2px; background:var(--sky)}
+  h1.title{font-size:clamp(28px,3.6vw,42px); line-height:1.24; margin:14px 0 0; letter-spacing:-.02em; font-weight:700}
+  h1.title span{color:var(--sky-deep)}
+  .subtitle{margin:14px 0 0; max-width:780px; color:var(--ink-2); font-size:16px}
+  .meta-row{display:flex; flex-wrap:wrap; gap:10px; margin-top:26px}
+  .meta{display:inline-flex; align-items:center; gap:7px; background:#fff; border:1px solid var(--line); border-radius:999px; padding:6px 13px; font-size:12.5px; color:var(--muted)}
+  .meta b{color:var(--ink); font-weight:600}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--sky);display:inline-block}
+
+  .verdict{margin-top:34px; background:#fff; border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); overflow:hidden}
+  .verdict-head{padding:18px 24px; background:linear-gradient(90deg,var(--sky-soft),#fff 80%); border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap}
+  .verdict-head h2{margin:0; font-size:16px}
+  .verdict-body{display:grid; grid-template-columns:repeat(3,1fr)}
+  @media(max-width:860px){.verdict-body{grid-template-columns:1fr}}
+  .v-cell{padding:22px 24px; border-right:1px solid var(--line-2)}
+  .v-cell:last-child{border-right:0}
+  .v-cell .t{font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); font-weight:600}
+  .v-cell .big{font-size:30px; font-weight:700; letter-spacing:-.02em; margin-top:6px}
+  .v-cell .big small{font-size:13px; font-weight:500; color:var(--muted); letter-spacing:0}
+  .v-cell p{margin:6px 0 0; font-size:13.5px; color:var(--muted); line-height:1.6}
+
+  .toc{position:sticky; top:0; z-index:40; background:rgba(255,255,255,.88); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); margin:0 -22px 0; padding:10px 22px}
+  .toc ul{list-style:none; display:flex; gap:4px; margin:0 auto; padding:0; max-width:1136px; overflow-x:auto; scrollbar-width:none}
+  .toc ul::-webkit-scrollbar{display:none}
+  .toc a{display:block; white-space:nowrap; font-size:12.5px; padding:7px 11px; border-radius:999px; border:1px solid transparent; color:var(--muted)}
+  .toc a:hover{background:var(--sky-soft); color:var(--sky-deep); border-color:var(--sky-line)}
+
+  section{margin-top:56px; scroll-margin-top:70px}
+  .sec-head{display:flex; align-items:baseline; gap:14px; border-bottom:2px solid var(--line); padding-bottom:12px}
+  .sec-num{font-size:12px; font-weight:700; color:#fff; background:var(--sky); border-radius:6px; padding:3px 9px; letter-spacing:.06em; transform:translateY(-2px)}
+  h2.sec{font-size:23px; margin:0; letter-spacing:-.01em}
+  h3{font-size:17.5px; margin:34px 0 10px}
+  h4{font-size:15px; margin:22px 0 8px; color:var(--ink-2)}
+  p{margin:10px 0}
+  .lead{color:var(--ink-2); font-size:15.5px}
+
+  .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:18px}
+  @media(max-width:900px){.grid-2{grid-template-columns:1fr}}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 22px; box-shadow:var(--shadow)}
+  .card h4{margin-top:0}
+
+  .b{display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:600; line-height:1.4; border-radius:5px; padding:2px 7px; white-space:nowrap; vertical-align:1px}
+  .b-mine{background:var(--ok-bg); color:var(--ok); border:1px solid #bbf7d0}
+  .b-theirs{background:var(--warn-bg); color:var(--warn); border:1px solid #fde68a}
+  .b-both{background:var(--info-bg); color:var(--info); border:1px solid var(--sky-line)}
+  .b-na{background:#f8fafc; color:var(--faint); border:1px solid var(--line)}
+  .b-p0{background:var(--bad-bg); color:var(--bad); border:1px solid #fecaca}
+  .b-p1{background:#fff7ed; color:#c2410c; border:1px solid #fed7aa}
+  .b-p2{background:var(--warn-bg); color:var(--warn); border:1px solid #fde68a}
+  .b-p3{background:#f0f9ff; color:var(--sky-deep); border:1px solid var(--sky-line)}
+  .b-p4{background:var(--purple-bg); color:var(--purple); border:1px solid #ddd6fe}
+
+  .tbl-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:12px; background:#fff; box-shadow:var(--shadow)}
+  table{width:100%; border-collapse:collapse; font-size:13.5px; min-width:640px}
+  thead th{background:#f8fbff; text-align:left; font-weight:600; color:var(--ink-2); font-size:12.5px; padding:11px 14px; border-bottom:1px solid var(--line); white-space:nowrap}
+  tbody td{padding:11px 14px; border-bottom:1px solid var(--line-2); vertical-align:top; color:var(--ink-2)}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:nth-child(even){background:#fcfdff}
+  td.cell-name{color:var(--ink); font-weight:600; white-space:nowrap}
+  caption{caption-side:top; text-align:left; padding:10px 14px; font-size:12px; color:var(--faint)}
+
+  .score-table td{padding:9px 12px}
+  .bar{position:relative; height:9px; border-radius:999px; background:#eff6ff; min-width:110px}
+  .bar i{position:absolute; inset:0 auto 0 0; border-radius:999px}
+  .bar .mine{background:linear-gradient(90deg,#38bdf8,#0284c7)}
+  .bar .theirs{background:linear-gradient(90deg,#e2e8f0,#94a3b8)}
+  .bar-row{display:flex; align-items:center; gap:8px}
+  .bar-row b{font-variant-numeric:tabular-nums; font-size:12.5px; width:32px; text-align:right; color:var(--ink)}
+
+  .tree{font-size:13.5px; line-height:1.95; background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px 18px; box-shadow:var(--shadow); overflow-x:auto}
+  .tree .lv1{font-weight:700; color:var(--sky-deep); white-space:nowrap}
+  .tree .lv2{color:var(--muted); padding-left:22px; white-space:nowrap}
+  .tree .lv2 em{font-style:normal; color:var(--faint); font-size:12px; margin-left:6px}
+  .tree .count{color:var(--faint); font-weight:500; font-size:12px}
+
+  .issue{background:#fff; border:1px solid var(--line); border-left:3px solid var(--sky); border-radius:0 12px 12px 0; padding:18px 22px; margin:16px 0; box-shadow:var(--shadow)}
+  .issue.p0{border-left-color:var(--bad)}
+  .issue.p1{border-left-color:#f97316}
+  .issue.p2{border-left-color:#eab308}
+  .issue.p3{border-left-color:var(--sky)}
+  .issue-top{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .issue-top h4{margin:0; font-size:15.5px; color:var(--ink)}
+  .issue dl{display:grid; grid-template-columns:76px 1fr; gap:5px 12px; margin:12px 0 0; font-size:13.5px}
+  .issue dt{color:var(--faint); font-size:12px; padding-top:2px}
+  .issue dd{margin:0; color:var(--ink-2)}
+  .issue .adv{margin-top:12px; padding:11px 14px; background:linear-gradient(90deg,var(--sky-soft),#fbfdff 86%); border:1px solid var(--sky-line); border-radius:9px; font-size:13px; color:var(--sky-deep)}
+  .issue .adv b{color:#075985}
+
+  .callout{border:1px solid var(--sky-line); background:linear-gradient(180deg,#f0f9ff,#ffffff); border-radius:12px; padding:16px 20px; font-size:13.8px; color:var(--ink-2); margin:18px 0}
+  .callout b{color:var(--sky-deep)}
+  .callout.warn{border-color:#fde68a; background:linear-gradient(180deg,#fffbeb,#fff)}
+
+  ul.clean{margin:10px 0; padding-left:20px}
+  ul.clean li{margin:5px 0}
+  ol.steps{margin:10px 0; padding-left:22px}
+  ol.steps li{margin:7px 0}
+  .kv{display:grid; grid-template-columns:132px 1fr; gap:2px 14px; font-size:13.5px}
+  .kv dt{color:var(--faint); font-size:12px; padding-top:3px}
+  .kv dd{margin:0; color:var(--ink-2)}
+  footer{margin-top:70px; border-top:1px solid var(--line); padding-top:22px; color:var(--faint); font-size:12.5px}
+  footer p{margin:6px 0}
+  @media print{.toc{display:none} body{background:#fff; font-size:12px} .issue,.card,.tbl-wrap{box-shadow:none}}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="hero-in">
+    <div class="kicker">Admin UX Audit · Internal</div>
+    <h1 class="title">后台管理完整对比检查<br /><span>GDUE-CA 官网</span> vs <span>Kirameku 后台</span></h1>
+    <p class="subtitle">
+      逐页盘点两套后台的信息架构、功能覆盖面与人机交互（UX）。我方赢在真实业务（审核、身份、安全、成员），
+      对方赢在交互范式（全局搜索、标签页、表格工具栏）。本报告把「功能差」和「用起来别扭」分开定级，并给出可落地的改造顺序。
+    </p>
+    <div class="meta-row">
+      <span class="meta"><i class="dot"></i>生成日期 <b>2026-11-29</b></span>
+      <span class="meta">我方 <b>Next.js App Router · 54 页 · 37 二级菜单</b></span>
+      <span class="meta">对方 <b>Vue 3 + Element Plus · 57 视图</b></span>
+      <span class="meta">结论 <b>业务更全，交互更钝</b></span>
+    </div>
+
+    <div class="verdict">
+      <div class="verdict-head">
+        <h2>一句话结论</h2>
+        <span class="b b-both">功能维度我方领先约 30 分，交互效率维度对方领先约 35 分</span>
+      </div>
+      <div class="verdict-body">
+        <div class="v-cell">
+          <div class="t">功能覆盖面</div>
+          <div class="big">92 <small>/ 100 我方</small></div>
+          <p>审核工单、实名/学籍、安全、通讯录、SSO/OAuth、回收站、系统重置，对方一行代码都没有。</p>
+        </div>
+        <div class="v-cell">
+          <div class="t">交互效率（导航/检索/表格）</div>
+          <div class="big">40 <small>/ 100 我方</small></div>
+          <p>无全局搜索、无标签页、列表无列设置。49 个内容页靠肉眼在 37 个二级菜单里找。</p>
+        </div>
+        <div class="v-cell">
+          <div class="t">移动端与国际化</div>
+          <div class="big">86 / 90 <small>我方</small></div>
+          <p>AdminList 自动降级卡片、44px 热区、13 种语言；对方 Element Plus 表格手机上基本不可用。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<nav class="toc" aria-label="目录">
+  <ul>
+    <li><a href="#method">01 方法与口径</a></li>
+    <li><a href="#score">02 评分总表</a></li>
+    <li><a href="#ia">03 信息架构</a></li>
+    <li><a href="#mine">04 我有人家没有</a></li>
+    <li><a href="#theirs">05 人家有我我没有</a></li>
+    <li><a href="#ux">06 交互性深评</a></li>
+    <li><a href="#matrix">07 逐项交互表</a></li>
+    <li><a href="#roadmap">08 改造路线图</a></li>
+    <li><a href="#appendix">09 附录与证据</a></li>
+  </ul>
+</nav>
+
+<div class="wrap">
+
+<section id="method">
+  <div class="sec-head"><span class="sec-num">01</span><h2 class="sec">方法与口径</h2></div>
+  <p class="lead">这份报告只做两件事：把两边的「能力」对齐成可比的行，把「不好用」翻译成可验证的交互事实。所有结论都指到具体文件，方便你复核或直接开工。</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h4>盘点对象</h4>
+      <dl class="kv">
+        <dt>我方路由</dt><dd><code>frontend/app/admin</code> · 54 个 <code>page.tsx</code></dd>
+        <dt>我方组件</dt><dd><code>frontend/components/admin</code> · 54 个 <code>.tsx</code></dd>
+        <dt>我方菜单</dt><dd><code>app/admin/(dashboard)/layout.tsx</code> · 7 组 / 37 项</dd>
+        <dt>对方仓库</dt><dd><code>legacy/Kirameku/Kirameku-backend/admin</code></dd>
+        <dt>对方菜单</dt><dd><code>src/router/modules/*.ts</code> · 18 个模块文件</dd>
+        <dt>对方视图</dt><dd><code>src/views</code> · 57 个 <code>.vue</code>（含表单/详情/登录子页）</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h4>判定口径</h4>
+      <ul class="clean">
+        <li><span class="b b-mine">我有人家没有</span> 对方仓库无等价页面，或只有 demo 占位。</li>
+        <li><span class="b b-theirs">人家有我我没有</span> 对方有独立页面/组件，我方无对应入口或无等价能力。</li>
+        <li><span class="b b-both">双方都有</span> 能力等价，但成熟度可能差很远，另起一列说明。</li>
+        <li>同功能不同名不算差异，例如我方「说说」≈ 对方「chatter」，只在等价表里注明。</li>
+        <li>UX 问题必须落到「第几步、看到什么、多付出几次点击」，否则不进报告。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <b>必须先说明的前提：</b>Kirameku 的 admin 是 pure-admin 模板，业务页（相册、收藏夹、访客、留言）多为 demo 数据 + 组件能力展示，不是生产级 CMS。
+    所以本报告对它的「功能」打分压低、对「交互范式」打分抬高——<b>值得偷的是交互骨架，不是业务页面</b>。反过来，我方的业务闭环是真资产，不要为了「像 Kirameku」削掉。
+  </div>
+</section>
+
+<section id="score">
+  <div class="sec-head"><span class="sec-num">02</span><h2 class="sec">评分总表</h2></div>
+  <p>十个维度各 100 分，等权平均。我方 <b style="color:var(--sky-deep)">73.2</b>，对方 <b style="color:var(--muted)">72.1</b>——总分几乎打平，但结构完全不同：我方赢广度和移动端，输在「找东西」和「操作反馈」。</p>
+
+  <div class="tbl-wrap">
+    <table class="score-table">
+      <caption>蓝条 = 我方（GDUE-CA）　灰条 = 对方（Kirameku / pure-admin）</caption>
+      <thead><tr><th style="width:24%">维度</th><th style="width:29%">我方</th><th style="width:29%">对方</th><th>判读</th></tr></thead>
+      <tbody>
+        <tr><td class="cell-name">业务功能覆盖面</td>
+          <td><div class="bar-row"><div class="bar"><i class="mine" style="width:92%"></i></div><b>92</b></div></td>
+          <td><div class="bar-row"><div class="bar"><i class="theirs" style="width:55%"></i></div><b>55</b></div></td>
+          <td>审核工单、身份认证、安全策略、通讯录是对方完全没有的域。</td></tr>
+        <tr><td class="cell-name">信息架构</td>
+          <td><div class="bar-row"><div class="bar"><i class="mine" style="width:74%"></i></div><b>74</b></div></td>
+          <td><div class="bar-row"><div class="bar"><i class="theirs" style="width:88%"></i></div><b>88</b></div></td>
+          <td>我方 7 组口径统一但组内过长；对方一类一菜单，扁平好扫。</td></tr>
+        <tr><td class="cell-name">列表与数据操作</td>
+          <td><div class="bar-row"><div class="bar"><i class="mine" style="width:68%"></i></div><b>68</b></div></td>
+          <td><div class="bar-row"><div class="bar"><i class="theirs" style="width:84%"></i></div><b>84</b></div></td>
+          <td>我方唯一领先项是导出（CSV/XLSX/vCard）；列设置、密度、全屏、固定列全缺。</td></tr>
+        <tr><td class="cell-name">反馈与状态可见性</td>
+          <td><div class="bar-row"><div class="bar"><i class="mine" style="width:58%"></i></div><b>58</b></div></td>
+          <td><div class="bar-row"><div class="bar"><i class="theirs" style="width:82%"></i></div><b>82</b></div></td>
+          <td>我方刻意「不弹 Toast」，结果批量操作成没成几乎无感。</td></tr>
+        <tr><td class="cell-name">导航效率</td>
+          <td><div class="bar-row"><div class="bar"><i class="mine" style="width:40%"></i></div><b>40</b></div></td>
+          <td><div class="bar-row"><div class="bar"><i class="theirs" style="width:90%"></i></div><b>90</b></div></td>
+          <td>最大差距项。全局搜索 + 历史、多标签页、快捷键，我方零。</td></tr>
+        <tr><td class="cell-name">移动端可用性</td>
+          <td><div class="bar-row"><div class="bar"><i class="mine" style="width:86%"></i></div><b>86</b></div></td>
+          <td><div class="bar-row"><div class="bar"><i class="theirs" style="width:30%"></i></div><b>30</b></div></td>
+          <td>AdminList 双端一套数据、卡片化、44px 热区；对方表格横向溢出。</td></tr>
+        <tr><td class="cell-name">权限模型精细度</td>
+          <td><div class="bar-row"><div class="bar"><i class="mine" style="width:66%"></i></div><b>66</b></div></td>
+          <td><div class="bar-row"><div class="bar"><i class="theirs" style="width:88%"></i></div><b>88</b></div></td>
+          <td>我方只有 view/manage 两档；对方有任意 perms 字符串的按钮级编辑器。</td></tr>
+        <tr><td class="cell-name">主题与个性化</td>
+          <td><div class="bar-row"><div class="bar"><i class="mine" style="width:70%"></i></div><b>70</b></div></td>
+          <td><div class="bar-row"><div class="bar"><i class="theirs" style="width:89%"></i></div><b>89</b></div></td>
+          <td>我方 themes 改的是站点外观；对方有后台自身的主题色/布局/动画面板。</td></tr>
+        <tr><td class="cell-name">国际化</td>
+          <td><div class="bar-row"><div class="bar"><i class="mine" style="width:90%"></i></div><b>90</b></div></td>
+          <td><div class="bar-row"><div class="bar"><i class="theirs" style="width:60%"></i></div><b>60</b></div></td>
+          <td>13 语言全量词条 vs zh-CN/en 双语文案骨架。</td></tr>
+        <tr><td class="cell-name">登录与会话安全</td>
+          <td><div class="bar-row"><div class="bar"><i class="mine" style="width:88%"></i></div><b>88</b></div></td>
+          <td><div class="bar-row"><div class="bar"><i class="theirs" style="width:55%"></i></div><b>55</b></div></td>
+          <td>我方 2FA 邮件码、OAuth、防爆破、会话管理；对方图形验证码 + 手机/扫码 demo。</td></tr>
+        <tr style="background:#f0f9ff"><td class="cell-name">等权总分</td>
+          <td><div class="bar-row"><div class="bar"><i class="mine" style="width:73.2%"></i></div><b>73.2</b></div></td>
+          <td><div class="bar-row"><div class="bar"><i class="theirs" style="width:72.1%"></i></div><b>72.1</b></div></td>
+          <td>总分打平、结构互补：不要整体照搬，按维度补。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout">
+    <b>给你的判断：</b>「我的后台不好用」这句话是准确的，但问题不在功能少，而在<b>导航</b>与<b>反馈</b>两条链。补完 P0 的四件事（全局搜索、页面状态留存、骨架屏、批量反馈），主观体感会有一次断崖式改善，工作量约 3 天。
+  </div>
+</section>
+<section id="ia">
+  <div class="sec-head"><span class="sec-num">03</span><h2 class="sec">信息架构并排</h2></div>
+
+  <p class="lead">我方按「人怎么找东西」分 7 组（<code>layout.tsx:141-155</code> 注释原文：对齐上游 Kirameku 后台的信息架构），对方按「对象是什么」一类一菜单。两种思路都有代价：我方组数少、语义强，但组内项多到要滚；对方扁平、扫得快，但没有业务分层。</p>
+
+  <div class="grid-2">
+    <div>
+      <h4>我方 · 7 组 / 37 项 <span class="b b-both">分组式</span></h4>
+      <div class="tree">
+        <div class="lv1">概览</div><div class="lv2">仪表盘 <em>直达</em></div>
+        <div class="lv1" style="margin-top:6px">审核 <span class="count">8 项</span></div>
+        <div class="lv2">报名审核 · 社团申请 · 学籍认证 · 实名认证</div>
+        <div class="lv2">密码重置 · 账号找回 · Bug 反馈 · 举报审核</div>
+        <div class="lv1" style="margin-top:6px">内容 <span class="count">5 项</span></div>
+        <div class="lv2">文章 · 说说 · 项目 · 媒体 · 回收站</div>
+        <div class="lv1" style="margin-top:6px">站点 <span class="count">5 项</span></div>
+        <div class="lv2">首屏 Hero · 内容块 · 站点文案 · 学院数据 · 友链</div>
+        <div class="lv1" style="margin-top:6px">运营 <span class="count">6 项</span></div>
+        <div class="lv2">公告 · 首页通知 · 活动 · 活动分类 · 招新 · 邮件推送<em>（门禁）</em></div>
+        <div class="lv1" style="margin-top:6px">成员 <span class="count">4 项</span></div>
+        <div class="lv2">成员通讯录 · 用户 · 角色 · 邮箱变更</div>
+        <div class="lv1" style="margin-top:6px">系统 <span class="count">9 项 · admin 限定</span></div>
+        <div class="lv2">站点设置 · 外观 · OAuth · SSO · 封禁</div>
+        <div class="lv2">访问控制 · 安全问题 · 系统重置 · 审计日志</div>
+      </div>
+    </div>
+    <div>
+      <h4>对方 · 约 20 组 <span class="b b-na">扁平式</span></h4>
+      <div class="tree">
+        <div class="lv1">仪表盘</div>
+        <div class="lv1" style="margin-top:6px">内容对象 <span class="count">一类一菜单</span></div>
+        <div class="lv2">文章管理 <em>列表 + 编辑</em> · 分类 · 标签 · 评论</div>
+        <div class="lv2">说说 · 相册 · 收藏夹 · 友链 · 留言</div>
+        <div class="lv2">项目 · 站点配置 · 访客记录</div>
+        <div class="lv1" style="margin-top:6px">模板示例页 <span class="count">pure-admin 自带</span></div>
+        <div class="lv2">首页 Welcome · 富文本编辑器 · Markdown · 异常页 403/404/500</div>
+        <div class="lv1" style="margin-top:6px">权限 <span class="count">2 项</span></div>
+        <div class="lv2">页面权限 · 按钮权限<em>（perms 字符串编辑器）</em></div>
+        <div class="lv1" style="margin-top:6px">系统管理 <span class="count">4 项</span></div>
+        <div class="lv2">用户 · 角色 · 菜单<em>（动态建菜单）</em> · 部门<em>（组织树）</em></div>
+        <div class="lv1" style="margin-top:6px">系统监控 <span class="count">4 项</span></div>
+        <div class="lv2">在线用户 · 登录日志 · 操作日志 · 系统日志<em>（含详情页）</em></div>
+        <div class="lv1" style="margin-top:6px">账号设置 <span class="count">4 项</span></div>
+        <div class="lv2">个人资料 · 偏好设置 · 安全日志 · 账号管理</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>结构层面的三个事实</h3>
+  <ul class="clean">
+    <li><b>我方二级项平均 5.3 个/组，最长 9 个</b>（系统组）、次长 8 个（审核组）。展开后侧边栏高度约 900–1100px，1366×768 笔记本要滚动才能点到「审计日志」。</li>
+    <li><b>对方一级项约 20 个，但多数一级项下只有 1 个页面</b>，视野内一目了然；代价是「系统管理 / 监控 / 权限」被切成三堆，业务对象与管理能力混排。</li>
+    <li><b>我方审核中心 5 个二级项共用一个路由</b>（<code>/admin/review?tab=registrations|resets|recovery|bugs</code>），靠 query 区分。代码收敛，但代价是 <a href="#ux">06 节 P0-2</a> 的全部问题。</li>
+  </ul>
+</section>
+
+<section id="mine">
+  <div class="sec-head"><span class="sec-num">04</span><h2 class="sec">我有人家没有</h2></div>
+  <p class="lead">按业务域列。这一节不是自夸，是提醒：这些是真资产，任何「重构后台」的方案都不能把它们削掉。</p>
+
+  <div class="tbl-wrap">
+    <table>
+      <caption>9 个域、38 项能力，对方仓库内无等价实现（demo 页不计入）</caption>
+      <thead><tr><th style="width:12%">域</th><th style="width:20%">能力</th><th style="width:42%">实现与证据</th><th>为什么值钱</th></tr></thead>
+      <tbody>
+        <tr><td class="cell-name" rowspan="4">审核工单</td>
+          <td class="cell-name">报名审核四态</td>
+          <td>待审 / 已接纳 / 已拒绝 / 全部，批量接纳拒绝，<b>拒绝必填备注</b>（<code>RegistrationsTab.tsx</code>）</td>
+          <td>拒绝必须写理由，避免黑箱拒人。</td></tr>
+        <tr><td class="cell-name">密码重置 / 账号找回</td>
+          <td><code>PasswordResetsTab.tsx</code>、<code>RecoveryReviewsTab.tsx</code>，批量处理</td>
+          <td>账号体系自建，模板后台不会提供。</td></tr>
+        <tr><td class="cell-name">Bug 反馈工单</td>
+          <td><code>BugsTab.tsx</code> + 顶栏待办聚合 + 状态流转</td>
+          <td>把「用户报错」变成可跟踪队列。</td></tr>
+        <tr><td class="cell-name">举报审核 + DB 回溯</td>
+          <td><code>ReportAuditManager.tsx</code>、<code>DbTraceDialog.tsx</code>（按 req/trace ID 回放请求）</td>
+          <td>处置举报时能查到原始请求，对方只有 demo 表格。</td></tr>
+
+        <tr><td class="cell-name" rowspan="3">身份认证</td>
+          <td class="cell-name">实名认证审核</td>
+          <td><code>RealnameReviewManager.tsx</code> + <code>/admin/realname</code> 前置守卫</td>
+          <td>admin/editor 未实名进不了后台，链路闭环。</td></tr>
+        <tr><td class="cell-name">学籍认证</td>
+          <td><code>SchoolVerifyReviewManager.tsx</code> + 学院数据 <code>SysDataManager.tsx</code></td>
+          <td>校园站的核心信任锚。</td></tr>
+        <tr><td class="cell-name">社团申请 / 邮箱换绑</td>
+          <td><code>ClubApplyReviewManager.tsx</code>、<code>email-change-requests</code></td>
+          <td>入会与账号归属的合规通道。</td></tr>
+
+        <tr><td class="cell-name" rowspan="3">内容生产</td>
+          <td class="cell-name">Markdown + 定时发布</td>
+          <td><code>BlogEditor.tsx</code>：@uiw/react-md-editor，草稿/发布/定时/归档四态 + 编辑器内嵌图片上传</td>
+          <td>对方是 Vditor demo，没有定时发布与状态机。</td></tr>
+        <tr><td class="cell-name">评论 · 标签 · 说说 · 项目</td>
+          <td><code>CommentsManager</code>、<code>BlogTagsManager</code>、<code>MemoManager</code>、<code>ProjectsManager</code></td>
+          <td>与前台列表同源，不是假数据。</td></tr>
+        <tr><td class="cell-name">媒体库 + 回收站</td>
+          <td><code>MediaManager</code>、<code>RecycleBin</code>（软删除可恢复）</td>
+          <td>删除可撤销，比对方「直接删」安全。</td></tr>
+
+        <tr><td class="cell-name" rowspan="2">站点结构</td>
+          <td class="cell-name">Hero / 内容块 / 站点文案</td>
+          <td><code>HeroManager</code>、<code>ContentBlockEditor</code>、<code>SiteContentManager</code></td>
+          <td>把「改首页」做成表单，不改代码。</td></tr>
+        <tr><td class="cell-name">学院数据 · 友链 · 外观主题</td>
+          <td><code>SysDataManager</code>、<code>FriendsManager</code>、<code>ThemesManager</code></td>
+          <td>对方 site-config 只有一张大表单，没有主题体系。</td></tr>
+
+        <tr><td class="cell-name" rowspan="3">运营发布</td>
+          <td class="cell-name">公告 + 首页通知</td>
+          <td><code>AnnouncementsManager</code> + <code>announcements/home</code> 双入口</td>
+          <td>站内通知与公告分层。</td></tr>
+        <tr><td class="cell-name">活动全链路</td>
+          <td>活动 + 分类 + <code>activities/[id]/detail</code> 报名明细（CSV/XLSX 导出）</td>
+          <td>对方无活动概念。</td></tr>
+        <tr><td class="cell-name">招新 · 邮件推送</td>
+          <td><code>RecruitmentManager</code>、<code>MailpushGate</code>（跟随 <code>mail_system_ready</code> 置灰 + tooltip）</td>
+          <td>门禁跟随后端配置、前端不写死，工程纪律到位。</td></tr>
+
+        <tr><td class="cell-name" rowspan="3">成员与权限</td>
+          <td class="cell-name">通讯录三格式导出</td>
+          <td><code>MembersManager</code>：CSV / Excel / vCard + 隐私开关剔除手机号与微信</td>
+          <td>导出带隐私控制，对方完全没有导出。</td></tr>
+        <tr><td class="cell-name">角色权限矩阵</td>
+          <td><code>RolesManager</code> + <code>PermissionMatrixDialog</code> + 用户级 override（<code>lib/permissions.ts</code>）</td>
+          <td>角色默认 + 个人覆盖双层模型。</td></tr>
+        <tr><td class="cell-name">用户全生命周期</td>
+          <td><code>UserCreateDialog</code>、<code>ResetPasswordDialog</code>、<code>users/[id]</code> 详情</td>
+          <td>对方 system/user 是 CRUD demo。</td></tr>
+
+        <tr><td class="cell-name" rowspan="3">安全</td>
+          <td class="cell-name">Break-Glass 应急</td>
+          <td>顶部不可关闭红横幅 + 账号「BG」标签 + 未初始化强制向导（<code>layout.tsx:436-441</code>）</td>
+          <td>应急账号永远知道自己处在应急态。</td></tr>
+        <tr><td class="cell-name">封禁 / IP 黑白名单 / 访问控制</td>
+          <td><code>BanModal</code>、<code>IpRulesManager</code>、<code>TrustedAdminIpsPanel</code>、<code>DomainWhitelistPanel</code></td>
+          <td>网络层 + 账号层双保险。</td></tr>
+        <tr><td class="cell-name">安全问题 · 系统重置 · 数据库备份</td>
+          <td><code>SecurityQuestionsManager</code>、<code>SystemResetPanel</code>、<code>DbBackupList</code></td>
+          <td>运维闭环，模板仓库不可能有。</td></tr>
+
+        <tr><td class="cell-name" rowspan="3">统计与系统</td>
+          <td class="cell-name">Graph-first 仪表盘</td>
+          <td>KPI + 迷你走势 + 环形构成 + 7/30/90 天三条折线 + 两列动态（recharts）</td>
+          <td>真实聚合接口（overview/access/trends），对方 welcome 是静态演示图。</td></tr>
+        <tr><td class="cell-name">访问 / 活动 / 招新三套统计</td>
+          <td><code>stats/visits</code>（IP 聚合 + 地区环形）、<code>stats/activities</code>、<code>stats/recruitment</code></td>
+          <td>按业务对象出数，不是通用 UV/PV。</td></tr>
+        <tr><td class="cell-name">审计日志 + CSV · 后台任务浮窗</td>
+          <td><code>AuditLogsManager</code>（关键词/目标/用户/日期 + 导出）、<code>BackgroundTaskFloat</code></td>
+          <td>长任务不阻塞界面，右下角可追踪。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout">
+    <b>容易被忽略的优势：</b>我方路由守卫是<b>五级链</b>——未登录→登录页、非 admin→403、BG 未初始化→setup、未实名→realname、must_change_password→改密（<code>layout.tsx:302-368</code>）。对方只有「有没有 token」一级判断。这类细节决定后台在异常态下是否仍然可控。
+  </div>
+</section>
+
+<section id="theirs">
+  <div class="sec-head"><span class="sec-num">05</span><h2 class="sec">人家有我我没有</h2></div>
+  <p class="lead">分三块：真业务模块缺失、系统管理能力缺失、交互底座缺失。第三块才是重点——它解释「为什么人家用起来顺」。</p>
+
+  <h3>5.1 真业务模块</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th style="width:15%">模块</th><th style="width:26%">对方</th><th style="width:31%">我方</th><th>差距性质</th></tr></thead>
+      <tbody>
+        <tr><td class="cell-name">相册管理</td><td><code>views/album/index.vue</code>：图集、封面、批量上传</td><td>只有 <code>MediaManager</code> 素材库，无「图集」组织层</td><td><span class="b b-theirs">真缺</span> 做活动图集、毕业照墙时需要这一层。</td></tr>
+        <tr><td class="cell-name">收藏夹</td><td><code>views/bookmark/index.vue</code></td><td>无</td><td><span class="b b-theirs">真缺</span> 属个人效率工具，优先级低。</td></tr>
+        <tr><td class="cell-name">留言板</td><td><code>views/message/index.vue</code></td><td>有 Bug 反馈与举报，无「访客留言」形态</td><td><span class="b b-theirs">真缺</span> 前台若有留言入口，后台必须能看。</td></tr>
+        <tr><td class="cell-name">访客逐条记录</td><td><code>views/visitor/index.vue</code></td><td><code>stats/visits</code> 是聚合（IP + 地区 + 趋势）</td><td><span class="b b-both">粒度差</span> 我方隐私更好、单点排查更弱。</td></tr>
+        <tr><td class="cell-name">文章 / 分类 / 标签 / 评论 / 说说 / 友链 / 项目</td><td>各一个独立菜单</td><td>全部有等价页：<code>blog</code>、<code>activity-categories</code>、<code>blog/tags</code>、<code>blog/comments</code>、<code>memo</code>、<code>friends</code>、<code>projects</code></td><td><span class="b b-both">双方都有</span> 无差距，只是我方藏在分组里。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>5.2 系统管理能力</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th style="width:16%">能力</th><th style="width:28%">对方</th><th style="width:32%">我方</th><th>要不要补</th></tr></thead>
+      <tbody>
+        <tr><td class="cell-name">动态菜单管理</td><td><code>views/system/menu</code>，后台建菜单、配路由与图标</td><td>菜单写死在 <code>firstLevelItems</code>，靠权限过滤</td><td><span class="b b-p4">不建议照搬</span> 会让 37 项菜单失去类型安全，收益低、风险高。</td></tr>
+        <tr><td class="cell-name">部门 / 组织树</td><td><code>views/system/dept</code>，用户挂部门</td><td>成员扁平列表 + 学院数据，无树</td><td><span class="b b-p3">可按需补</span> 成员过百后按学院/年级分组会好用很多。</td></tr>
+        <tr><td class="cell-name">页面级权限</td><td><code>permission/page</code></td><td>有（模块 × view，<code>hasPermission</code>）</td><td><span class="b b-both">等价</span></td></tr>
+        <tr><td class="cell-name">按钮级权限</td><td><code>permission/button</code> + <code>RePerms</code>，任意 perms 字符串</td><td>只有 view / manage 两档（<code>lib/permissions.ts:54</code>）</td><td><span class="b b-p3">值得补</span> 现在无法表达「能删不能改」。</td></tr>
+        <tr><td class="cell-name">在线用户</td><td><code>views/monitor/online</code>，可强制下线</td><td>只有个人侧 <code>/setting/sessions</code></td><td><span class="b b-p3">值得补</span> 应急排查的第一入口。</td></tr>
+        <tr><td class="cell-name">登录日志</td><td><code>monitor/logs/login</code></td><td>审计日志与访问统计里没有「登录成败/来源」独立视图</td><td><span class="b b-p3">值得补</span> 防爆破告警的取证依据。</td></tr>
+        <tr><td class="cell-name">操作 / 系统日志（含详情）</td><td><code>monitor/logs/operation</code>、<code>system</code> + <code>detail.vue</code></td><td><code>AuditLogsManager</code> 单页覆盖（关键词/目标/用户/日期 + CSV）</td><td><span class="b b-mine">我方更实用</span> 单页筛选优于三套日志。</td></tr>
+        <tr><td class="cell-name">账号设置</td><td>四页：资料 / 偏好 / 安全日志 / 账号管理</td><td><code>/setting</code> 下 20+ 页（外观、本地化、地区、通知、隐私、TOTP、会话、数据导出删除、存储…）</td><td><span class="b b-mine">我方全面领先</span> 这条反过来是优势。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>5.3 交互底座（「好用」的真正来源）</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th style="width:15%">交互件</th><th style="width:34%">对方实现</th><th style="width:26%">我方</th><th>影响</th></tr></thead>
+      <tbody>
+        <tr><td class="cell-name">全局搜索</td>
+          <td><code>layout/components/lay-search</code>：模糊匹配菜单与页面，带<b>搜索历史</b>（<code>menu-search-history</code>）与结果高亮，弹层式</td>
+          <td>无。侧边栏只能点，<code>layout.tsx</code> 全文无搜索框</td>
+          <td><span class="b b-theirs">最大差距</span> 37 项里找「安全问题」要滚 2 屏。</td></tr>
+        <tr><td class="cell-name">多标签页</td>
+          <td><code>layout/components/lay-tag</code>：页签保留，右键支持<b>刷新 / 关闭当前 / 关闭左侧 / 关闭右侧 / 关闭其他</b>，可全屏单页</td>
+          <td>无。每次点菜单整页跳转，上一页状态销毁</td>
+          <td><span class="b b-theirs">最大差距</span> 审核两个 tab 无法并存对比。</td></tr>
+        <tr><td class="cell-name">表格工具栏</td>
+          <td><code>RePureTableBar</code>：刷新、密度、<b>列显隐</b>、全屏、搜索区折叠；7 个列表页在用，且都带<b>批量选择</b></td>
+          <td><code>AdminList</code> 只有列定义 + 选择列 + 空态插槽（<code>AdminList.tsx:96-129</code>）</td>
+          <td><span class="b b-theirs">明显差距</span> 审计日志这种宽表无法隐藏无关列。</td></tr>
+        <tr><td class="cell-name">设置面板</td>
+          <td><code>lay-setting</code>：亮/暗/跟随系统、主题色、菜单布局（垂直 / 横向）、页面切换动画（<code>ReAnimateSelector</code>）</td>
+          <td><code>ThemeToggle</code>（亮/暗）+ <code>ThemesManager</code>（改的是<b>站点</b>外观）</td>
+          <td><span class="b b-theirs">中等差距</span> 后台个性化只有明暗两档。</td></tr>
+        <tr><td class="cell-name">图片裁剪</td>
+          <td><code>ReCropper</code> / <code>ReCropperPreview</code>，上传前裁切</td>
+          <td>上传后直接预览，无裁切</td>
+          <td><span class="b b-p3">小差距</span> 头像比例靠用户自己裁。</td></tr>
+        <tr><td class="cell-name">图形验证码</td>
+          <td><code>ReImageVerify</code>（登录页）</td>
+          <td>2FA 邮件码 + 防爆破计数，无图形码</td>
+          <td><span class="b b-both">我方更强</span> 2FA 强度高于图形码。</td></tr>
+        <tr><td class="cell-name">扫码 / 手机号登录</td>
+          <td><code>LoginQrCode</code>、手机号登录（demo 数据）</td>
+          <td>无，但有 OAuth 第三方 + SSO</td>
+          <td><span class="b b-na">不需要</span> demo 功能，接真后端才有意义。</td></tr>
+        <tr><td class="cell-name">装饰性组件</td>
+          <td><code>ReTypeit</code> 打字机、<code>ReFlicker</code> 闪烁、<code>ReCountTo</code> 数字滚动、<code>ReSegmented</code>、<code>ReQrcode</code></td>
+          <td>无（用 framer-motion 做页面级过渡）</td>
+          <td><span class="b b-na">低价值</span> 影响观感，不影响任务效率。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout">
+    <b>取舍结论：</b>5.3 里真正值得抄的只有四件——<b>全局搜索、页签/状态留存、表格工具栏、批量反馈</b>。其余（动态菜单、装饰组件、扫码登录）是模板展示性能力，抄进来只增加维护面。
+  </div>
+</section>
+<section id="ux">
+  <div class="sec-head"><span class="sec-num">06</span><h2 class="sec">人机交互性深评</h2></div>
+  <p class="lead">你说「我感觉我的后台不好用」。这一节把它拆成 14 条可验证的交互事实，按影响面分 P0–P3。每条写「现象 / 证据 / 用户实际付出 / 建议」，可以直接当工单用。</p>
+
+  <h3>P0 · 阻断级：找不到、看不到、不知道成没成</h3>
+
+  <div class="issue p0">
+    <div class="issue-top"><span class="b b-p0">P0-1</span><h4>没有全局搜索，37 个二级菜单只能靠肉眼扫</h4></div>
+    <dl>
+      <dt>现象</dt><dd>侧边栏只有「点开一级 → 再点子项」两段式导航；没有任何按名字查页面的入口，也没有键盘唤起。</dd>
+      <dt>证据</dt><dd><code>app/admin/(dashboard)/layout.tsx</code> 全文无搜索框、无 <code>Cmd/Ctrl+K</code> 监听；<code>firstLevelItems</code> 共 37 个二级项（<code>layout.tsx:156-246</code>）。对方有独立 <code>lay-search</code> + 搜索历史。</dd>
+      <dt>用户付出</dt><dd>找「安全问题」：展开「系统」→ 滚动 → 第 7 项；找「学籍认证」：展开「审核」→ 第 3 项。每次 3–8 秒，而且记不住路径的人会反复走弯路。</dd>
+      <dt>后果</dt><dd>「后台不好用」的第一大来源：不是操作难，是<b>入口不可检索</b>。</dd>
+    </dl>
+    <div class="adv"><b>建议：</b>顶栏加 <code>CommandMenu</code>（⌘/Ctrl+K），索引 <code>firstLevelItems</code> 翻译后的标题 + 路径，支持中文 / 拼音首字母 / 英文三路匹配，回车直达；附「最近访问 5 条」（localStorage）。纯前端，不动后端。</div>
+  </div>
+
+  <div class="issue p0">
+    <div class="issue-top"><span class="b b-p0">P0-2</span><h4>页面一跳转状态就没了，审核多 tab 无法并存</h4></div>
+    <dl>
+      <dt>现象</dt><dd>审核中心 5 个二级项共用一个路由，靠 <code>?tab=</code> 区分；从「报名审核」切到「Bug 反馈」再切回，筛选条件、已选行、滚动位置全部重置。</dd>
+      <dt>证据</dt><dd><code>layout.tsx:169-176</code> 五条 <code>/admin/review?tab=…</code>；跳转是 <code>next/link</code> 整页导航，无 keep-alive、无页签层；我方无 <code>lay-tag</code> 等价物。</dd>
+      <dt>用户付出</dt><dd>「先看报名、再对照 Bug、再回来」这类动作每次都要重设筛选 + 重新翻页。审 20 条报名中途切出去再回来，等于重来。</dd>
+      <dt>后果</dt><dd>批量处理的连续性被打断，这是<b>流程型后台</b>最致命的交互缺陷。</dd>
+    </dl>
+    <div class="adv"><b>建议：</b>别硬上 keep-alive（App Router 下成本高、易踩 hydration）。① 先把筛选条件写进 URL（<code>?tab=registrations&amp;status=pending&amp;q=张</code>），刷新 / 前进后退 / 分享都能还原；② 再做「最近访问的 6 个视图 + 各自 URL」悬浮条，一点回到原状态。效果等于轻量标签页，约 1 天。</div>
+  </div>
+
+  <div class="issue p0">
+    <div class="issue-top"><span class="b b-p0">P0-3</span><h4>列表加载没有骨架屏，弱网时是一块空白</h4></div>
+    <dl>
+      <dt>现象</dt><dd>进任何列表页都是标题 + 空表格或一句 Loading，数据到齐才「啪」地跳出几十行；分不清「在加载」还是「真的没数据」。</dd>
+      <dt>证据</dt><dd>全量扫描 <code>components/admin</code> 与 <code>app/admin</code>，<b>无任何 Skeleton / animate-pulse</b>；鉴权等待也只有一行 <code>Loading…</code>（<code>layout.tsx:422-428</code>）。</dd>
+      <dt>用户付出</dt><dd>弱网下会重复点菜单触发二次请求；空态与加载态混淆。</dd>
+    </dl>
+    <div class="adv"><b>建议：</b><code>AdminList</code> 增加 <code>loading</code> 入参：桌面渲染 6 行等高灰条（表头保留），移动端渲染 3 张卡片骨架；空态改成「插画 + 一句话 + 主操作按钮」，与加载态彻底分开。</div>
+  </div>
+
+  <div class="issue p0">
+    <div class="issue-top"><span class="b b-p0">P0-4</span><h4>全后台不弹提示，批量操作成没成看不出来</h4></div>
+    <dl>
+      <dt>现象</dt><dd>保存类操作只在页头闪一个「已保存」对勾；批量接纳 20 条报名、部分失败时，没有全局提示，也没有失败清单。</dd>
+      <dt>证据</dt><dd>这是刻意的设计：<code>SavedIndicator.tsx</code> 注释「保存成功仅在页头短暂显示，不弹 Toast」；<code>components/ui</code> 下无 toast 组件；全库 <code>toast</code> 只出现在注释里。</dd>
+      <dt>用户付出</dt><dd>批量操作后要自己数行数、翻状态列，才能确认「刚才那 20 条到底成没成」；导出、重置这类跨页动作没有任何回执。</dd>
+      <dt>后果</dt><dd>高风险批量动作缺少<b>结果可见性</b>，审计视角下是真实隐患。</dd>
+    </dl>
+    <div class="adv"><b>建议：</b>保留「安静保存」的调性，只为<b>批量 / 异步 / 失败</b>三类加一条 56px 顶部胶囊提示（3.5s 自动消失、可手动关闭），失败时给「查看失败明细」抽屉。单条保存继续用 SavedIndicator，不要退回满屏 toast。</div>
+  </div>
+
+  <h3>P1 · 高频摩擦：每次用都要多点几下</h3>
+
+  <div class="issue p1">
+    <div class="issue-top"><span class="b b-p1">P1-1</span><h4>侧边栏一次只展开一组，9 项的系统组必须滚动</h4></div>
+    <dl>
+      <dt>现象</dt><dd>点开「审核」再点「系统」，「审核」立刻收起；没有「全部展开/收起」，也没有「最近使用」。折叠成窄栏后只剩图标，靠悬浮 popover 认路。</dd>
+      <dt>证据</dt><dd><code>expandedFirst</code> 是单个 <code>string | null</code>（<code>layout.tsx:739、927-929</code>）；系统组 9 项、审核组 8 项。</dd>
+      <dt>用户付出</dt><dd>1366×768 下展开系统组要滚动才能点到「审计日志」；对照两个模块时来回展开。</dd>
+    </dl>
+    <div class="adv"><b>建议：</b>① 允许多组同时展开（<code>Set&lt;string&gt;</code> 替代单值）；② 一级项 hover 时右侧出现「展开该组全部」箭头；③ 记住上次展开组合，刷新还原。</div>
+  </div>
+
+  <div class="issue p1">
+    <div class="issue-top"><span class="b b-p1">P1-2</span><h4>待办铃铛只统计 3 类，另 5 类工单不在里面</h4></div>
+    <dl>
+      <dt>现象</dt><dd>铃铛数字 = 待审报名 + 未关 Bug + 待处理重置；举报、账号找回、实名、学籍、邮箱换绑都不计入。</dd>
+      <dt>证据</dt><dd><code>PendingBadge</code> 只取 <code>fetchOverview()</code> 的 <code>registrations_pending + bugs_open + resets_pending</code>（<code>layout.tsx:564-585</code>）。</dd>
+      <dt>用户付出</dt><dd>铃铛显示 0 时仍可能有 5 条举报在等，管理员误判「今天没事」。</dd>
+    </dl>
+    <div class="adv"><b>建议：</b>铃铛改成「待办总览」下拉，分组列出 8 类工单各自待处理数，点击直达对应 tab；总数保留 <code>99+</code> 截断。</div>
+  </div>
+
+  <div class="issue p1">
+    <div class="issue-top"><span class="b b-p1">P1-3</span><h4>面包屑和页面大标题说同一件事，占掉 40px 高</h4></div>
+    <dl>
+      <dt>现象</dt><dd>顶部一条「管理后台 / 审核 / 报名审核」，紧接着页面里又是「报名审核 + 说明」，小屏上两行几乎占满首屏。</dd>
+      <dt>证据</dt><dd><code>AdminBreadcrumb</code> 固定 <code>h-10</code>（<code>layout.tsx:1117-1121</code>），页面内 <code>AdminPageHeader</code> 同时渲染 H1 + description。</dd>
+      <dt>用户付出</dt><dd>纵向空间浪费；且面包屑反查依赖 query 精确匹配，裸路径会回退「该路径第一个可见子项」，偶尔出现「我在 Bug 页、面包屑写报名审核」的错位。</dd>
+    </dl>
+    <div class="adv"><b>建议：</b>面包屑只留「一级 / 二级」两段并并入页面头部行（右对齐、12px），释放 40px；反查改为「优先按 <code>?tab=</code>，其次直接用当前激活二级项的 key」，删掉路径前缀猜测逻辑。</div>
+  </div>
+
+  <div class="issue p1">
+    <div class="issue-top"><span class="b b-p1">P1-4</span><h4>移动端抽屉是「展开模式长列表」，也没有搜索</h4></div>
+    <dl>
+      <dt>现象</dt><dd>手机上点汉堡，抽屉里是完整展开版侧边栏（<code>w-72</code>），37 项一路往下滑。</dd>
+      <dt>证据</dt><dd>移动抽屉 <code>collapsed={false}</code> 写死（<code>layout.tsx:538</code>），复用同一套 <code>SidebarContent</code>。</dd>
+      <dt>用户付出</dt><dd>单手要滑 3–4 屏才能到「系统」组。</dd>
+    </dl>
+    <div class="adv"><b>建议：</b>抽屉顶部加 40px 搜索框（复用 P0-1 索引），「概览 + 最近访问」置顶，其余组默认折叠成手风琴。</div>
+  </div>
+
+  <h3>P2 · 效率欠账：不致命，但每次都想「要是能…就好了」</h3>
+
+  <div class="issue p2">
+    <div class="issue-top"><span class="b b-p2">P2-1</span><h4>表格缺列设置 / 密度 / 表头固定 / 排序</h4></div>
+    <dl>
+      <dt>现象</dt><dd>宽表（审计日志、成员、媒体）列全部写死，无法隐藏无关列；表头不吸顶，滚动到第 40 行就忘了哪列是什么；表头点击无排序。</dd>
+      <dt>证据</dt><dd><code>AdminList.tsx</code> 的 <code>columns</code> 只有 <code>key/header/render</code>，无 <code>hidden</code>、无 <code>sortable</code>、<code>thead</code> 无 <code>sticky</code>（<code>:156-176</code>）。</dd>
+      <dt>用户付出</dt><dd>横向滚动 + 记忆列名，长表操作明显变慢。</dd>
+    </dl>
+    <div class="adv"><b>建议：</b><code>AdminList</code> 增加 <code>columnPrefs</code>（显隐 + 顺序，存 localStorage）、<code>density</code>（紧凑/标准两档）、<code>stickyHead</code> 开关；排序用轻量客户端排序（数据量 &lt; 500 行时足够）。</div>
+  </div>
+
+  <div class="issue p2">
+    <div class="issue-top"><span class="b b-p2">P2-2</span><h4>筛选条件不进 URL，刷新就丢、也不能分享给同事</h4></div>
+    <dl>
+      <dt>现象</dt><dd>列表页的搜索词、状态筛选、页码存在组件 state 里；刷新回到默认，想发给同事「你按这个筛选看」只能口头描述。</dd>
+      <dt>证据</dt><dd>除审核中心使用 <code>?tab=</code> 外，其余列表页筛选均为组件内 state；<code>AdminList</code> 本身不感知 query。</dd>
+      <dt>用户付出</dt><dd>重复设置 + 无法协作定位。</dd>
+    </dl>
+    <div class="adv"><b>建议：</b>统一封装 <code>useListQuery()</code>（读写 <code>q/page/status/sort</code>），所有列表页接入；这是 P0-2 的前置工作，两件事一起做省一半工。</div>
+  </div>
+
+  <div class="issue p2">
+    <div class="issue-top"><span class="b b-p2">P2-3</span><h4>权限只有 view / manage 两档，做不出「能删不能改」</h4></div>
+    <dl>
+      <dt>现象</dt><dd>给编辑开「文章」权限后，发布、删除、改别人文章是一起给的；只能靠角色粗分，无法按动作授权。</dd>
+      <dt>证据</dt><dd><code>lib/permissions.ts:54</code> <code>PermissionAction = "view" | "manage"</code>；<code>PermissionMatrixDialog</code> 也只画两列。</dd>
+      <dt>用户付出</dt><dd>要么给多、要么给少，最后倾向「少给」→ 编辑来找管理员代操作，反而更慢。</dd>
+    </dl>
+    <div class="adv"><b>建议：</b>把动作扩成 <code>view / create / update / delete / publish</code>，矩阵改多列复选框；后端已有按模块的校验点，先做前端矩阵 + 后端 mapping，避免一次性重构鉴权。</div>
+  </div>
+
+  <div class="issue p2">
+    <div class="issue-top"><span class="b b-p2">P2-4</span><h4>没有「在线会话 / 登录日志」的集中入口</h4></div>
+    <dl>
+      <dt>现象</dt><dd>要踢人、要看谁在登录、要查「昨晚 3 点那批失败登录」，只能去审计日志里翻，或让用户自己去 <code>/setting/sessions</code>。</dd>
+      <dt>证据</dt><dd>后台无在线会话页；<code>AuditLogsManager</code> 面向操作审计，登录事件未单列；对方有 <code>monitor/online</code> 与 <code>logs/login</code>。</dd>
+    </dl>
+    <div class="adv"><b>建议：</b>新增「系统 → 会话与登录」一页，两段：当前在线会话（可按用户/设备/时间排序、强制下线）+ 登录记录（成败、IP、UA、失败原因）。数据层复用现有会话表与审计表。</div>
+  </div>
+
+  <h3>P3 · 体验毛刺</h3>
+  <ul class="clean">
+    <li><b>空态文案单薄。</b>列表为空时多是一句「暂无数据」，没有说明「为什么空」和「下一步做什么」。证据：<code>AdminList.tsx:130-132</code> 只在传了 <code>empty</code> 时替换，默认无插画。</li>
+    <li><b>无图片裁切。</b>头像 / 封面在上传后直接预览，比例靠用户自己裁；对方有 <code>ReCropper</code>。<span class="b b-p3">建议</span> 头像与活动封面两个场景优先接入。</li>
+    <li><b>深色模式只覆盖明暗两档。</b>无「跟随系统」与主题色；<code>ThemesManager</code> 改的是前台站点外观，不是后台自身。<span class="b b-p3">建议</span> 后台设置里加「跟随系统」一项即可，主题色不必做。</li>
+    <li><b>折叠态窄栏靠 popover 认路。</b>图标语义弱（<code>KeyRound</code> 同时用于「角色」和「密码重置」），折叠后容易点错。<span class="b b-p3">建议</span> 折叠态 hover 直接在图标下方显示 12px 文字标签。</li>
+  </ul>
+
+  <h3>已经做得好的地方（不要为了改而改）</h3>
+  <div class="grid-2">
+    <div class="card">
+      <h4>移动端：双端一套数据</h4>
+      <p><code>AdminList</code> 在 ≥768px 渲染原生表格、&lt;768px 渲染 <code>AdminListCard</code>，搜索/筛选/多选/分页共用同一批回调，<b>功能不丢</strong>；页面头部按钮在移动端等分铺满、点击区 ≥44px（<code>AdminPageHeader</code> 注释与类名）。这一条比 Element Plus 强一个版本。</p>
+    </div>
+    <div class="card">
+      <h4>门禁与置灰：配置驱动，不写死</h4>
+      <p>邮件推送入口跟随后端 <code>mail_system_ready</code>，未就绪时置灰但仍可点击 + tooltip 说明（<code>layout.tsx:832、858-859</code>）。这类「可解释的禁用」比直接隐藏友好得多。</p>
+    </div>
+    <div class="card">
+      <h4>导出能力：三格式 + 隐私开关</h4>
+      <p><code>MembersManager</code> 支持 CSV / Excel / vCard，导出前可剔除手机号与微信；<code>AuditLogsManager</code>、<code>ActivityDetail</code> 的导出都<b>携带当前筛选条件</b>，不是全量裸导。</p>
+    </div>
+    <div class="card">
+      <h4>异常态可控</h4>
+      <p>五级路由守卫 + <code>gdueca:session-expired</code> 全局事件统一清缓存回登录（<code>layout.tsx:370-378</code>），避免「401 后残留身份导致重定向死循环」。这是很多后台踩过的坑。</p>
+    </div>
+  </div>
+</section>
+
+<section id="matrix">
+  <div class="sec-head"><span class="sec-num">07</span><h2 class="sec">交互能力逐项对照</h2></div>
+  <p class="lead">把「一个管理员一天里会遇到的 12 个动作」逐条对照，比看功能列表更能判断好不好用。✅ 有且好用　◐ 有但别扭　✗ 没有</p>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th style="width:22%">动作</th><th style="width:31%">我方（GDUE-CA）</th><th style="width:31%">对方（Kirameku）</th><th>判定</th></tr></thead>
+      <tbody>
+        <tr><td class="cell-name">找某个页面</td><td>✗ 展开一级再点二级，或折叠后 hover popover</td><td>✅ ⌘K 全局搜索 + 历史 + 高亮</td><td><span class="b b-theirs">对方胜</span></td></tr>
+        <tr><td class="cell-name">在两个页面间来回</td><td>✗ 整页跳转，状态全丢</td><td>✅ 标签页保留，右键关闭/刷新</td><td><span class="b b-theirs">对方胜</span></td></tr>
+        <tr><td class="cell-name">批量处理 20 条</td><td>◐ 有全选与批量按钮，但结果无全局回执</td><td>◐ 有 selection 与批量，逐条 message 提示</td><td><span class="b b-both">都不完美</span></td></tr>
+        <tr><td class="cell-name">导出当前筛选结果</td><td>✅ CSV / XLSX / vCard，带筛选与隐私开关</td><td>✗ 无导出</td><td><span class="b b-mine">我方胜</span></td></tr>
+        <tr><td class="cell-name">宽表里只看关心的列</td><td>✗ 列写死</td><td>✅ 列显隐 + 密度 + 全屏</td><td><span class="b b-theirs">对方胜</span></td></tr>
+        <tr><td class="cell-name">手机上看列表并操作</td><td>✅ 卡片化、44px 热区、操作按钮置底</td><td>✗ 表格横向溢出</td><td><span class="b b-mine">我方胜</span></td></tr>
+        <tr><td class="cell-name">切换语言</td><td>✅ 顶栏地球按钮，13 语言共用同一弹层</td><td>◐ 顶栏 i18n 下拉，仅中/英</td><td><span class="b b-mine">我方胜</span></td></tr>
+        <tr><td class="cell-name">切暗色</td><td>◐ 亮/暗切换（无跟随系统）</td><td>✅ 亮/暗/跟随系统 + 主题色 + 布局</td><td><span class="b b-theirs">对方胜</span></td></tr>
+        <tr><td class="cell-name">看见「有多少事等我」</td><td>◐ 铃铛只有 3 类工单</td><td>◐ 通知中心是模板公告，不接业务</td><td><span class="b b-both">都不完整</span></td></tr>
+        <tr><td class="cell-name">上传图片后调整比例</td><td>✗ 无裁切</td><td>✅ 上传前裁切预览</td><td><span class="b b-theirs">对方胜</span></td></tr>
+        <tr><td class="cell-name">误删后恢复</td><td>✅ 回收站（软删除）</td><td>✗ 直接删除</td><td><span class="b b-mine">我方胜</span></td></tr>
+        <tr><td class="cell-name">出事时知道自己是应急账号</td><td>✅ 红横幅 + BG 标签 + 强制向导</td><td>✗ 无此概念</td><td><span class="b b-mine">我方胜</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p style="margin-top:14px">计分：我方 6 胜 / 4 负 / 2 平，对方 5 胜 / 6 负 / 2 平——<b>能力项我方更多，但输的 4 项全落在「高频动作」上</b>，这正是体感偏差的根源：低频功能再多也换不来「顺手」。</p>
+</section>
+
+<section id="roadmap">
+  <div class="sec-head"><span class="sec-num">08</span><h2 class="sec">改造路线图</h2></div>
+  <p class="lead">按「体感收益 / 工作量」排序。P0 只做四件，不要在 P0 阶段碰权限模型和标签页架构。</p>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th style="width:9%">级别</th><th style="width:25%">动作</th><th style="width:34%">落点</th><th style="width:10%">工作量</th><th>收益</th></tr></thead>
+      <tbody>
+        <tr><td class="cell-name"><span class="b b-p0">P0</span></td>
+          <td class="cell-name">全局命令面板 ⌘K</td>
+          <td>新建 <code>components/admin/shared/CommandMenu.tsx</code>；<code>layout.tsx</code> 顶栏挂监听；索引复用 <code>firstLevelItems</code> + 最近访问</td><td class="tight">0.5–1 天</td><td>导航效率 40→75</td></tr>
+        <tr><td class="cell-name"><span class="b b-p0">P0</span></td>
+          <td class="cell-name">筛选条件 URL 化 + 最近访问条</td>
+          <td><code>lib/useListQuery.ts</code> 统一封装；审核 5 个 tab、博客、成员、用户、审计日志先接</td><td class="tight">1 天</td><td>解决「切走就重来」</td></tr>
+        <tr><td class="cell-name"><span class="b b-p0">P0</span></td>
+          <td class="cell-name">列表骨架屏 + 空态升级</td>
+          <td><code>AdminList</code> 加 <code>loading</code>；新增 <code>Skeleton</code> 与 <code>EmptyState</code> 两个基础件</td><td class="tight">0.5 天</td><td>弱网体感、状态可辨</td></tr>
+        <tr><td class="cell-name"><span class="b b-p0">P0</span></td>
+          <td class="cell-name">批量结果胶囊提示 + 失败明细</td>
+          <td>新建 <code>components/ui/notice.tsx</code>（自研，不引第三方）；批量审批/删除/导出接入</td><td class="tight">1 天</td><td>高风险动作可信</td></tr>
+
+        <tr><td class="cell-name"><span class="b b-p1">P1</span></td>
+          <td class="cell-name">侧边栏多组展开 + 最近使用 + 折叠态文字标签</td>
+          <td><code>layout.tsx</code> 的 <code>expandedFirst</code> 改 <code>Set</code>；<code>localStorage</code> 记忆组合</td><td class="tight">0.5 天</td><td>找路成本再降一档</td></tr>
+        <tr><td class="cell-name"><span class="b b-p1">P1</span></td>
+          <td class="cell-name">待办铃铛扩到 8 类</td>
+          <td><code>PendingBadge</code> 改下拉总览；后端 <code>overview</code> 补 4 个字段（举报/找回/实名/学籍）</td><td class="tight">1 天</td><td>不漏工单</td></tr>
+        <tr><td class="cell-name"><span class="b b-p1">P1</span></td>
+          <td class="cell-name">面包屑并入页头</td>
+          <td><code>AdminBreadcrumb</code> 两段式 + 反查去掉路径猜测；释放 40px</td><td class="tight">0.5 天</td><td>首屏空间、错位修正</td></tr>
+
+        <tr><td class="cell-name"><span class="b b-p2">P2</span></td>
+          <td class="cell-name">表格列设置 / 密度 / 表头吸顶 / 排序</td>
+          <td><code>AdminList</code> 扩展 <code>columnPrefs</code>、<code>density</code>、<code>stickyHead</code>、<code>sortable</code></td><td class="tight">2–3 天</td><td>宽表可用性 68→85</td></tr>
+        <tr><td class="cell-name"><span class="b b-p2">P2</span></td>
+          <td class="cell-name">页面级危险操作确认升级</td>
+          <td>删除/重置/封禁类弹窗加「输入对象名确认」；统一 <code>DangerConfirm</code></td><td class="tight">1 天</td><td>误操作率下降</td></tr>
+
+        <tr><td class="cell-name"><span class="b b-p3">P3</span></td>
+          <td class="cell-name">权限动作细化（view/create/update/delete/publish）</td>
+          <td><code>lib/permissions.ts</code> + <code>PermissionMatrixDialog</code> + 后端映射</td><td class="tight">3–5 天</td><td>可「能删不能改」</td></tr>
+        <tr><td class="cell-name"><span class="b b-p3">P3</span></td>
+          <td class="cell-name">在线会话 + 登录记录页</td>
+          <td>新增 <code>app/admin/(dashboard)/sessions/page.tsx</code>，复用会话表 + 审计表</td><td class="tight">2–3 天</td><td>应急排查闭环</td></tr>
+        <tr><td class="cell-name"><span class="b b-p3">P3</span></td>
+          <td class="cell-name">图片裁切（头像 / 活动封面）</td>
+          <td>引 <code>react-easy-crop</code> 或自研；接 <code>MediaManager</code> 上传流程</td><td class="tight">1–2 天</td><td>视觉一致性</td></tr>
+
+        <tr><td class="cell-name"><span class="b b-p4">P4</span></td>
+          <td class="cell-name">成员按学院/年级分组树</td>
+          <td>成员页左树右表；分组数据来自学院数据 + 学籍认证</td><td class="tight">2–3 天</td><td>成员过百后才需要</td></tr>
+        <tr><td class="cell-name"><span class="b b-p4">P4</span></td>
+          <td class="cell-name">相册 / 留言板（若前台要用）</td>
+          <td>新建独立模块，而非塞进 <code>MediaManager</code></td><td class="tight">各 2–3 天</td><td>先有前台需求再立项</td></tr>
+        <tr><td class="cell-name"><span class="b b-na">不做</span></td>
+          <td class="cell-name">动态菜单管理 / 真·多标签页 / 装饰组件 / 扫码登录</td>
+          <td>—</td><td class="tight">—</td><td>维护成本高于收益，见 05.3 取舍结论</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout">
+    <b>如果只做一件事：</b>做 <b>⌘K 命令面板</b>。它是唯一一个「半天工时、立刻改变日常体感」的改动，且不触碰任何现有架构。
+    <b>如果做第二件事：</b>把筛选写进 URL。这两件完成后，再评估要不要上表格工具栏。
+  </div>
+</section>
+
+<section id="appendix">
+  <div class="sec-head"><span class="sec-num">09</span><h2 class="sec">附录与证据索引</h2></div>
+
+  <h3>A. 我方后台 49 个内容页（按菜单组）</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th style="width:14%">组</th><th>页面路由（<code>frontend/app/admin/(dashboard)/</code>）</th></tr></thead>
+      <tbody>
+        <tr><td class="cell-name">概览</td><td><code>dashboard</code>；组根 <code>page.tsx</code>（进入后台的默认入口）</td></tr>
+        <tr><td class="cell-name">审核</td><td><code>review</code>（5 tab）、<code>club-apply</code>、<code>school-verify</code>、<code>realname-review</code>、<code>audit/report</code></td></tr>
+        <tr><td class="cell-name">内容</td><td><code>blog</code>、<code>blog/new</code>、<code>blog/[id]/edit</code>、<code>blog/comments</code>、<code>blog/tags</code>、<code>memo</code>、<code>projects</code>、<code>projects/new</code>、<code>projects/[id]/edit</code>、<code>media</code>、<code>recycle</code></td></tr>
+        <tr><td class="cell-name">站点</td><td><code>content/hero</code>、<code>content/club-intro</code>、<code>site-content</code>、<code>sys-data</code>、<code>friends</code></td></tr>
+        <tr><td class="cell-name">运营</td><td><code>announcements</code>、<code>announcements/home</code>、<code>activities</code>、<code>activities/[id]/detail</code>、<code>activity-categories</code>、<code>recruitment</code>、<code>mailpush</code></td></tr>
+        <tr><td class="cell-name">成员</td><td><code>members</code>、<code>users</code>、<code>users/[id]</code>、<code>roles</code>、<code>email-change-requests</code></td></tr>
+        <tr><td class="cell-name">系统</td><td><code>settings</code>、<code>themes</code>、<code>oauth</code>、<code>sso</code>、<code>security/bans</code>、<code>security/access-control</code>、<code>security/ip-blacklist</code>、<code>security/ip-whitelist</code>、<code>security-questions</code>、<code>system-reset</code>、<code>audit-logs</code>、<code>stats/visits</code>、<code>stats/activities</code>、<code>stats/recruitment</code></td></tr>
+        <tr><td class="cell-name">独立守卫页</td><td><code>admin/setup</code>、<code>admin/realname</code>、<code>admin/change-password</code>、<code>admin/complete-profile</code>、<code>admin/forgot-password</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>B. 对方 18 个路由模块 → 页面</h3>
+  <p style="font-size:13.5px; color:var(--muted)">album、bookmark、category、chatter、comment、dashboard、editor、error、friend-link、home、markdown、message、post、project、remaining、site-config、tag、visitor。
+  <code>remaining.ts</code> 内聚了登录、账号设置、系统（用户/角色/菜单/部门）、监控（在线/登录日志/操作日志/系统日志）、权限（页面/按钮）等二级路由。</p>
+
+  <h3>C. 关键证据文件</h3>
+  <dl class="kv" style="font-size:13px">
+    <dt>我方菜单与布局</dt><dd><code>frontend/app/admin/(dashboard)/layout.tsx</code>（<code>firstLevelItems:156</code>、<code>PendingBadge:564</code>、<code>AdminBreadcrumb:1005</code>）</dd>
+    <dt>我方列表基建</dt><dd><code>frontend/components/admin/shared/AdminList.tsx</code>、<code>AdminListCard.tsx</code>、<code>AdminPageHeader.tsx</code></dd>
+    <dt>我方权限模型</dt><dd><code>frontend/lib/permissions.ts:53-60</code>（模块 × view/manage）</dd>
+    <dt>我方反馈策略</dt><dd><code>frontend/components/setting/SavedIndicator.tsx</code> 注释「不弹 Toast」</dd>
+    <dt>我方编辑器</dt><dd><code>frontend/components/admin/blog/BlogEditor.tsx:6-7</code>（Markdown + 四态）</dd>
+    <dt>对方搜索 / 页签</dt><dd><code>legacy/Kirameku/.../src/layout/components/lay-search/</code>、<code>lay-tag/index.vue</code></dd>
+    <dt>对方表格工具栏</dt><dd><code>src/components/RePureTableBar</code>（7 个 view 引用）</dd>
+    <dt>对方设置面板</dt><dd><code>src/layout/components/lay-setting/index.vue</code></dd>
+  </dl>
+
+  <div class="callout warn">
+    <b>本报告的三条边界：</b>
+    ① 对方是模板仓库，业务页面多为 demo，功能项只按「有独立页面/组件」计，不按数据真伪计；
+    ② 我方部分交互细节（如各页空态文案、表单校验时机）未逐页精读，凡涉及处已标「建议核实」或只做结构性判断；
+    ③ 报告只覆盖前端后台，未审计 <code>backend/app/api</code> 的接口层，权限的「后端强制」假设来自代码注释与既有约定。
+  </div>
+</section>
+
+<footer>
+  <p>后台管理对比报告 · GDUE-CA 官网 × Kirameku（pure-admin）· 2026-11-29 生成</p>
+  <p>盘点范围：<code>frontend/app/admin</code>（54 page.tsx）、<code>frontend/components/admin</code>（54 tsx）、<code>legacy/Kirameku/Kirameku-backend/admin/src</code>（57 vue / 18 router modules）。</p>
+  <p>评分口径：十维等权，主观权重已在本报告 02 节公开，可自行改权重复算。</p>
+</footer>
+</div>
+</body>
+</html>

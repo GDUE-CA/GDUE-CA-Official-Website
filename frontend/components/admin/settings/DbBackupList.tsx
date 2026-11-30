@@ -57,8 +57,10 @@ export function DbBackupList({ refreshTick = 0 }: { refreshTick?: number }) {
 
       {!error && (
         <AdminList<DbExportFile>
+          settingsId="admin.settings.db-exports"
           rows={items}
           rowKey={(f) => f.filename}
+          loading={loading}
           tableClassName="w-full table-fixed text-sm"
           tableHeadClassName="border-b border-border bg-muted/30"
           headerCellBaseClassName="px-3 py-2"
@@ -66,16 +68,9 @@ export function DbBackupList({ refreshTick = 0 }: { refreshTick?: number }) {
           mobileContainerClassName="space-y-3"
           mobileTitle={(f) => f.filename}
           empty={
-            loading ? (
-              <p className="py-6 text-center text-xs text-muted-foreground">
-                <Loader2 className="mr-1 inline h-3 w-3 animate-spin" />
-                {t("common.loading")}
-              </p>
-            ) : (
-              <p className="py-6 text-center text-xs text-muted-foreground">
-                {t("admin.settings.dbBackupEmpty")}
-              </p>
-            )
+            <p className="py-6 text-center text-xs text-muted-foreground">
+              {t("admin.settings.dbBackupEmpty")}
+            </p>
           }
           columns={[
             {

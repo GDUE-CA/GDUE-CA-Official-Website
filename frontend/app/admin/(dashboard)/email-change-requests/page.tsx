@@ -7,7 +7,7 @@
  * - 同意：仅打一次性豁免标记（绝不直接替用户改邮箱），最终换绑由用户本人在设置页确认提交
  * - 驳回：理由必填非空；用户端展示理由并解除自助禁用
  */
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Check from "@/assets/icons/action/check.svg";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
 import Mail from "@/assets/icons/status/mail.svg";
@@ -25,6 +25,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AdminListCard } from "@/components/admin/shared/AdminListCard";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   approveEmailChangeRequest,
   listEmailChangeRequests,
@@ -45,11 +47,22 @@ function statusTone(s: EmailChangeStatus) {
 }
 
 export default function EmailChangeRequestsPage() {
+  // 页面使用 useSearchParams（筛选 URL 化），包一层 Suspense 边界以满足静态渲染要求
+  return (
+    <Suspense fallback={null}>
+      <EmailChangeRequestsPageInner />
+    </Suspense>
+  );
+}
+
+function EmailChangeRequestsPageInner() {
   const { t } = useI18n();
   const { ready, can } = useEffectivePermissions();
   const [items, setItems] = useState<EmailChangeRequestRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"pending" | "all">("pending");
+  // P0-2：?filter=all 才看全部，缺省即 pending
+  const query = useListQuery(["filter"] as const, { filter: "pending" });
+  const filter: "pending" | "all" = query.values.filter === "all" ? "all" : "pending";
   const [busyId, setBusyId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -126,7 +139,7 @@ export default function EmailChangeRequestsPage() {
         <select
           className="h-9 rounded-md border border-input bg-background px-3 text-sm"
           value={filter}
-          onChange={(e) => setFilter(e.target.value as "pending" | "all")}
+          onChange={(e) => query.setValue("filter", e.target.value)}
         >
           <option value="pending">{t("admin.emailChange.filterPending")}</option>
           <option value="all">{t("admin.emailChange.filterAll")}</option>
@@ -138,9 +151,19 @@ export default function EmailChangeRequestsPage() {
       )}
 
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
+        <Card>
+          <CardContent className="space-y-3 p-4" aria-hidden="true">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3">
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-3.5 w-44" />
+                  <Skeleton className="h-3 w-28" />
+                </div>
+                <Skeleton className="h-8 w-20 shrink-0" />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       ) : items.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">

@@ -5,6 +5,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
 import Check from "@/assets/icons/action/check.svg";
 import X from "@/assets/icons/action/x.svg";
@@ -16,6 +17,8 @@ import SquareCheck from "@/assets/icons/action/square-check.svg";
 import { useI18n } from "@/i18n/provider";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { notify } from "@/components/ui/notice";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   listPasswordResets,
@@ -25,6 +28,7 @@ import {
 import { AdminListCard } from "../shared/AdminListCard";
 import { StatusBadge } from "./StatusBadge";
 import { BatchBar } from "./BatchBar";
+import { ConfirmDialog } from "@/components/admin/shared/ConfirmDialog";
 import { useBatchSelection } from "./useBatchSelection";
 import { FormattedUserActionTime } from "@/components/shared/FormattedUserActionTime";
 import type { PasswordResetItem } from "@/types/api";
@@ -33,7 +37,10 @@ export function PasswordResetsTab() {
   const { t } = useI18n();
   const [items, setItems] = useState<PasswordResetItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"pending" | "all">("pending");
+  // P0-2：?filter=all 才显示全部，缺省即 pending，链接依然干净
+  const query = useListQuery(["filter"] as const, { filter: "pending" });
+  const filter: "pending" | "all" = query.values.filter === "all" ? "all" : "pending";
+  const setFilter = (v: "pending" | "all") => query.setValue("filter", v);
   const [handlingId, setHandlingId] = useState<number | null>(null);
   const [notes, setNotes] = useState<Record<number, string>>({});
   // 仅 pending 项可选（已处理的申请不可再改）
@@ -74,16 +81,29 @@ export function PasswordResetsTab() {
     }
   }
 
+  /** 批量处理：先弹组件化确认，再执行（替代原生 confirm） */
+  const [pendingBatch, setPendingBatch] = useState<"handled" | "rejected" | null>(null);
+
   async function batchAction(status: "handled" | "rejected") {
+    setPendingBatch(null);
     if (selected.size === 0) return;
-    if (!confirm(t(`admin.passwordResets.batchConfirm.${status}`).replace("{count}", String(selected.size)))) return;
+    const count = selected.size;
     setBatchLoading(true);
     try {
       await batchHandlePasswordResets([...selected], status);
+      notify({
+        kind: "success",
+        message: t("admin.notice.batchDone").replace("{count}", String(count)),
+      });
       setSelected(new Set());
       await load();
-    } catch {
-      // 忽略
+    } catch (e) {
+      notify({
+        kind: "error",
+        message: t("admin.notice.failed"),
+        description: e instanceof Error ? e.message : undefined,
+        timeout: 6000,
+      });
     } finally {
       setBatchLoading(false);
     }
@@ -122,9 +142,17 @@ export function PasswordResetsTab() {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
+        <Card>
+          <CardContent className="space-y-3 p-4" aria-hidden="true">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="space-y-2 rounded-lg border border-border p-3">
+                <Skeleton className="h-3.5 w-1/3" />
+                <Skeleton className="h-3 w-2/3" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       ) : items.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
@@ -245,18 +273,43 @@ export function PasswordResetsTab() {
               label: t("admin.passwordResets.batchHandled"),
               icon: CheckCheck,
               variant: "default",
-              onClick: () => batchAction("handled"),
+              onClick: () => setPendingBatch("handled"),
             },
             {
               key: "rejected",
               label: t("admin.passwordResets.batchRejected"),
               icon: XCircle,
               variant: "destructive",
-              onClick: () => batchAction("rejected"),
+              onClick: () => setPendingBatch("rejected"),
             },
           ]}
         />
       )}
+
+      <ConfirmDialog
+        open={pendingBatch !== null}
+        onOpenChange={(o) => {
+          if (!o) setPendingBatch(null);
+        }}
+        title={
+          pendingBatch
+            ? t(`admin.passwordResets.batchConfirm.${pendingBatch}`).replace(
+                "{count}",
+                String(selected.size)
+              )
+            : ""
+        }
+        tone={pendingBatch === "rejected" ? "danger" : "default"}
+        confirmLabel={
+          pendingBatch === "rejected"
+            ? t("admin.passwordResets.batchRejected")
+            : t("admin.passwordResets.batchHandled")
+        }
+        onConfirm={() => {
+          if (pendingBatch) void batchAction(pendingBatch);
+        }}
+        busy={batchLoading}
+      />
     </div>
   );
 }

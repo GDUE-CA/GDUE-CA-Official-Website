@@ -144,7 +144,7 @@ async def admin_update_friend(
 async def admin_delete_friend(
     link_id: int,
     request: Request,
-    user: dict = Depends(require_permission("content", "manage")),
+    user: dict = Depends(require_permission("content", "delete")),
     db = Depends(get_db, scope="function"),
 ):
     row = await _get_or_404(db, link_id)

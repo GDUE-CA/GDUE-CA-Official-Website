@@ -356,7 +356,7 @@ async def admin_update_post(
 async def admin_delete_post(
     post_id: int,
     request: Request,
-    user: dict = Depends(require_permission("blog", "manage")),
+    user: dict = Depends(require_permission("blog", "delete")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     p = await db.get(BlogPost, post_id)
@@ -442,7 +442,7 @@ async def admin_update_tag(
 async def admin_delete_tag(
     tag_id: int,
     request: Request,
-    user: dict = Depends(require_permission("blog_tags", "manage")),
+    user: dict = Depends(require_permission("blog_tags", "delete")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     t = await db.get(BlogTag, tag_id)

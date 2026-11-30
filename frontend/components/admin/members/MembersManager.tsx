@@ -20,6 +20,7 @@ import UsersRound from "@/assets/icons/user/users-round.svg";
 import Download from "@/assets/icons/action/download.svg";
 import Upload from "@/assets/icons/action/upload.svg";
 import { useI18n } from "@/i18n/provider";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,6 +33,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/admin/review/StatusBadge";
+import { notify } from "@/components/ui/notice";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
 import { FormattedUserActionTime } from "@/components/shared/FormattedUserActionTime";
 import {
   adminListMembersGrouped,
@@ -66,15 +69,23 @@ export function MembersManager() {
   const [truncated, setTruncated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // 搜索（300ms 防抖）+ 届别/归档/职务筛选
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  // P0-2：全部筛选写进 URL（?q=&term=&archived=&role_title=），刷新/分享都能还原
+  const listQuery = useListQuery(["q", "term", "archived", "role_title"] as const);
+  const query = listQuery.values.q;
+  const termFilter = listQuery.values.term as "" | MemberTerm;
+  const archivedFilter = listQuery.values.archived as "" | "active" | "archived";
+  const roleTitleFilter = listQuery.values.role_title;
+  // 输入框即时反馈用的草稿值，防抖后才提交到 URL
+  const [q, setQ] = useState(query);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [termFilter, setTermFilter] = useState<"" | MemberTerm>("");
-  const [archivedFilter, setArchivedFilter] = useState<"" | "active" | "archived">("");
-  const [roleTitleFilter, setRoleTitleFilter] = useState("");
+
+  function handleSearchInput(value: string) {
+    setQ(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => listQuery.setValue("q", value), 300);
+  }
 
   // 表单
   const [open, setOpen] = useState(false);
@@ -143,16 +154,12 @@ export function MembersManager() {
     load();
   }, [load]);
 
-  // 搜索防抖
+  // 卸载时清掉未触发的搜索防抖
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setQuery(q);
-    }, 300);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [q]);
+  }, []);
 
   function openCreate() {
     setEditing(null);
@@ -200,7 +207,7 @@ export function MembersManager() {
     try {
       const res = await adminUploadMemberAvatar(file);
       setAvatarUrl(res.avatar_url);
-      setNotice(t("admin.members.avatarUploaded"));
+      notify({ kind: "success", message: t("admin.members.avatarUploaded") });
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -234,7 +241,7 @@ export function MembersManager() {
         await adminCreateMember(payload);
       }
       setOpen(false);
-      setNotice(t("admin.members.saved"));
+      notify({ kind: "success", message: t("admin.members.saved") });
       await load();
     } catch (err) {
       setFormError(fieldErrors.capture(err));
@@ -243,15 +250,28 @@ export function MembersManager() {
     }
   }
 
-  async function handleDelete(id: number) {
-    if (!confirm(t("admin.members.deleteConfirm"))) return;
+  /** P2：删除成员改为输入姓名确认 */
+  const [delTarget, setDelTarget] = useState<{ id: number; name: string } | null>(null);
+
+  function handleDelete(id: number, name: string) {
+    setDelTarget({ id, name });
+  }
+
+  async function runDelete() {
+    if (!delTarget) return;
+    const id = delTarget.id;
     try {
       await adminDeleteMember(id);
-      setNotice(t("admin.members.deleted"));
+      notify({ kind: "success", message: t("admin.members.deleted") });
       setSelected((s) => s.filter((x) => x !== id));
+      setDelTarget(null);
       await load();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Delete failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     }
   }
 
@@ -269,7 +289,11 @@ export function MembersManager() {
       a.remove();
       URL.revokeObjectURL(url);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Download failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     } finally {
       setDownloading(false);
     }
@@ -295,14 +319,15 @@ export function MembersManager() {
     try {
       const res = await adminImportMembers(file, importMode);
       setImportResult(res);
-      setNotice(
-        t("admin.members.importResult")
+      notify({
+        kind: res.errors.length > 0 ? "warning" : "success",
+        message: t("admin.members.importResult")
           .replace("{total}", String(res.total))
           .replace("{created}", String(res.created))
           .replace("{updated}", String(res.updated))
           .replace("{skipped}", String(res.skipped))
-          .replace("{errors}", String(res.errors.length))
-      );
+          .replace("{errors}", String(res.errors.length)),
+      });
       await load();
     } catch (e) {
       setImportError(e instanceof Error ? e.message : "Import failed");
@@ -345,7 +370,11 @@ export function MembersManager() {
       URL.revokeObjectURL(url);
       setExportOpen(false);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Export failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     } finally {
       setExporting(false);
     }
@@ -354,7 +383,7 @@ export function MembersManager() {
   /** 批量修改届别 / 职务 */
   async function handleBatchApply() {
     if (!batchTerm && !batchRole.trim()) {
-      alert(t("admin.members.batchNeedChange"));
+      notify({ kind: "warning", message: t("admin.members.batchNeedChange") });
       return;
     }
     setBatching(true);
@@ -364,13 +393,20 @@ export function MembersManager() {
         term: batchTerm || undefined,
         role_title: batchRole.trim() || undefined,
       });
-      setNotice(t("admin.members.batchDone").replace("{count}", String(res.updated)));
+      notify({
+        kind: "success",
+        message: t("admin.members.batchDone").replace("{count}", String(res.updated)),
+      });
       setSelected([]);
       setBatchTerm("");
       setBatchRole("");
       await load();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Batch update failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     } finally {
       setBatching(false);
     }
@@ -400,12 +436,6 @@ export function MembersManager() {
           {t("admin.members.addBtn")}
         </Button>
       </div>
-
-      {notice && (
-        <p className="text-sm text-emerald-600 bg-emerald-500/10 px-3 py-2 rounded-md">
-          {notice}
-        </p>
-      )}
 
       {/* 批量操作栏（勾选后出现）：改届别 / 职务 */}
       {selected.length > 0 && (
@@ -449,7 +479,7 @@ export function MembersManager() {
             <div className="flex items-center gap-2 flex-wrap">
               <select
                 value={roleTitleFilter}
-                onChange={(e) => setRoleTitleFilter(e.target.value)}
+                onChange={(e) => listQuery.setValue("role_title", e.target.value)}
                 className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                 aria-label={t("admin.members.colRoleTitle")}
               >
@@ -463,7 +493,7 @@ export function MembersManager() {
               </select>
               <select
                 value={termFilter}
-                onChange={(e) => setTermFilter(e.target.value as "" | MemberTerm)}
+                onChange={(e) => listQuery.setValue("term", e.target.value)}
                 className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                 aria-label={t("admin.members.colTerm")}
               >
@@ -473,7 +503,7 @@ export function MembersManager() {
               </select>
               <select
                 value={archivedFilter}
-                onChange={(e) => setArchivedFilter(e.target.value as "" | "active" | "archived")}
+                onChange={(e) => listQuery.setValue("archived", e.target.value)}
                 className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                 aria-label={t("admin.members.colArchived")}
               >
@@ -484,7 +514,7 @@ export function MembersManager() {
               <Input
                 placeholder={t("admin.members.searchPlaceholder")}
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
+                onChange={(e) => handleSearchInput(e.target.value)}
                 className="max-w-xs"
               />
             </div>
@@ -597,7 +627,7 @@ export function MembersManager() {
                           <Button variant="ghost" size="icon" onClick={() => openEdit(m)} aria-label={t("admin.members.editBtn")}>
                             <Pencil className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" size="icon" onClick={() => handleDelete(m.id)} aria-label={t("admin.members.deleteBtn")}>
+                          <Button variant="ghost" size="icon" onClick={() => handleDelete(m.id, m.name)} aria-label={t("admin.members.deleteBtn")}>
                             <Trash2 className="h-4 w-4 text-destructive" />
                           </Button>
                         </div>
@@ -896,6 +926,19 @@ export function MembersManager() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* P2：删除成员需输入姓名确认 */}
+      <DangerConfirm
+        open={delTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setDelTarget(null);
+        }}
+        title={t("admin.members.deleteBtn")}
+        description={t("admin.members.deleteConfirm")}
+        phrase={delTarget?.name ?? ""}
+        confirmLabel={t("admin.members.deleteBtn")}
+        onConfirm={runDelete}
+      />
     </div>
   );
 }

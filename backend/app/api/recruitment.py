@@ -141,7 +141,7 @@ async def admin_update_recruitment_info(
 async def admin_delete_recruitment_info(
     rid: int,
     request: Request,
-    user: dict = Depends(require_permission("recruitment", "manage")),
+    user: dict = Depends(require_permission("recruitment", "delete")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     r = await db.get(RecruitmentInfo, rid)

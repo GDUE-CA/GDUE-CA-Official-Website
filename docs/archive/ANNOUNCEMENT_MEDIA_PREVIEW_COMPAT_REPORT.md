@@ -1,8 +1,10 @@
 # 公告详情页多媒体与办公文档在线预览 —— 各端兼容性测试报告
 
+> **历史归档（2026-11-24）**：本文是当时的兼容性实测记录，公告预览实现可能已继续改动。
+
 > 被测对象：官网公告详情页（`/{locale}/announcements/{id}`）附件预览模块
-> 对应代码：[AnnouncementAttachments.tsx](file:///c:/Users/xuanxuan/Desktop/GDUE-CA-Official-Website-main/frontend/components/announcements/AnnouncementAttachments.tsx)、[PdfPreview.tsx](file:///c:/Users/xuanxuan/Desktop/GDUE-CA-Official-Website-main/frontend/components/announcements/PdfPreview.tsx)
-> 选型依据：[ANNOUNCEMENT_MEDIA_PREVIEW_SELECTION.md](file:///c:/Users/xuanxuan/Desktop/GDUE-CA-Official-Website-main/docs/ANNOUNCEMENT_MEDIA_PREVIEW_SELECTION.md)
+> 对应代码：[AnnouncementAttachments.tsx](../../frontend/components/announcements/AnnouncementAttachments.tsx)、[PdfPreview.tsx](../../frontend/components/announcements/PdfPreview.tsx)
+> 选型依据：[ANNOUNCEMENT_MEDIA_PREVIEW_SELECTION.md](ANNOUNCEMENT_MEDIA_PREVIEW_SELECTION.md)
 > 报告口径：**如实标注局限 + 真机自查清单**（已与需求方确认）
 
 ---
@@ -84,8 +86,8 @@
 
 | # | 现象 | 根因 | 修复 | 复测 |
 | --- | --- | --- | --- | --- |
-| D1 | 附件上传接口报错（后端收到非 multipart） | `apiFetch` 对 `FormData` 仍写死 `Content-Type: application/json`，破坏 multipart 边界 | [client.ts](file:///c:/Users/xuanxuan/Desktop/GDUE-CA-Official-Website-main/frontend/lib/api/client.ts) 增加 `isFormData` 守卫，FormData 不设置 `Content-Type`（顺带修复既有 `blog.ts#adminUploadBlogImage`、`uploadBanner` 同类缺陷） | ✅ |
-| D2 | PDF 显示「文档加载失败」，控制台报 pdf worker 加载失败 + "Setting up fake worker" | ① 中间件把 `/pdf/pdf.worker.min.mjs` 当裸业务路径做 301 locale 重定向（浏览器缓存了该 301）；② `script-src` 含 `strict-dynamic`，现代浏览器忽略其中的 `'self'`，Worker 请求被 CSP 拦截 | ① [proxy.ts](file:///c:/Users/xuanxuan/Desktop/GDUE-CA-Official-Website-main/frontend/proxy.ts) 的 `matcher` 豁免 `pdf/`；② CSP 显式新增 `worker-src 'self' blob:` | ✅（新标签页避开缓存后复测通过；`curl /pdf/does-not-exist.mjs` → 404，证明 301 已消除） |
+| D1 | 附件上传接口报错（后端收到非 multipart） | `apiFetch` 对 `FormData` 仍写死 `Content-Type: application/json`，破坏 multipart 边界 | [client.ts](../../frontend/lib/api/client.ts) 增加 `isFormData` 守卫，FormData 不设置 `Content-Type`（顺带修复既有 `blog.ts#adminUploadBlogImage`、`uploadBanner` 同类缺陷） | ✅ |
+| D2 | PDF 显示「文档加载失败」，控制台报 pdf worker 加载失败 + "Setting up fake worker" | ① 中间件把 `/pdf/pdf.worker.min.mjs` 当裸业务路径做 301 locale 重定向（浏览器缓存了该 301）；② `script-src` 含 `strict-dynamic`，现代浏览器忽略其中的 `'self'`，Worker 请求被 CSP 拦截 | ① [proxy.ts](../../frontend/proxy.ts) 的 `matcher` 豁免 `pdf/`；② CSP 显式新增 `worker-src 'self' blob:` | ✅（新标签页避开缓存后复测通过；`curl /pdf/does-not-exist.mjs` → 404，证明 301 已消除） |
 | D3 | `getDocument(url)` 报 TS2559 | pdfjs-dist v6 类型只接受 `DocumentInitParameters` | 改为 `getDocument({ url })` | ✅ |
 | D4 | `PDFDocumentProxy` 无 `destroy()`，报 TS2339 | 释放入口在 loading task 上 | 持有 `PDFDocumentLoadingTask` 引用，用 `loadingTaskRef.current?.destroy()` 释放 | ✅ |
 | D5 | eslint `react-hooks/set-state-in-effect`（PdfPreview 在 effect 体同步 setState） | effect 内同步重置状态 | 改为父组件 `<PdfPreview key={active.id} url={…} />` 触发重挂载，删除 effect 内的重置调用 | ✅ |

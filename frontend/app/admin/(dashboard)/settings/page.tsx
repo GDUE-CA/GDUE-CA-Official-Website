@@ -14,6 +14,7 @@
  */
 import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/provider";
+import { notify } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { TimezoneSelect } from "@/components/layout/TimezoneSelect";
 import {
@@ -116,7 +117,11 @@ export default function AdminSettingsPage() {
       await updateSystemSettings({ club_checkin_open: next });
       setClubCheckinOpen(next);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Update failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     }
   }
 
@@ -126,7 +131,11 @@ export default function AdminSettingsPage() {
       const res = await updateSystemSettings({ sys_default_timezone: tzValue });
       setSystemTimezone(res.sys_default_timezone ?? "Asia/Shanghai");
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Update failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     }
   }
 
@@ -146,7 +155,11 @@ export default function AdminSettingsPage() {
       await updateSystemSettings({ sys_log_language: next });
       setLogLanguage(next);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Update failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     }
   }
 

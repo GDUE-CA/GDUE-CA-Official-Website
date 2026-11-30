@@ -11,12 +11,15 @@
  * 业务逻辑（接口、防自锁、分页、服务端字段错误对位）与旧版完全一致，仅替换内容区控件形态。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import Loader2 from "@/assets/icons/status/loader-2.svg";
 import Trash2 from "@/assets/icons/action/trash-2.svg";
 import Clock from "@/assets/icons/status/clock.svg";
 import UserCircle from "@/assets/icons/user/user-circle.svg";
 import Search from "@/assets/icons/action/search.svg";
 import { useI18n } from "@/i18n/provider";
+import { notify } from "@/components/ui/notice";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
+import { Skeleton } from "@/components/ui/skeleton";
 import { serverNowMs } from "@/lib/serverTime";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -46,10 +49,13 @@ export function IpRulesManager({ type }: { type: IpRuleType }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // 搜索（300ms 防抖）
-  const [q, setQ] = useState("");
+  // 关键词 / 页码写进 URL（P0-2），刷新与分享都能还原
+  const listQuery = useListQuery(["q", "page"] as const, { page: "1" });
+  const q = listQuery.values.q;
+  const page = Math.max(1, Number(listQuery.values.page) || 1);
+  // 输入草稿：防抖 300ms 后提交到 URL
+  const [qDraft, setQDraft] = useState(q);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [page, setPage] = useState(1);
   const pageSize = 20;
 
   // 创建表单
@@ -91,21 +97,30 @@ export function IpRulesManager({ type }: { type: IpRuleType }) {
         .then((list) => setUsers(list))
         .catch(() => {});
     }
-    load("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 搜索防抖
+  // 关键词变化（来自 URL）时重新拉取，并回到第一页
   useEffect(() => {
+    void load(q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, load]);
+
+  /** 搜索输入：即时反馈草稿，防抖 300ms 后写 URL */
+  function handleSearch(value: string) {
+    setQDraft(value);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setPage(1);
-      load(q);
-    }, 300);
+    debounceRef.current = setTimeout(
+      () => listQuery.setMany({ q: value, page: "" }),
+      300
+    );
+  }
+
+  useEffect(() => {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [q, load]);
+  }, []);
 
   async function handleCreate() {
     setFormError(null);
@@ -138,13 +153,25 @@ export function IpRulesManager({ type }: { type: IpRuleType }) {
     }
   }
 
-  async function handleDelete(id: number) {
-    if (!confirm(t("admin.security.deleteConfirm"))) return;
+  /** P2：删除规则改为输入规则内容确认 */
+  const [delTarget, setDelTarget] = useState<{ id: number; rule: string } | null>(null);
+
+  function handleDelete(id: number, rule: string) {
+    setDelTarget({ id, rule });
+  }
+
+  async function runDelete() {
+    if (!delTarget) return;
     try {
-      await deleteIpRule(id);
+      await deleteIpRule(delTarget.id);
+      setDelTarget(null);
       await load(q);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Delete failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     }
   }
 
@@ -245,17 +272,22 @@ export function IpRulesManager({ type }: { type: IpRuleType }) {
         <div className="flex items-center gap-2 border-b border-border/45 px-3 py-2.5">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
           <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
+            value={qDraft}
+            onChange={(e) => handleSearch(e.target.value)}
             placeholder={t("admin.security.searchPlaceholder")}
             className="h-8 w-full rounded-lg bg-transparent px-1 text-[14px] text-foreground outline-none placeholder:text-muted-foreground/70"
           />
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center gap-2 py-8 text-[13px] text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            {t("common.loading")}
+          <div className="divide-y divide-border/45" aria-hidden="true">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3 px-4 py-3">
+                <Skeleton className="h-3.5 w-[26%]" />
+                <Skeleton className="h-3 flex-1" />
+                <Skeleton className="h-3 w-[16%]" />
+              </div>
+            ))}
           </div>
         ) : error ? (
           <p className="py-8 text-center text-[13px] text-destructive">{error}</p>
@@ -270,7 +302,7 @@ export function IpRulesManager({ type }: { type: IpRuleType }) {
               rule={r}
               canManage={canManage}
               users={users}
-              onDelete={() => handleDelete(r.id)}
+              onDelete={() => handleDelete(r.id, r.rule)}
               t={t}
             />
           ))
@@ -289,7 +321,7 @@ export function IpRulesManager({ type }: { type: IpRuleType }) {
                 size="sm"
                 variant="outline"
                 disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() => listQuery.setValue("page", String(Math.max(1, page - 1)))}
               >
                 {t("admin.security.prev")}
               </Button>
@@ -297,7 +329,7 @@ export function IpRulesManager({ type }: { type: IpRuleType }) {
                 size="sm"
                 variant="outline"
                 disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                onClick={() => listQuery.setValue("page", String(Math.min(totalPages, page + 1)))}
               >
                 {t("admin.security.next")}
               </Button>
@@ -305,6 +337,18 @@ export function IpRulesManager({ type }: { type: IpRuleType }) {
           </div>
         )}
       </SettingsSection>
+
+      {/* P2：删除规则需输入规则内容确认 */}
+      <DangerConfirm
+        open={delTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setDelTarget(null);
+        }}
+        title={t("admin.security.deleteConfirm")}
+        description={t("admin.security.deleteConfirm")}
+        phrase={delTarget?.rule ?? ""}
+        onConfirm={runDelete}
+      />
     </div>
   );
 }

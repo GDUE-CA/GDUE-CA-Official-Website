@@ -1165,3 +1165,27 @@ html[data-perf="low"] ::view-transition-group(*) {
   animation-duration: 0s !important;
   animation-delay: 0s !important;
 }
+
+/* =============================================================================
+ * 网页桌宠：静态 webp 状态的呼吸与行走微动画
+ * 不改变卡片几何，只让精灵在静止/行走时有轻微起伏；低配档与减少动态偏好下关闭。
+ * ========================================================================== */
+@keyframes pet-breathe {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-2px) scaleY(1.015); }
+}
+@keyframes pet-walk {
+  0%, 100% { transform: translateY(0) rotate(-1.2deg); }
+  50% { transform: translateY(-6px) rotate(1.2deg); }
+}
+.pet-breathe {
+  transform-origin: 50% 100%;
+  animation: pet-breathe 4.6s ease-in-out infinite;
+}
+.pet-walk {
+  transform-origin: 50% 100%;
+  animation: pet-walk 0.9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pet-breathe, .pet-walk { animation: none; }
+}

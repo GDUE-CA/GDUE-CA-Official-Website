@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AdminListCard } from "@/components/admin/shared/AdminListCard";
 import {
   Dialog,
@@ -355,8 +356,26 @@ export function SysDataManager() {
       )}
 
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <div aria-hidden="true">
+          {/* 桌面骨架：5 行 */}
+          <div className="hidden md:block divide-y divide-border rounded-md border border-border bg-background">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3 px-4 py-3">
+                <Skeleton className="h-3.5 w-[22%]" />
+                <Skeleton className="h-3 flex-1" />
+                <Skeleton className="h-3 w-10" />
+              </div>
+            ))}
+          </div>
+          {/* 移动骨架：3 卡 */}
+          <div className="space-y-3 md:hidden">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="space-y-2 rounded-xl border border-border p-3">
+                <Skeleton className="h-4 w-1/3" />
+                <Skeleton className="h-3 w-3/4" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : (
         <>

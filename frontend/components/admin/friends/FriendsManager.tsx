@@ -8,6 +8,7 @@
  * - 删除：二次确认；所有写操作走后端 /api/admin/friends。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
 import Plus from "@/assets/icons/action/plus.svg";
 import Pencil from "@/assets/icons/action/pencil.svg";
@@ -16,6 +17,7 @@ import Link2 from "@/assets/icons/navigation/link-2.svg";
 import { useI18n } from "@/i18n/provider";
 import { useListQuery } from "@/components/admin/shared/useListQuery";
 import { Skeleton } from "@/components/ui/skeleton";
+import { notify } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -73,7 +75,6 @@ export function FriendsManager() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // P0-2：关键词 / 启用状态 / 分类 / 页码写进 URL，刷新和分享都能还原筛选
   const listQuery = useListQuery(
@@ -162,7 +163,7 @@ export function FriendsManager() {
       };
       if (form.id) await adminUpdateFriend(form.id, payload);
       else await adminCreateFriend(payload);
-      setNotice(t("admin.friends.saved"));
+      notify({ kind: "success", message: t("admin.friends.saved") });
       setForm(null);
       await load();
     } catch (e) {
@@ -172,14 +173,24 @@ export function FriendsManager() {
     }
   }
 
-  async function handleDelete(item: FriendLink) {
-    if (!confirm(t("admin.friends.deleteConfirm"))) return;
+  const [delTarget, setDelTarget] = useState<FriendLink | null>(null);
+  const [delBusy, setDelBusy] = useState(false);
+
+  async function runDelete(item: FriendLink) {
+    setDelBusy(true);
     try {
       await adminDeleteFriend(item.id);
-      setNotice(t("admin.friends.deleted"));
+      notify({ kind: "success", message: t("admin.friends.deleted") });
       await load();
+      setDelTarget(null);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Delete failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
+    } finally {
+      setDelBusy(false);
     }
   }
 
@@ -191,10 +202,6 @@ export function FriendsManager() {
           {t("admin.friends.newBtn")}
         </Button>
       </div>
-
-      {notice && (
-        <p className="rounded-md bg-emerald-500/10 px-3 py-2 text-sm text-emerald-600">{notice}</p>
-      )}
 
       {form && (
         <Card>
@@ -406,7 +413,7 @@ export function FriendsManager() {
                           <Button size="sm" variant="ghost" onClick={() => { setForm(toForm(item)); setFormError(null); }} aria-label={t("admin.friends.edit")}>
                             <Pencil className="h-4 w-4" />
                           </Button>
-                          <Button size="sm" variant="ghost" onClick={() => handleDelete(item)} aria-label={t("admin.friends.delete")}>
+                          <Button size="sm" variant="ghost" onClick={() => setDelTarget(item)} aria-label={t("admin.friends.delete")}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
@@ -441,6 +448,20 @@ export function FriendsManager() {
           )}
         </CardContent>
       </Card>
+      {/* P2：删除改为输入对象名确认 */}
+      <DangerConfirm
+        open={!!delTarget}
+        onOpenChange={(next) => {
+          if (!next) setDelTarget(null);
+        }}
+        title={t("admin.friends.deleteConfirm")}
+        phrase={delTarget?.name_zh ?? ""}
+        confirmLabel={t("admin.friends.delete")}
+        busy={delBusy}
+        onConfirm={() => {
+          if (delTarget) return runDelete(delTarget);
+        }}
+      />
     </div>
   );
 }

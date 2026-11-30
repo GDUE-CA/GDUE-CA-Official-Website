@@ -176,7 +176,7 @@ async def delete_badge(
     user_id: int,
     badge_id: int,
     request: Request,
-    ctx: dict = Depends(require_permission("badges", "manage")),
+    ctx: dict = Depends(require_permission("badges", "delete")),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     """删除自定义徽章（装饰性数据，物理删除即可）。"""

@@ -51,7 +51,24 @@ export const PERMISSION_MODULES = [
 ] as const;
 
 export type PermissionModule = (typeof PERMISSION_MODULES)[number];
-export type PermissionAction = "view" | "manage";
+export type PermissionAction = "view" | "manage" | "delete";
+
+/** 存储层标记：显式禁止删除（与后端 DELETE_DENY 同值）。旧矩阵没有它时按 manage 推断可删。 */
+export const DELETE_DENY = "!delete";
+
+/**
+ * 与后端 `module_allows` 同规则：delete 先看显式禁止/允许，旧数据回落 manage。
+ * 新增动作时务必在后端同步，避免前后端判定漂移。
+ */
+export function actionsAllow(actions: string[] | undefined | null, action: PermissionAction): boolean {
+  if (!actions) return false;
+  if (action === "delete") {
+    if (actions.includes(DELETE_DENY)) return false;
+    if (actions.includes("delete")) return true;
+    return actions.includes("manage");
+  }
+  return actions.includes(action);
+}
 
 /** 模块 → 动作列表 的覆盖（仅 super_admin 可写，后端强制校验取值） */
 export type PermissionOverrides = Record<string, string[]>;
@@ -161,11 +178,11 @@ export function hasPermission(
 ): boolean {
   if (role === "super_admin") return true;
   const override = overrides?.[module];
-  if (override) return (override as PermissionAction[]).includes(action);
+  if (override) return actionsAllow(override, action);
   // 服务端解析结果（多用户组合并后）优先，模块缺失即拒绝
-  if (rolePermissions) return ((rolePermissions[module] ?? []) as PermissionAction[]).includes(action);
+  if (rolePermissions) return actionsAllow(rolePermissions[module], action);
   const actions = (defaults?.[role]?.[module] ?? ROLE_DEFAULTS[role]?.[module]) as PermissionAction[] | undefined;
-  return actions?.includes(action) ?? false;
+  return actionsAllow(actions, action);
 }
 
 /** 当前登录者的有效权限上下文（fetchMe 实时计算，不读 localStorage 旧 role）
@@ -215,13 +232,13 @@ export function useEffectivePermissions() {
         if (!ctx) return false;
         if (ctx.role === "super_admin") return true;
         const override = ctx.overrides?.[module];
-        if (override) return (override as PermissionAction[]).includes(action);
+        if (override) return actionsAllow(override, action);
         // role_permissions 为服务端完整解析结果：模块键缺失 = 拒绝（不可回落内置默认）
         if (ctx.rolePermissions) {
-          return ((ctx.rolePermissions[module] ?? []) as PermissionAction[]).includes(action);
+          return actionsAllow(ctx.rolePermissions[module], action);
         }
         const actions = ctx.defaults[ctx.role]?.[module] ?? ROLE_DEFAULTS[ctx.role]?.[module];
-        return actions?.includes(action) ?? false;
+        return actionsAllow(actions, action);
       },
     }),
     [ctx]

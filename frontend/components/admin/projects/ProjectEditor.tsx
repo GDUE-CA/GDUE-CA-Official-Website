@@ -13,12 +13,12 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
-import ImageIcon from "@/assets/icons/status/image-icon.svg";
 import Upload from "@/assets/icons/action/upload.svg";
 import X from "@/assets/icons/action/x.svg";
 import ArrowLeft from "@/assets/icons/navigation/arrow-left.svg";
 import Plus from "@/assets/icons/action/plus.svg";
 import { useI18n } from "@/i18n/provider";
+import { notify } from "@/components/ui/notice";
 import { useLocalizedPath } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -138,7 +138,11 @@ export function ProjectEditor({ projectId }: { projectId?: number }) {
       const mf = await adminUploadMedia(file, "cover");
       setScreenshots((prev) => [...prev, mf.storage_path]);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Upload failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     } finally {
       setUploadingShot(false);
     }

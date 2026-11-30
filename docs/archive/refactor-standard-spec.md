@@ -1,5 +1,7 @@
 # 项目重构标准化开发文档 v0.5.2（最终定稿）
 
+> **历史归档（2026-10）**：本文描述当时的重构标准，不再作为当前验收依据。当前架构见 `../ARCHITECTURE.md`，后台交互见 `../BACKEND_ADMIN.md`。
+
 ## 版本日志
 
 - **v0.5.0** 基础标准化重构、SVG 矢量化、BreakGlass、i18n、三栏布局架构落地
@@ -47,7 +49,7 @@ src/
 └── components/layouts/  # 全局统一布局
 ```
 
-> 注：本项目前端根目录为 `frontend/`（无 `src/` 层），上述目录均落在 `frontend/` 下，通过 `@/*` 路径别名引用。详见 `docs/icon-vectorization-exec.md` 2.3。
+> 注：本项目前端根目录为 `frontend/`（无 `src/` 层），上述目录均落在 `frontend/` 下，通过 `@/*` 路径别名引用。详见 `icon-vectorization-exec.md` 2.3。
 
 ### 2.3 代码标准化
 
@@ -69,7 +71,7 @@ src/
 
 **效果**：深浅主题自动适配、全站图标风格统一、无限放大不失真。
 
-> 完整执行层规范（137 项图标盘点、Turbopack 适配、兜底方案 B、逐项核对流程）见 `docs/icon-vectorization-exec.md`。
+> 完整执行层规范（137 项图标盘点、Turbopack 适配、兜底方案 B、逐项核对流程）见 `icon-vectorization-exec.md`。
 
 ---
 

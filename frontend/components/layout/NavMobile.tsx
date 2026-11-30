@@ -167,6 +167,13 @@ export function NavMobile({
     };
   }, [open]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(new CustomEvent("gdueca:pet-event", {
+      detail: { type: open ? "nav-open" : "nav-close" },
+    }));
+  }, [open]);
+
   /** Escape 键关闭菜单 */
   useEffect(() => {
     if (!open) return;

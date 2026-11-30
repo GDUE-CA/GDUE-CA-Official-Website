@@ -1,6 +1,7 @@
 {
   "nav": {
-    "profilePage": "Profile page"
+    "profilePage": "Profile page",
+    "friends": "Partner sites"
   },
   "report": {
     "target": "Reported content",
@@ -87,13 +88,16 @@
     "permissions": {
       "modules": {
         "members": "Member Management"
-      }
+      },
+      "actions": {}
     },
     "rolesPage": {
       "deleteConfirm": "Delete role group \"{name}\"? {count} linked account(s) will fall back to the built-in role permissions",
       "fieldDescPlaceholder": "Optional. Describe the purpose of this role group",
       "matrixDirtyHint": "You have unsaved changes",
-      "levelView": "Read only"
+      "levelView": "Read only",
+      "levelEdit": "Edit only",
+      "matrixHint": "“Allow” = view, edit, and delete; “Edit” = can edit but not delete; “Delete” = delete only; “Read” = view only; “Deny” = no access. The super_admin column is locked; saving applies right away."
     },
     "announcements": {
       "publisherIntroPlaceholder": "e.g. Student Union - Publicity Dept. (optional, shown under the title on the detail page)",
@@ -123,6 +127,76 @@
       "selectAll": "Select page",
       "exportHint": "Exports using the current filters. vCard files can be imported straight into your phone's contacts",
       "truncatedHint": "Too many results, so the list was truncated. Narrow it down with filters"
+    },
+    "command": {
+      "title": "Quick navigation",
+      "placeholder": "Search pages or features…",
+      "empty": "No match found",
+      "recent": "Recent pages",
+      "hint": "Press ⌘K or Ctrl+K to search"
+    },
+    "notice": {
+      "done": "Completed",
+      "batchDone": "{count} record(s) processed",
+      "failed": "Action failed"
+    },
+    "list": {
+      "columns": "Columns",
+      "columnsHint": "Choose which columns to show",
+      "reset": "Reset to default",
+      "density": "Density",
+      "densityCozy": "Standard",
+      "densityCompact": "Compact",
+      "sortAsc": "Sort ascending",
+      "sortDesc": "Sort descending",
+      "clearSort": "Clear sorting",
+      "fullscreen": "Fullscreen",
+      "fullscreenExit": "Leave fullscreen"
+    },
+    "danger": {
+      "hint": "Type “{phrase}” to confirm this action",
+      "confirm": "Confirm action",
+      "mismatch": "That does not match — please check again",
+      "purgeTitle": "Confirm permanent deletion"
+    },
+    "crop": {
+      "title": "Crop image",
+      "hint": "Drag to reposition, then adjust the slider to zoom in",
+      "zoom": "Zoom",
+      "apply": "Use this crop"
+    },
+    "media": {
+      "uploaded": "File uploaded",
+      "deleted": "File deleted"
+    },
+    "friends": {
+      "saved": "Friend link saved",
+      "deleted": "Friend link deleted"
+    },
+    "activities": {
+      "coverUpload": "Upload cover",
+      "coverUploaded": "Cover uploaded"
+    },
+    "activityDetail": {
+      "finalizeDesc": "Stats are recalculated from current registration data and the existing snapshot is overwritten."
+    },
+    "users": {
+      "deleteLabel": "Delete user",
+      "breakGlassHint": "Break-glass session: irreversible action. Enter the target username to unlock."
+    },
+    "navLabel": {},
+    "sessions": {
+      "title": "Active sessions",
+      "subtitle": "Real sign-ins recorded across the site. Revoking a session logs that device out right away.",
+      "remember": "Device remembered",
+      "current": "This session",
+      "revokedBadge": "Logged out",
+      "revoke": "Log out",
+      "revokeTitle": "Log out this session?",
+      "revokeConfirm": "Device “{device}” will be logged out and must sign in again.",
+      "revoked": "Session ended",
+      "revokedSelf": "You ended your own session — please sign in again.",
+      "idle": {}
     }
   },
   "memo": {

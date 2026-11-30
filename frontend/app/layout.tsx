@@ -19,14 +19,26 @@ import { pickI18n } from "@/lib/i18n-text";
  * 完全复用客户端本机系统字体（globals.css --font-sans 系统字体栈）。
  */
 
-/** 全局 metadata：站点名与描述来自 site_config，后台可改。 */
+/** 全局 metadata：站点名与描述来自 site_config，后台可改。
+ *
+ * 注意 Next 的 title.template 只套用子段提供的标题，layout 自己的 default
+ * 不会再被自身 template 套用，于是 [locale] 各页的标题后缀会一路回落到本层。
+ * 本层若把 name 固定成 defaultLocale，日/韩/欧语页面就会出现
+ * “日本語タイトル | 广东第二师范学院计算机协会” 这样的中文尾巴。
+ * 因此这里按 proxy.ts 注入的 x-locale 取对应语种的站名。
+ */
 export async function generateMetadata(): Promise<Metadata> {
   const site = await fetchSiteConfig().catch(() => EMPTY_SITE_CONFIG);
-  const name = pickI18n(site.brand.name, defaultLocale) || site.brand.short_name || "GDUECA";
+  const h = await headers();
+  const lang = h.get("x-locale") ?? defaultLocale;
+  const name = pickI18n(site.brand.name, lang) || site.brand.short_name || "GDUECA";
   const description =
-    pickI18n(site.brand.description, defaultLocale) || pickI18n(site.brand.tagline, defaultLocale);
+    pickI18n(site.brand.description, lang) || pickI18n(site.brand.tagline, lang);
   return {
-    title: { default: name, template: `%s | ${name}` },
+    // template 用 `%s`：站点名后缀由各子 layout（[locale] / admin / login 等）自己声明。
+    // 这里若再追加一次 name，Next 会把 layout 自身的 default 跳过、只套上层 template，
+    // 首页与「无独立标题」的子页就会渲染成「站名 | 站名」这种重复标题。
+    title: { default: name, template: `%s` },
     description,
   };
 }

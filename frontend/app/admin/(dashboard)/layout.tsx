@@ -18,7 +18,7 @@
  * admin/editor 未实名→/admin/realname；must_change_password→/admin/change-password。
  * 权限过滤仅界面层，接口权限由后端强制校验。
  */
-import { Suspense, useEffect, useState, useRef } from "react";
+import { Suspense, useEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import LayoutDashboard from "@/assets/icons/navigation/layout-dashboard.svg";
@@ -30,6 +30,7 @@ import UsersIcon from "@/assets/icons/user/users.svg";
 import Settings from "@/assets/icons/navigation/settings.svg";
 import LogOut from "@/assets/icons/navigation/log-out.svg";
 import Menu from "@/assets/icons/navigation/menu.svg";
+import History from "@/assets/icons/navigation/history.svg";
 import X from "@/assets/icons/action/x.svg";
 import ExternalLink from "@/assets/icons/navigation/external-link.svg";
 import ShieldCheck from "@/assets/icons/status/shield-check.svg";
@@ -43,6 +44,7 @@ import Fingerprint from "@/assets/icons/status/fingerprint.svg";
 import BadgeCheck from "@/assets/icons/status/badge-check.svg";
 import FileText from "@/assets/icons/status/file-text.svg";
 import Globe from "@/assets/icons/navigation/globe.svg";
+import MonitorSmartphone from "@/assets/icons/status/monitor-smartphone.svg";
 import ShieldBan from "@/assets/icons/status/shield-ban.svg";
 import ShieldAlert from "@/assets/icons/status/shield-alert.svg";
 import ScrollText from "@/assets/icons/status/scroll-text.svg";
@@ -53,6 +55,9 @@ import Link2 from "@/assets/icons/navigation/link-2.svg";
 import Mail from "@/assets/icons/status/mail.svg";
 import UserCircle from "@/assets/icons/user/user-circle.svg";
 import ChevronRight from "@/assets/icons/navigation/chevron-right.svg";
+import SearchIcon from "@/assets/icons/action/search.svg";
+import { CommandMenu, type CommandItem } from "@/components/admin/shared/CommandMenu";
+import { NoticeHost } from "@/components/ui/notice";
 import ClipboardList from "@/assets/icons/action/clipboard-list.svg";
 import MailPlus from "@/assets/icons/status/mail-plus.svg";
 import Palette from "@/assets/icons/status/palette.svg";
@@ -72,6 +77,10 @@ import { BackgroundTaskFloat } from "@/components/notifications/BackgroundTaskFl
 import { fetchMe } from "@/lib/api/auth";
 import { fetchPermissionsMeta } from "@/lib/api/roles";
 import { fetchOverview } from "@/lib/api/adminStats";
+import { adminListRealnameRequests } from "@/lib/api/realname";
+import { adminListSchoolVerify } from "@/lib/api/schoolVerify";
+import { adminListClubApplies } from "@/lib/api/clubApply";
+import { listEmailChangeRequests } from "@/lib/api/emailChange";
 import { fetchPublicSettings } from "@/lib/api/system";
 import { API_BASE_URL } from "@/lib/api/client";
 import { clearLocalSession, isAdminRole, logout, saveSession, type AdminSession } from "@/lib/auth";
@@ -84,6 +93,49 @@ import { cn } from "@/lib/utils";
 
 /** 折叠状态 localStorage 键 */
 const SIDEBAR_KEY = "gdueca-admin-sidebar";
+/** 展开模式下允许同时展开多组菜单（P1）：记住用户手动展开的分组 */
+const SIDEBAR_EXPANDED_KEY = "gdueca-admin-sidebar-expanded";
+/** P1：最近访问的菜单项（侧边栏「最近使用」区块） */
+const SIDEBAR_RECENT_KEY = "gdueca-admin-sidebar-recent";
+
+type RecentNavItem = { href: string; key: string };
+
+function readRecentNav(): RecentNavItem[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(SIDEBAR_RECENT_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (x): x is RecentNavItem =>
+          !!x && typeof x.href === "string" && typeof x.key === "string"
+      )
+      .slice(0, 4);
+  } catch {
+    return [];
+  }
+}
+
+function writeRecentNav(items: RecentNavItem[]) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SIDEBAR_RECENT_KEY, JSON.stringify(items.slice(0, 4)));
+  } catch {
+    /* 本地存储不可用则放弃持久化 */
+  }
+}
+
+function readExpandedKeys(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(SIDEBAR_EXPANDED_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 /** 二级菜单项 */
 type SecondLevel = {
@@ -238,6 +290,7 @@ const firstLevelItems: FirstLevel[] = [
       { key: "admin.navLabel.oauth", href: "/admin/oauth", icon: KeyRound, modules: ["oauth"] },
       { key: "admin.navLabel.sso", href: "/admin/sso", icon: Fingerprint, modules: ["sso"] },
       { key: "admin.navLabel.bans", href: "/admin/security/bans", icon: ShieldBan, modules: ["security"] },
+      { key: "admin.navLabel.sessions", href: "/admin/security/sessions", icon: MonitorSmartphone, modules: ["security"] },
       { key: "admin.navLabel.accessControl", href: "/admin/security/access-control", icon: Globe, modules: ["security"] },
       { key: "admin.navLabel.securityQuestions", href: "/admin/security-questions", icon: ShieldCheck, modules: ["security_questions"] },
       { key: "admin.navLabel.systemReset", href: "/admin/system-reset", icon: ShieldAlert, modules: ["system_reset"] },
@@ -272,6 +325,66 @@ export default function AdminDashboardLayout({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   /** V0.5.5 §3.3：邮件收发模块门禁（公开系统配置 mail_system_ready；默认 false 置灰） */
   const [mailSystemReady, setMailSystemReady] = useState(false);
+  /** V1.0 交互改造 P0-1：全局命令面板（⌘K / Ctrl+K） */
+  const [commandOpen, setCommandOpen] = useState(false);
+
+  /**
+   * 命令面板索引：与侧边栏共用同一份 firstLevelItems 与权限过滤规则，
+   * 保证「搜索能搜到的」永远等于「侧边栏能看到的」。
+   */
+  const commandItems = useMemo<CommandItem[]>(() => {
+    if (!checked) return [];
+    const isAdmin = permCtx ? isAdminRole(permCtx.role) : false;
+    const out: CommandItem[] = [];
+    for (const fl of firstLevelItems) {
+      if (fl.roleGuard && !isAdmin) continue;
+      const group = t(fl.key);
+      // 一级直达页（如仪表盘）：按 modules 判定
+      if (fl.href) {
+        const allowed =
+          !fl.modules ||
+          fl.modules.length === 0 ||
+          (permCtx
+            ? fl.modules.some((m) =>
+                hasPermission(permCtx.role, permCtx.overrides, m, "view", permCtx.defaults, permCtx.rolePermissions)
+              )
+            : false);
+        if (allowed) {
+          out.push({
+            id: fl.key,
+            label: group,
+            group: t("admin.dashboard.title"),
+            href: lp(fl.href),
+            keywords: fl.key,
+          });
+        }
+      }
+      for (const c of fl.children ?? []) {
+        if (!c.href) continue;
+        if (!canAccessSecond(c, permCtx)) continue;
+        out.push({
+          id: `${fl.key}>${c.key}`,
+          label: t(c.key),
+          group,
+          href: lp(c.href),
+          keywords: c.key,
+        });
+      }
+    }
+    return out;
+  }, [checked, permCtx, t, lp]);
+
+  /** ⌘K / Ctrl+K 唤起命令面板（浏览器默认在此组合键上无动作，可安全 preventDefault） */
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandOpen((v) => !v);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   /** 读取持久化的折叠状态（客户端才能读 localStorage）+ 公开系统配置（邮件门禁） */
   useEffect(() => {
@@ -434,6 +547,8 @@ export default function AdminDashboardLayout({
     <div className="ui-select-none h-dvh overflow-hidden flex flex-col bg-muted/20">
       <BanModal />
       <BackgroundTaskFloat />
+      <NoticeHost />
+      <CommandMenu open={commandOpen} onOpenChange={setCommandOpen} items={commandItems} />
       {/* Layer 1: BG 顶部红条警告横幅（横跨全宽，永远第一行，不可关闭） */}
       {isBreakGlass && (
         <div className="shrink-0 bg-destructive text-destructive-foreground text-center text-sm font-medium px-4 py-2">
@@ -442,7 +557,7 @@ export default function AdminDashboardLayout({
       )}
       {/* Layer 2: 顶部 Header 通栏（底色跟随侧边栏，仅底部极淡分隔线；flex 子元素天然固定，不再用 sticky） */}
       <header className="h-14 shrink-0 border-b border-border bg-sidebar/95 backdrop-blur-md flex items-center justify-between px-3 sm:px-4 z-30">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
           {/* 桌面端汉堡按钮：切换侧边栏折叠/展开 */}
           <Button
             variant="ghost"
@@ -463,6 +578,10 @@ export default function AdminDashboardLayout({
           >
             <Menu className="h-5 w-5" />
           </Button>
+          {/* 面包屑并入顶栏（P1）：省掉原来独立的一条 40px 横条，主内容区上移 */}
+          <div className="hidden min-w-0 flex-1 sm:block">
+            <AdminBreadcrumb locale={locale} pathname={pathname} permCtx={permCtx} />
+          </div>
         </div>
         <div className="flex items-center gap-1 sm:gap-2">
           <PendingBadge />
@@ -496,6 +615,7 @@ export default function AdminDashboardLayout({
               permCtx={permCtx}
               pathname={pathname}
               mailSystemReady={mailSystemReady}
+              onOpenCommand={() => setCommandOpen(true)}
               collapsed={sidebarCollapsed}
             />
           </Suspense>
@@ -537,6 +657,10 @@ export default function AdminDashboardLayout({
                     pathname={pathname}
                     mailSystemReady={mailSystemReady}
                     collapsed={false}
+                    onOpenCommand={() => {
+                      setMobileNavOpen(false);
+                      setCommandOpen(true);
+                    }}
                     onNavigate={() => setMobileNavOpen(false)}
                   />
                 </Suspense>
@@ -545,15 +669,8 @@ export default function AdminDashboardLayout({
           )}
         </AnimatePresence>
 
-        {/* 右侧主内容区（顶部面包屑固定 + 主内容独立滚动；V0.5.5 §2） */}
+        {/* 右侧主内容区（面包屑已并入顶栏，主内容可直接占满高度；V0.5.5 §2） */}
         <div className="flex-1 flex flex-col min-w-0">
-          <div className="shrink-0">
-            <AdminBreadcrumb
-              locale={locale}
-              pathname={pathname}
-              permCtx={permCtx}
-            />
-          </div>
           <main className="admin-surface ui-select-text flex-1 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-6">{children}</main>
         </div>
       </div>
@@ -561,27 +678,139 @@ export default function AdminDashboardLayout({
   );
 }
 
-/** 顶栏待办铃铛：待审报名 + 未关 Bug + 待处理重置，复用 overview 聚合（失败静默，点击直达审核中心） */
+interface PendingRow {
+  key: string;
+  /** i18n 词条名（菜单标签共用） */
+  label: string;
+  /** 后台内相对路径（会按语言加前缀） */
+  href: string;
+  count: number;
+}
+
+/**
+ * 顶栏待办铃铛（V1.0 P1）：聚合 6 类待办计数，点开看明细并可直达。
+ * - 报名 / Bug / 重置密码 来自 overview 聚合
+ * - 实名 / 学校验证 / 社团报名 / 换绑邮箱 来自各自列表接口的 total（无权限时请求失败，自动隐藏该项）
+ * 任一请求失败都静默，不影响后台可用性。
+ */
 function PendingBadge() {
   const { t } = useI18n();
   const lp = useLocalizedPath();
-  const [count, setCount] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<PendingRow[]>([]);
+
   useEffect(() => {
-    fetchOverview()
-      .then((o) => setCount(o.registrations_pending + o.bugs_open + o.resets_pending))
-      .catch(() => {});
+    let cancelled = false;
+    Promise.allSettled([
+      fetchOverview(),
+      adminListRealnameRequests({ status: "pending", page: 1, page_size: 1 }),
+      adminListSchoolVerify({ status: "pending", page: 1, page_size: 1 }),
+      adminListClubApplies({ status: "pending", page: 1, page_size: 1 }),
+      listEmailChangeRequests("pending"),
+    ]).then(([ov, real, school, club, emails]) => {
+      if (cancelled) return;
+      const next: PendingRow[] = [];
+      if (ov.status === "fulfilled") {
+        const o = ov.value;
+        next.push(
+          { key: "reg", label: "admin.navLabel.registrations", href: "/admin/review?tab=registrations", count: o.registrations_pending },
+          { key: "bugs", label: "admin.navLabel.bugs", href: "/admin/review?tab=bugs", count: o.bugs_open },
+          { key: "resets", label: "admin.navLabel.resets", href: "/admin/review?tab=resets", count: o.resets_pending },
+        );
+      }
+      if (real.status === "fulfilled") {
+        next.push({ key: "realname", label: "admin.navLabel.realname", href: "/admin/realname-review", count: real.value.total });
+      }
+      if (school.status === "fulfilled") {
+        next.push({ key: "school", label: "admin.navLabel.schoolVerify", href: "/admin/school-verify", count: school.value.total });
+      }
+      if (club.status === "fulfilled") {
+        next.push({ key: "club", label: "admin.navLabel.clubApply", href: "/admin/club-apply", count: club.value.total });
+      }
+      if (emails.status === "fulfilled") {
+        next.push({ key: "emails", label: "admin.emailChange.title", href: "/admin/email-change-requests", count: emails.value.length });
+      }
+      setRows(next);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  const total = rows.reduce((sum, r) => sum + r.count, 0);
+
   return (
-    <Button asChild variant="ghost" size="icon" aria-label={t("admin.dashboard.pendingTodos")}>
-      <Link href={lp("/admin/review")} className="relative">
-        <Bell className="h-4 w-4" />
-        {count > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
-            {count > 99 ? "99+" : count}
-          </span>
+    <div className="relative">
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={() => setOpen((v) => !v)}
+        aria-label={t("admin.dashboard.pendingTodos")}
+        aria-expanded={open}
+      >
+        <span className="relative">
+          <Bell className="h-4 w-4" />
+          {total > 0 && (
+            <span className="absolute -top-1.5 -right-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
+              {total > 99 ? "99+" : total}
+            </span>
+          )}
+        </span>
+      </Button>
+      <AnimatePresence>
+        {open && (
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+            <motion.div
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.15 }}
+              className="absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border border-border bg-popover p-2 shadow-lg"
+            >
+              <div className="px-2 pb-1.5 text-xs font-semibold text-foreground">
+                {t("admin.dashboard.pendingTodos")}
+              </div>
+              {rows.length === 0 ? (
+                <p className="px-2 py-3 text-xs text-muted-foreground">{t("common.loading")}</p>
+              ) : (
+                <div className="space-y-0.5">
+                  {rows.map((r) => (
+                    <Link
+                      key={r.key}
+                      href={lp(r.href)}
+                      onClick={() => setOpen(false)}
+                      className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    >
+                      <span className="truncate">{t(r.label)}</span>
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-full px-1.5 text-[11px] font-semibold",
+                          r.count > 0
+                            ? "bg-destructive/10 text-destructive"
+                            : "bg-muted text-muted-foreground"
+                        )}
+                      >
+                        {r.count}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+              <div className="mt-2 border-t border-border pt-1.5">
+                <Link
+                  href={lp("/admin/review")}
+                  onClick={() => setOpen(false)}
+                  className="block rounded-md px-2 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+                >
+                  {t("admin.review.title")} →
+                </Link>
+              </div>
+            </motion.div>
+          </>
         )}
-      </Link>
-    </Button>
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -716,6 +945,7 @@ function SidebarContent({
   pathname,
   mailSystemReady,
   onNavigate,
+  onOpenCommand,
   collapsed = false,
 }: {
   t: (k: string) => string;
@@ -730,14 +960,69 @@ function SidebarContent({
   /** V0.5.5 §3.3：邮件模块门禁开关（跟随后端 SystemSetting，前端不写死） */
   mailSystemReady: boolean;
   onNavigate?: () => void;
+  /** 打开全局命令面板（菜单顶部搜索入口，⌘K 同源） */
+  onOpenCommand?: () => void;
   collapsed?: boolean;
 }) {
   const lp = useLocalizedPath();
   const isAdmin = permCtx ? isAdminRole(permCtx.role) : false;
   // ?tab= 深链精确匹配激活态（V0.5.5 §3.1：审核中心多个子项共用 /admin/review）
   const searchParams = useSearchParams();
-  /** 当前展开的一级项 key（仅展开模式生效；折叠模式用 popover） */
-  const [expandedFirst, setExpandedFirst] = useState<string | null>(null);
+  /** 当前展开的一级项 key 列表（仅展开模式生效；折叠模式用 popover）
+   *  V1.0 P1：支持多组同时展开，且记住上次展开状态 */
+  const [expandedKeys, setExpandedKeys] = useState<string[]>(readExpandedKeys);
+
+  /** 快捷键徽标跟随平台：Windows / Linux 显示 Ctrl K，macOS 显示 ⌘K */
+  const [commandKeyLabel, setCommandKeyLabel] = useState("⌘K");
+  useEffect(() => {
+    const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+    const platform = nav.userAgentData?.platform || navigator.platform || "";
+    // 平台信息只在浏览器可读，属「同步外部信息」，与服务端首帧的 ⌘K 兜底并存
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (platform && !/mac/i.test(platform)) setCommandKeyLabel("Ctrl K");
+  }, []);
+
+  /** P1「最近使用」：记录最近访问的一/二级菜单项 */
+  const [recentNav, setRecentNav] = useState<RecentNavItem[]>([]);
+  useEffect(() => {
+    let hit: RecentNavItem | null = null;
+    for (const fl of firstLevelItems) {
+      const flHref = fl.href;
+      if (flHref && lp(flHref) === pathname) {
+        hit = { href: flHref, key: fl.key };
+        break;
+      }
+      for (const c of fl.children ?? []) {
+        if (!c.href) continue;
+        const cPath = lp(c.href).split("?")[0];
+        if (pathname === cPath || pathname.startsWith(`${cPath}/`)) {
+          hit = { href: c.href, key: c.key };
+          break;
+        }
+      }
+      if (hit) break;
+    }
+    if (hit) {
+      const entry = hit;
+      const prev = readRecentNav().filter((x) => x.href !== entry.href);
+      writeRecentNav([entry, ...prev]);
+    }
+    setRecentNav(readRecentNav());
+    // lp 每次渲染都是新函数，这里只按路由变化重算
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+
+  function toggleExpandedKey(key: string) {
+    setExpandedKeys((prev) => {
+      const next = prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key];
+      try {
+        window.localStorage.setItem(SIDEBAR_EXPANDED_KEY, JSON.stringify(next));
+      } catch {
+        /* localStorage 不可用时静默 */
+      }
+      return next;
+    });
+  }
   /** 折叠模式下当前悬浮的一级项 key（控制 popover 显示） */
   const [hoveredFirst, setHoveredFirst] = useState<string | null>(null);
 
@@ -788,13 +1073,12 @@ function SidebarContent({
     return fl.visibleChildren.some((c) => c.href && isItemActive(c.href));
   });
 
-  /** 初始展开 active 一级项（仅展开模式；折叠模式不展开，靠 popover） */
+  /** 进入某分组时自动展开它，但不收起用户已打开的其他分组 */
   useEffect(() => {
     if (!collapsed && activeFirstLevel) {
-      setExpandedFirst(activeFirstLevel.key);
-    }
-    if (collapsed) {
-      setExpandedFirst(null);
+      setExpandedKeys((prev) =>
+        prev.includes(activeFirstLevel.key) ? prev : [...prev, activeFirstLevel.key],
+      );
     }
   }, [collapsed, activeFirstLevel?.key]);
 
@@ -854,7 +1138,7 @@ function SidebarContent({
     const isActiveItem = fl === activeFirstLevel;
     const isPlaceholder = fl.placeholder || !href;
     const hasChildren = fl.visibleChildren.length > 0;
-    const isExpanded = expandedFirst === fl.key;
+    const isExpanded = expandedKeys.includes(fl.key);
     // V0.5.5 §3.3：门禁未放行 → 视觉置灰但仍可点击，悬浮显示 tooltip 引导文案
     const gated = fl.gate === "mail_system_ready" && !mailSystemReady;
 
@@ -925,9 +1209,7 @@ function SidebarContent({
           <button
             type="button"
             title={t(fl.key)}
-            onClick={() =>
-              setExpandedFirst((v) => (v === fl.key ? null : fl.key))
-            }
+            onClick={() => toggleExpandedKey(fl.key)}
             className={cn(
               "inline-flex items-center justify-start gap-3 whitespace-nowrap rounded-sm text-[15px] leading-[1.2] font-semibold transition-all duration-[180ms] ease-in-out w-full px-[14px] py-[10px] [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
               isActiveItem
@@ -976,13 +1258,67 @@ function SidebarContent({
   return (
     <nav
       className={cn(
-        "flex-1 min-h-0 py-3",
+        "flex-1 min-h-0 flex flex-col py-3",
         // 折叠模式不裁切 overflow，让 popover 能溢出 aside 边界显示
-        // 展开模式 overflow-y-auto + overscroll-contain，让长子菜单可独立滚动且不向主区链入（V0.5.5 §2）
-        collapsed ? "px-2" : "px-3 overflow-y-auto overscroll-contain"
+        // 展开模式列表区独立滚动，且不向主区链入（V0.5.5 §2）；搜索框固定在最上方不随列表滚走
+        collapsed ? "px-2" : "px-3"
       )}
     >
-      <div className="space-y-0.5">
+      {/* 菜单搜索入口（放在菜单栏最上方，与主流后台/上游 Kirameku 的位置一致） */}
+      {onOpenCommand &&
+        (collapsed ? (
+          <button
+            type="button"
+            onClick={onOpenCommand}
+            title={t("admin.command.title")}
+            aria-label={t("admin.command.title")}
+            aria-keyshortcuts="Control+K Meta+K"
+            className="mb-2 flex h-9 w-full items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+          >
+            <SearchIcon aria-hidden="true" className="h-4 w-4" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenCommand}
+            aria-label={t("admin.command.title")}
+            aria-keyshortcuts="Control+K Meta+K"
+            className="mb-2 flex w-full items-center gap-2 rounded-lg border border-border/70 bg-background/60 px-2.5 py-2 text-left text-[13px] text-muted-foreground transition-colors hover:border-sky-400/70 hover:text-foreground"
+          >
+            <SearchIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{t("admin.command.placeholder")}</span>
+            <kbd className="shrink-0 rounded border border-border bg-muted/60 px-1 py-0.5 font-mono text-[10px] leading-none">
+              {commandKeyLabel}
+            </kbd>
+          </button>
+        ))}
+      <div
+        className={cn(
+          "space-y-0.5",
+          collapsed ? "min-h-0" : "min-h-0 overflow-y-auto overscroll-contain"
+        )}
+      >
+        {/* P1「最近使用」：只放最近 3 条，避免占满侧边栏 */}
+        {!collapsed && recentNav.length > 0 && (
+          <div className="pb-2">
+            <p className="px-2 pb-1 text-[11px] uppercase tracking-wide text-muted-foreground/60">
+              {t("admin.command.recent")}
+            </p>
+            {recentNav.slice(0, 3).map((r) => (
+              <Link
+                key={r.href}
+                href={r.href}
+                onClick={onNavigate}
+                title={t(r.key)}
+                className="flex items-center gap-2 rounded-sm px-2 py-1.5 text-[13px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+              >
+                <History className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{t(r.key)}</span>
+              </Link>
+            ))}
+            <div className="mt-1.5 border-b border-border/60" />
+          </div>
+        )}
         {visibleFirstLevel.map((fl, i) => (
           <div
             key={fl.key}
@@ -1014,7 +1350,7 @@ function AdminBreadcrumb(props: {
   } | null;
 }) {
   return (
-    <Suspense fallback={<div className="h-10 shrink-0 border-b border-border bg-background" />}>
+    <Suspense fallback={<div className="h-9 shrink-0" />}>
       <AdminBreadcrumbInner {...props} />
     </Suspense>
   );
@@ -1118,7 +1454,7 @@ function AdminBreadcrumbInner({
   return (
     <nav
       aria-label="Breadcrumb"
-      className="ui-touch-xy flex items-center h-10 px-4 md:px-8 border-b border-border bg-background text-xs text-muted-foreground overflow-x-auto"
+      className="ui-touch-xy flex h-9 min-w-0 items-center px-1 text-xs text-muted-foreground overflow-x-auto"
     >
       <Link
         href={`/${locale}`}

@@ -146,7 +146,8 @@
       "loginNow": "ログインする",
       "noAccount": "アカウントをお持ちでないですか？",
       "registerNow": "新規登録"
-    }
+    },
+    "friends": "フレンド"
   },
   "common": {
     "learnMore": "詳しく見る",
@@ -1393,8 +1394,8 @@
     },
     "login": {
       "title": "ユーザーログイン",
-      "brandHeadline": "Making technology visible.",
-      "brandTagline": "Computer Association · Guangdong University of Education",
+      "brandHeadline": "テクノロジーを、見える形に。",
+      "brandTagline": "広東第二師範学院 コンピューター協会 · 花都キャンパス",
       "subtitle": "おかえりなさい、続行するにはログインしてください",
       "username": "ユーザー名",
       "usernamePlaceholder": "ユーザー名を入力してください",
@@ -1790,10 +1791,10 @@
       "deltaVsPrev": "前期比",
       "statsPending": "審閲待ち",
       "statsBugs": "未処理バグ",
-      "subtitle": "Site activity and pending work at a glance",
+      "subtitle": "サイトの運用状況と未処理タスクを一画面で、重要データをひと目で把握",
       "statsResets": "Reset requests",
       "chartActivityTitle": "Registrations by activity",
-      "chartStatusTitle": "Activity registration status",
+      "chartStatusTitle": "イベント参加申込の状況",
       "chartEmpty": "No data yet",
       "recentRegistrations": "Latest registrations",
       "recentBugs": "Latest bug reports",
@@ -1896,7 +1897,8 @@
       "securityQuestions": "Security questions",
       "systemReset": "System reset",
       "auditLogs": "Audit logs",
-      "petAudit": "ペット監査"
+      "petAudit": "ペット監査",
+      "sessions": "セッション"
     },
     "nav": {
       "dashboard": "概要",
@@ -2137,7 +2139,9 @@
         "published": "公開済み",
         "registration_open": "申し込み受付中",
         "archived": "アーカイブ"
-      }
+      },
+      "coverUpload": "カバー画像をアップロード",
+      "coverUploaded": "カバー画像をアップロードしました"
     },
     "recycle": {
       "title": "ゴミ箱",
@@ -2466,13 +2470,16 @@
           "vice_president": "副部長",
           "member": "部員"
         }
-      }
+      },
+      "deleteLabel": "アカウント削除",
+      "breakGlassHint": "Break-Glass 緊急アカウント：取り消せません。対象のユーザー名を入力して解除してください。"
     },
     "permissions": {
       "moduleCol": "モジュール",
       "actions": {
         "view": "閲覧",
-        "manage": "管理"
+        "manage": "管理",
+        "delete": "削除"
       },
       "modules": {
         "dashboard": "ダッシュボード",
@@ -2509,7 +2516,7 @@
       "roleDefsTitle": "ロール定義",
       "memberCount": "メンバー {count} 名",
       "matrixTitle": "権限マトリクス",
-      "matrixHint": "「許可」＝閲覧＋管理、「読み取り専用」＝閲覧のみ、「拒否」＝権限なし。super_admin 列はロックされており、保存すると即時反映されます。",
+      "matrixHint": "「許可」= 閲覧＋編集＋削除；「編集」= 編集のみ（削除不可）；「削除」= 削除のみ；「閲覧」= 閲覧のみ；「拒否」= 権限なし。super_admin 列はロック済みで、保存後すぐに反映されます。",
       "colModule": "権限モジュール",
       "actionManage": "管理",
       "actionView": "閲覧",
@@ -2543,7 +2550,9 @@
       "matrixDirtyHint": "未保存の変更があります",
       "levelAllow": "許可",
       "levelView": "閲覧のみ",
-      "levelNone": "拒否"
+      "levelNone": "拒否",
+      "levelEdit": "編集",
+      "levelDeleteOnly": "削除のみ"
     },
     "systemReset": {
       "title": "システムリセット（高危険度の操作）",
@@ -2980,7 +2989,8 @@
       "regSearchPlaceholder": "氏名 / 学籍番号 / 学院を検索",
       "regFilterAll": "すべて",
       "regEmpty": "申し込み記録はありません",
-      "errNotEnded": "イベントが終了していないため、統計スナップショットを生成できません"
+      "errNotEnded": "イベントが終了していないため、統計スナップショットを生成できません",
+      "finalizeDesc": "現在の申込データから統計スナップショットを再生成します。既存のスナップショットは上書きされます。"
     },
     "oauth": {
       "title": "外部ログインチャネル",
@@ -3046,7 +3056,9 @@
         "cover": "カバー",
         "member": "メンバー",
         "misc": "その他"
-      }
+      },
+      "uploaded": "ファイルをアップロードしました",
+      "deleted": "ファイルを削除しました"
     },
     "auditLogs": {
       "title": "操作ログ",
@@ -3158,6 +3170,77 @@
       "emojiPlaceholder": "例：🌟",
       "bgColor": "背景色",
       "textColor": "文字色"
+    },
+    "command": {
+      "title": "クイック移動",
+      "placeholder": "ページや機能を検索…",
+      "empty": "一致するページがありません",
+      "recent": "最近のアクセス",
+      "hint": "⌘K または Ctrl+K で開く"
+    },
+    "notice": {
+      "done": "完了しました",
+      "batchDone": "{count} 件を処理しました",
+      "failed": "操作に失敗しました"
+    },
+    "list": {
+      "columns": "列の設定",
+      "columnsHint": "表示する列を選択",
+      "reset": "既定に戻す",
+      "density": "行の高さ",
+      "densityCozy": "標準",
+      "densityCompact": "コンパクト",
+      "sortAsc": "昇順",
+      "sortDesc": "降順",
+      "clearSort": "並べ替えを解除",
+      "fullscreen": "全画面",
+      "fullscreenExit": "全画面を終了"
+    },
+    "danger": {
+      "hint": "この操作を確認するには「{phrase}」と入力してください",
+      "confirm": "実行する",
+      "mismatch": "入力が一致しません。確認してください",
+      "purgeTitle": "完全削除の確認"
+    },
+    "crop": {
+      "title": "画像を切り抜く",
+      "hint": "ドラッグで位置を調整し、スライダーで拡大してから確定してください",
+      "zoom": "拡大",
+      "apply": "この切り抜きを使用"
+    },
+    "friends": {
+      "saved": "リンクを保存しました",
+      "deleted": "リンクを削除しました"
+    },
+    "sessions": {
+      "title": "ログインセッション",
+      "subtitle": "サイト全体のログインセッション。失効させるとその端末は即座にログアウトされます。",
+      "account": "アカウント",
+      "device": "端末",
+      "ip": "IP / 地域",
+      "unknownLocation": "不明な地域",
+      "lastActive": "最終アクセス",
+      "loginAt": "ログイン日時",
+      "remember": "端末を記憶",
+      "rememberYes": "はい",
+      "rememberNo": "いいえ",
+      "current": "現在のセッション",
+      "revokedBadge": "ログアウト済み",
+      "revoke": "強制ログアウト",
+      "revokeTitle": "このセッションを失効させますか？",
+      "revokeConfirm": "端末「{device}」は即座にログアウトされ、再ログインが必要になります。",
+      "revoked": "セッションを失効させました",
+      "revokedSelf": "現在のセッションをログアウトしました。再度ログインしてください。",
+      "searchPlaceholder": "アカウント / メール / IP / 端末",
+      "onlyActive": "オンラインのみ",
+      "allSessions": "すべての記録",
+      "empty": "セッションなし",
+      "idle": {
+        "0": "期間指定なし",
+        "30": "直近30分",
+        "120": "直近2時間",
+        "1440": "直近24時間"
+      }
     }
   },
   "ban": {

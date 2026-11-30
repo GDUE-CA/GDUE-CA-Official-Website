@@ -146,7 +146,8 @@
       "loginNow": "Accedi ora",
       "noAccount": "Non hai un account?",
       "registerNow": "Registrati ora"
-    }
+    },
+    "friends": "Amici"
   },
   "common": {
     "learnMore": "Scopri di più",
@@ -1394,7 +1395,7 @@
     "login": {
       "title": "Bentornato",
       "brandHeadline": "Rendere visibile la tecnologia.",
-      "brandTagline": "Computer Association · Guangdong University of Education",
+      "brandTagline": "Associazione Informatica · Università Normale n. 2 del Guangdong (campus di Huadu)",
       "subtitle": "Accedi per gestire il sito del club, i contenuti e i membri.",
       "username": "Email o nome utente",
       "usernamePlaceholder": "Inserisci email o nome utente",
@@ -1790,10 +1791,10 @@
       "deltaVsPrev": "vs periodo precedente",
       "statsPending": "Iscrizioni in attesa",
       "statsBugs": "Bug irrisolti",
-      "subtitle": "Site activity and pending work at a glance",
+      "subtitle": "Attività del sito e lavoro in sospeso in un colpo d'occhio",
       "statsResets": "Reset requests",
       "chartActivityTitle": "Registrations by activity",
-      "chartStatusTitle": "Activity registration status",
+      "chartStatusTitle": "Stato delle iscrizioni alle attività",
       "chartEmpty": "No data yet",
       "recentRegistrations": "Latest registrations",
       "recentBugs": "Latest bug reports",
@@ -1896,7 +1897,8 @@
       "securityQuestions": "Security questions",
       "systemReset": "System reset",
       "auditLogs": "Audit logs",
-      "petAudit": "Audit del pet"
+      "petAudit": "Audit del pet",
+      "sessions": "Sessioni"
     },
     "nav": {
       "dashboard": "Panoramica",
@@ -2137,7 +2139,9 @@
         "published": "Pubblicata",
         "registration_open": "Iscrizioni aperte",
         "archived": "Archiviata"
-      }
+      },
+      "coverUpload": "Carica copertina",
+      "coverUploaded": "Copertina caricata"
     },
     "recycle": {
       "title": "Cestino dei contenuti",
@@ -2466,13 +2470,16 @@
           "vice_president": "Vicepresidente",
           "member": "Socio"
         }
-      }
+      },
+      "deleteLabel": "Elimina account",
+      "breakGlassHint": "Account Break-Glass di emergenza: azione irreversibile. Digita lo username di destinazione per sbloccare."
     },
     "permissions": {
       "moduleCol": "Modulo",
       "actions": {
         "view": "Visualizza",
-        "manage": "Gestisci"
+        "manage": "Gestisci",
+        "delete": "Elimina"
       },
       "modules": {
         "dashboard": "Panoramica",
@@ -2509,7 +2516,7 @@
       "roleDefsTitle": "Definizioni dei ruoli",
       "memberCount": "{count} membri",
       "matrixTitle": "Matrice dei permessi",
-      "matrixHint": "«Consenti» = visualizza + gestisci; «Sola lettura» = solo visualizzazione; «Nega» = nessun permesso. La colonna super_admin è bloccata; le modifiche hanno effetto immediato dopo il salvataggio.",
+      "matrixHint": "«Consenti» = visualizza + modifica + elimina; «Modifica» = modifica senza eliminare; «Elimina» = solo eliminazione; «Lettura» = sola visualizzazione; «Nega» = nessun accesso. La colonna super_admin è bloccata; le modifiche si applicano subito.",
       "colModule": "Modulo di permesso",
       "actionManage": "Gestisci",
       "actionView": "Visualizza",
@@ -2543,7 +2550,9 @@
       "matrixDirtyHint": "Modifiche non salvate",
       "levelAllow": "Consenti",
       "levelView": "Sola lettura",
-      "levelNone": "Nega"
+      "levelNone": "Nega",
+      "levelEdit": "Modifica",
+      "levelDeleteOnly": "Solo elimina"
     },
     "systemReset": {
       "title": "Ripristino del sistema (operazione ad alto rischio)",
@@ -2980,7 +2989,8 @@
       "regSearchPlaceholder": "Cerca nome / matricola / facoltà",
       "regFilterAll": "Tutti",
       "regEmpty": "Nessuna iscrizione registrata",
-      "errNotEnded": "L'attività non è ancora conclusa, impossibile generare lo snapshot statistico"
+      "errNotEnded": "L'attività non è ancora conclusa, impossibile generare lo snapshot statistico",
+      "finalizeDesc": "L’istantanea verrà ricalcolata dai dati di iscrizione attuali e sostituirà quella esistente."
     },
     "oauth": {
       "title": "Canali di accesso di terze parti",
@@ -3046,7 +3056,9 @@
         "cover": "Copertine",
         "member": "Membri",
         "misc": "Altro"
-      }
+      },
+      "uploaded": "File caricato",
+      "deleted": "File eliminato"
     },
     "auditLogs": {
       "title": "Registro delle operazioni",
@@ -3158,6 +3170,77 @@
       "emojiPlaceholder": "ad es. 🌟",
       "bgColor": "Colore di sfondo",
       "textColor": "Colore del testo"
+    },
+    "command": {
+      "title": "Accesso rapido",
+      "placeholder": "Cerca pagine e funzioni…",
+      "empty": "Nessuna pagina corrispondente",
+      "recent": "Visitati di recente",
+      "hint": "Apri con ⌘K o Ctrl+K"
+    },
+    "notice": {
+      "done": "Fatto",
+      "batchDone": "{count} elementi elaborati",
+      "failed": "Azione non riuscita"
+    },
+    "list": {
+      "columns": "Colonne",
+      "columnsHint": "Scegli le colonne da mostrare",
+      "reset": "Ripristina predefiniti",
+      "density": "Densità",
+      "densityCozy": "Standard",
+      "densityCompact": "Compatta",
+      "sortAsc": "Ordine crescente",
+      "sortDesc": "Ordine decrescente",
+      "clearSort": "Annulla ordinamento",
+      "fullscreen": "Schermo intero",
+      "fullscreenExit": "Esci da schermo intero"
+    },
+    "danger": {
+      "hint": "Digita «{phrase}» per confermare questa azione",
+      "confirm": "Conferma azione",
+      "mismatch": "Il testo non corrisponde, controlla di nuovo",
+      "purgeTitle": "Conferma eliminazione definitiva"
+    },
+    "crop": {
+      "title": "Ritaglia l'immagine",
+      "hint": "Trascina l'immagine per riposizionarla, poi regola lo zoom con il cursore",
+      "zoom": "Zoom",
+      "apply": "Usa questo ritaglio"
+    },
+    "friends": {
+      "saved": "Link salvato",
+      "deleted": "Link eliminato"
+    },
+    "sessions": {
+      "title": "Sessioni attive",
+      "subtitle": "Tutti gli accessi del sito; revocare disconnette subito quel dispositivo.",
+      "account": "Account",
+      "device": "Dispositivo",
+      "ip": "IP / Località",
+      "unknownLocation": "Località sconosciuta",
+      "lastActive": "Ultima attività",
+      "loginAt": "Accesso",
+      "remember": "Dispositivo memorizzato",
+      "rememberYes": "Sì",
+      "rememberNo": "No",
+      "current": "Sessione corrente",
+      "revokedBadge": "Disconnessa",
+      "revoke": "Revoca",
+      "revokeTitle": "Revocare questa sessione?",
+      "revokeConfirm": "Il dispositivo «{device}» verrà disconnesso e dovrà accedere di nuovo.",
+      "revoked": "Sessione revocata",
+      "revokedSelf": "Hai disconnesso la sessione corrente: accedi di nuovo.",
+      "searchPlaceholder": "Account / email / IP / dispositivo",
+      "onlyActive": "Solo attive",
+      "allSessions": "Tutti i record",
+      "empty": "Nessuna sessione",
+      "idle": {
+        "0": "Qualsiasi momento",
+        "30": "Ultimi 30 min",
+        "120": "Ultime 2 ore",
+        "1440": "Ultime 24 ore"
+      }
     }
   },
   "ban": {

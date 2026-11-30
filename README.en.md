@@ -152,7 +152,7 @@ GDUE-CA-Official-Website/
 │   └── tests/                        #   pytest tests
 ├── deploy/                           # Deployment directory
 │   └── scripts/post_deploy.sh        #   Static maintenance page deploy script (syncs to /var/www/maintenance)
-├── docs/                             # SPEC.md / BREAK_GLASS_OPS.md etc.
+├── docs/                             # Documentation entry: docs/README.md (architecture/admin IA/pet/i18n/ops)
 └── .env.example                      # Environment variable template
 ```
 

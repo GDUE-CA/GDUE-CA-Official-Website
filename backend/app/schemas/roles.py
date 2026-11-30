@@ -4,7 +4,7 @@
 """
 from pydantic import BaseModel, Field, field_validator
 
-from app.core.permissions import ALL_ACTIONS, PERMISSION_MODULES
+from app.core.permissions import STORED_ACTIONS, PERMISSION_MODULES
 from app.core.security import Role
 
 # 内置角色保护规则：super_admin 仅查看；其余内置可编辑不可删除
@@ -77,9 +77,13 @@ class MatrixSavePayload(BaseModel):
 
 
 def _check_matrix(matrix: dict[str, list[str]]) -> None:
-    """模块/动作白名单校验（field_validator 外复用）。"""
+    """模块/动作白名单校验（field_validator 外复用）。
+
+    动作集合除 view / manage / delete 外，还允许存储标记 `!delete`
+    （表示「显式禁止删除」，供「能改不能删」这种组合表达）。
+    """
     for module, actions in matrix.items():
         if module not in PERMISSION_MODULES:
             raise ValueError(f"未知权限模块：{module}")
-        if not isinstance(actions, list) or any(a not in ALL_ACTIONS for a in actions):
+        if not isinstance(actions, list) or any(a not in STORED_ACTIONS for a in actions):
             raise ValueError(f"非法动作集合：{module}")

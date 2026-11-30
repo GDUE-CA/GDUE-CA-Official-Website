@@ -8,6 +8,7 @@
  * - 状态名称复用 admin.registrations.statuses.*，徽章色调对齐审核中心
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DangerConfirm } from "@/components/admin/shared/DangerConfirm";
 import { cn } from "@/lib/utils";
 import Loader2 from "@/assets/icons/status/loader-2.svg";
 import Plus from "@/assets/icons/action/plus.svg";
@@ -17,6 +18,9 @@ import Download from "@/assets/icons/action/download.svg";
 import ClipboardList from "@/assets/icons/action/clipboard-list.svg";
 import FileText from "@/assets/icons/status/file-text.svg";
 import { useI18n } from "@/i18n/provider";
+import { notify } from "@/components/ui/notice";
+import { useListQuery } from "@/components/admin/shared/useListQuery";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -104,11 +108,17 @@ function InfosTab() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  // P0-2：关键词 / 启用状态 / 页码写进 URL（信息列表用默认 key）
+  const listQuery = useListQuery(
+    ["q", "enabled", "page"] as const,
+    { page: "1" }
+  );
+  const query = listQuery.values.q;
+  const enabledFilter = listQuery.values.enabled as "" | "enabled" | "disabled";
+  const page = Math.max(1, Number(listQuery.values.page) || 1);
+  // 输入草稿：防抖 300ms 后写 URL
+  const [q, setQ] = useState(query);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [enabledFilter, setEnabledFilter] = useState<"" | "enabled" | "disabled">("");
-  const [page, setPage] = useState(1);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const [open, setOpen] = useState(false);
@@ -147,16 +157,21 @@ function InfosTab() {
     load();
   }, [load]);
 
-  useEffect(() => {
+  /** 搜索输入：即时反馈草稿，防抖 300ms 后写 URL（招募信息列表） */
+  function handleSearch(value: string) {
+    setQ(value);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setQuery(q);
-      setPage(1);
-    }, 300);
+    debounceRef.current = setTimeout(
+      () => listQuery.setMany({ q: value, page: "" }),
+      300
+    );
+  }
+
+  useEffect(() => {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [q]);
+  }, []);
 
   function openCreate() {
     setEditing(null);
@@ -216,14 +231,24 @@ function InfosTab() {
     }
   }
 
-  async function handleDelete(id: number) {
-    if (!confirm(t("admin.recruitment.infoDeleteConfirm"))) return;
+  const [delTarget, setDelTarget] = useState<RecruitmentInfo | null>(null);
+  const [delBusy, setDelBusy] = useState(false);
+
+  async function runDelete(info: RecruitmentInfo) {
+    setDelBusy(true);
     try {
-      await adminDeleteRecruitmentInfo(id);
+      await adminDeleteRecruitmentInfo(info.id);
       setNotice(t("admin.recruitment.infoDeleted"));
       await load();
+      setDelTarget(null);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Delete failed");
+      notify({
+        kind: "error",
+        message: t("common.error"),
+        description: e instanceof Error ? e.message : undefined,
+      });
+    } finally {
+      setDelBusy(false);
     }
   }
 
@@ -252,10 +277,7 @@ function InfosTab() {
             <div className="flex items-center gap-2">
               <select
                 value={enabledFilter}
-                onChange={(e) => {
-                  setEnabledFilter(e.target.value as "" | "enabled" | "disabled");
-                  setPage(1);
-                }}
+                onChange={(e) => listQuery.setMany({ enabled: e.target.value, page: "" })}
                 className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                 aria-label={t("admin.recruitment.infoColEnabled")}
               >
@@ -266,7 +288,7 @@ function InfosTab() {
               <Input
                 placeholder={t("admin.recruitment.infoSearchPlaceholder")}
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
+                onChange={(e) => handleSearch(e.target.value)}
                 className="max-w-xs"
               />
             </div>
@@ -274,9 +296,16 @@ function InfosTab() {
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="flex items-center gap-2 text-muted-foreground py-8 justify-center">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t("common.loading")}
+            <div className="space-y-2" aria-hidden="true">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="rounded-xl border border-border p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <Skeleton className="h-4 w-40" />
+                    <Skeleton className="h-4 w-16" rounded="full" />
+                  </div>
+                  <Skeleton className="mt-2.5 h-3 w-2/3" />
+                </div>
+              ))}
             </div>
           ) : error ? (
             <p className="text-sm text-destructive py-8 text-center">{error}</p>
@@ -333,7 +362,7 @@ function InfosTab() {
                     <Button variant="ghost" size="icon" onClick={() => openEdit(info)} aria-label={t("admin.recruitment.infoEditBtn")}>
                       <Pencil className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => handleDelete(info.id)} aria-label={t("admin.recruitment.infoDeleteBtn")}>
+                    <Button variant="ghost" size="icon" onClick={() => setDelTarget(info)} aria-label={t("admin.recruitment.infoDeleteBtn")}>
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>
@@ -355,7 +384,7 @@ function InfosTab() {
                   size="sm"
                   variant="outline"
                   disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  onClick={() => listQuery.setValue("page", String(Math.max(1, page - 1)))}
                 >
                   {t("admin.security.prev")}
                 </Button>
@@ -363,7 +392,7 @@ function InfosTab() {
                   size="sm"
                   variant="outline"
                   disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  onClick={() => listQuery.setValue("page", String(Math.min(totalPages, page + 1)))}
                 >
                   {t("admin.security.next")}
                 </Button>
@@ -463,6 +492,21 @@ function InfosTab() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* P2：删除改为输入标题确认 */}
+      <DangerConfirm
+        open={!!delTarget}
+        onOpenChange={(next) => {
+          if (!next) setDelTarget(null);
+        }}
+        title={t("admin.recruitment.infoDeleteConfirm")}
+        phrase={delTarget?.title ?? ""}
+        confirmLabel={t("admin.recruitment.infoDeleteBtn")}
+        busy={delBusy}
+        onConfirm={() => {
+          if (delTarget) return runDelete(delTarget);
+        }}
+      />
     </div>
   );
 }
@@ -479,12 +523,19 @@ function RegistrationsTab() {
   const [notice, setNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  // P0-2：报名列表的筛选写进 URL，键名加 r 前缀避免与招募信息列表串味
+  const listQuery = useListQuery(
+    ["rq", "rstatus", "rposition", "rpage"] as const,
+    { rpage: "1" }
+  );
+  const query = listQuery.values.rq;
+  const statusFilter = listQuery.values.rstatus as "" | RegistrationStatus;
+  const position = listQuery.values.rposition;
+  const page = Math.max(1, Number(listQuery.values.rpage) || 1);
+  // 输入草稿：防抖 300ms 后写 URL
+  const [q, setQ] = useState(query);
+  const [positionDraft, setPositionDraft] = useState(position);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [statusFilter, setStatusFilter] = useState<"" | RegistrationStatus>("");
-  const [position, setPosition] = useState("");
-  const [page, setPage] = useState(1);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const load = useCallback(async () => {
@@ -512,15 +563,30 @@ function RegistrationsTab() {
   }, [load]);
 
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setQuery(q);
-      setPage(1);
-    }, 300);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [q]);
+  }, []);
+
+  /** 关键词输入：防抖 300ms 写 URL */
+  function handleSearch(value: string) {
+    setQ(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(
+      () => listQuery.setMany({ rq: value, rpage: "" }),
+      300
+    );
+  }
+
+  /** 意向岗位输入：同样防抖写 URL */
+  function handlePosition(value: string) {
+    setPositionDraft(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(
+      () => listQuery.setMany({ rposition: value, rpage: "" }),
+      300
+    );
+  }
 
   /** 导出：Blob → 临时 <a> 触发下载 */
   async function handleExport(format: "csv" | "xlsx") {
@@ -542,11 +608,11 @@ function RegistrationsTab() {
       URL.revokeObjectURL(url);
       setNotice(t("admin.recruitment.regExportDone"));
     } catch (e) {
-      alert(
-        `${t("admin.recruitment.regExportFailed")}: ${
-          e instanceof Error ? e.message : "Export failed"
-        }`
-      );
+      notify({
+        kind: "error",
+        message: t("admin.recruitment.regExportFailed"),
+        description: e instanceof Error ? e.message : undefined,
+      });
     } finally {
       setExporting(false);
     }
@@ -582,10 +648,7 @@ function RegistrationsTab() {
           <div className="flex items-center gap-2 flex-wrap pt-2">
             <select
               value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value as "" | RegistrationStatus);
-                setPage(1);
-              }}
+              onChange={(e) => listQuery.setMany({ rstatus: e.target.value, rpage: "" })}
               className="h-9 rounded-md border border-input bg-background px-2 text-sm"
               aria-label={t("admin.registrations.filterStatus")}
             >
@@ -598,26 +661,30 @@ function RegistrationsTab() {
             </select>
             <Input
               placeholder={t("admin.recruitment.regFilterPosition")}
-              value={position}
-              onChange={(e) => {
-                setPosition(e.target.value);
-                setPage(1);
-              }}
+              value={positionDraft}
+              onChange={(e) => handlePosition(e.target.value)}
               className="max-w-[180px]"
             />
             <Input
               placeholder={t("admin.recruitment.regSearchPlaceholder")}
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => handleSearch(e.target.value)}
               className="max-w-xs"
             />
           </div>
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="flex items-center gap-2 text-muted-foreground py-8 justify-center">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t("common.loading")}
+            <div className="space-y-2" aria-hidden="true">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="rounded-xl border border-border p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <Skeleton className="h-4 w-40" />
+                    <Skeleton className="h-4 w-16" rounded="full" />
+                  </div>
+                  <Skeleton className="mt-2.5 h-3 w-2/3" />
+                </div>
+              ))}
             </div>
           ) : error ? (
             <p className="text-sm text-destructive py-8 text-center">{error}</p>
@@ -697,7 +764,7 @@ function RegistrationsTab() {
                   size="sm"
                   variant="outline"
                   disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  onClick={() => listQuery.setValue("rpage", String(Math.max(1, page - 1)))}
                 >
                   {t("admin.security.prev")}
                 </Button>
@@ -705,7 +772,7 @@ function RegistrationsTab() {
                   size="sm"
                   variant="outline"
                   disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  onClick={() => listQuery.setValue("rpage", String(Math.min(totalPages, page + 1)))}
                 >
                   {t("admin.security.next")}
                 </Button>
