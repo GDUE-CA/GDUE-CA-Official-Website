@@ -12,7 +12,7 @@
  * 自己的 free roam / 拖拽 / 抛掷物理在整个视口里走，面板和工具栏只是
  * 根据 `onPose` 回报的脚底坐标贴在它旁边。
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { PetSfx } from "@/lib/pet/sfx";
 
 type Point = { x: number; y: number; t?: number };
@@ -55,6 +55,8 @@ export type CoopanionPose = {
   /** 头顶气泡锚点，跟 Coopanion 身体自己算的头部位置走。 */
   anchorX?: number;
   anchorY?: number;
+  /** 身体实际渲染包围盒（视口坐标）。面板/工具栏用它贴边，避免只靠逻辑坐标。 */
+  body?: { left: number; top: number; right: number; bottom: number };
 };
 export type CoopanionFigure = "big-fish" | "claude";
 
@@ -158,6 +160,10 @@ export function CoopanionStage({
   const dblRef = useRef(onDoubleClick);
   const sfxRef = useRef(sfx);
   const scaleRef = useRef(scale);
+  const lastTapAt = useRef(0);
+  const touchPressPoint = useRef<{ x: number; y: number } | null>(null);
+  const lastTouchPoint = useRef<{ x: number; y: number } | null>(null);
+  const longPressTimer = useRef<number | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
 
@@ -215,6 +221,27 @@ export function CoopanionStage({
         }
         if (!figureObject) throw new Error("figure pack did not load");
 
+        let lastPointerWasTouch = false;
+        const clearLongPress = () => {
+          if (longPressTimer.current !== undefined) {
+            window.clearTimeout(longPressTimer.current);
+            longPressTimer.current = undefined;
+          }
+          touchPressPoint.current = null;
+        };
+        // 触屏没有 dblclick：两次轻点（间隔 < 320ms）直接当作双击打开聊天，
+        // 单击仍然交给 Coopanion 自己的戳一戳。
+        const handlePetTouch = () => {
+          const now = performance.now();
+          patRef.current();
+          if (lastPointerWasTouch && now - lastTapAt.current < 320) {
+            lastTapAt.current = 0;
+            dblRef.current?.();
+          } else {
+            lastTapAt.current = now;
+          }
+        };
+
         const bounds = () => {
           const rect = host.getBoundingClientRect();
           return {
@@ -239,7 +266,7 @@ export function CoopanionStage({
             bounds,
             onEvent: (kind: string, detail?: { kind?: string }) => {
               if (kind === "touch" && (detail?.kind === "pet" || detail?.kind === "poke")) {
-                patRef.current();
+                handlePetTouch();
               }
             },
           },
@@ -258,11 +285,24 @@ export function CoopanionStage({
           const target = event.target;
           if (contained && target instanceof Node && !host.contains(target)) return;
           if (target instanceof Element && target.closest("button, a, input, textarea, select, label, [data-pet-ui]")) return;
-          const hit = ctl.pointerDown(point(event, host));
+          const stagePoint = point(event, host);
+          lastPointerWasTouch = event.pointerType === "touch" || event.pointerType === "pen";
+          if (lastPointerWasTouch) lastTouchPoint.current = stagePoint;
+          const hit = ctl.pointerDown(stagePoint);
           if (!hit) return;
           held = true;
           event.preventDefault();
           event.stopImmediatePropagation();
+          clearLongPress();
+          if (!lastPointerWasTouch) return;
+          touchPressPoint.current = { x: event.clientX, y: event.clientY };
+          // 长按身体等价于右键：在按下的位置打开桌宠菜单，不打断页面滚动。
+          longPressTimer.current = window.setTimeout(() => {
+            longPressTimer.current = undefined;
+            touchPressPoint.current = null;
+            menuRef.current?.({ x: event.clientX, y: event.clientY });
+            if (navigator.vibrate) navigator.vibrate(10);
+          }, 560);
         };
         const move = (event: PointerEvent) => {
           if (!alive || !ctl) return;
@@ -272,7 +312,12 @@ export function CoopanionStage({
             document.body.style.cursor = "";
             return;
           }
-          const cursor = ctl.pointerMove(point(event, host));
+          const stagePoint = point(event, host);
+          if (event.pointerType === "touch" || event.pointerType === "pen") lastTouchPoint.current = stagePoint;
+          if (touchPressPoint.current && Math.hypot(event.clientX - touchPressPoint.current.x, event.clientY - touchPressPoint.current.y) > 10) {
+            clearLongPress();
+          }
+          const cursor = ctl.pointerMove(stagePoint);
           hoverRef.current?.(cursor === "grab" || cursor === "grabbing");
           if (held && cursor === "grabbing") {
             event.preventDefault();
@@ -282,15 +327,25 @@ export function CoopanionStage({
         };
         const up = (event: PointerEvent) => {
           if (!alive || !ctl) return;
-          ctl.pointerUp(point(event, host));
+          clearLongPress();
+          // iPad Safari 的 pointerup 偶尔给 0,0；用最后一次 touch 位置兜底，
+          // 否则松手时身体会被丢到左上角，工具栏留在旧位置看起来像卡死。
+          const stagePoint = lastPointerWasTouch
+            && event.clientX === 0 && event.clientY === 0 && lastTouchPoint.current
+            ? { ...lastTouchPoint.current, t: performance.now() }
+            : point(event, host);
+          ctl.pointerUp(stagePoint);
+          lastTouchPoint.current = null;
           document.body.style.cursor = "";
           if (held) {
             held = false;
             event.preventDefault();
             event.stopImmediatePropagation();
           }
+          lastPointerWasTouch = false;
         };
         const leave = () => {
+          clearLongPress();
           ctl?.pointerLeave();
           hoverRef.current?.(false);
         };
@@ -320,6 +375,7 @@ export function CoopanionStage({
         window.addEventListener("blur", leave);
         document.documentElement.addEventListener("mouseleave", leave);
         cleanupPointer = () => {
+          clearLongPress();
           window.removeEventListener("pointerdown", down, true);
           window.removeEventListener("pointermove", move, true);
           window.removeEventListener("pointerup", up, true);
@@ -346,6 +402,7 @@ export function CoopanionStage({
             // 拖拽时 Coopanion 的锚点在后颈（AY 是手的位置），面板/工具栏要跟脚底。
             const feetY = ctl.pet.mode === "drag" ? xf.AY + 220 * s * 1.09 : xf.AY;
             const head = ctl.layout().bubble;
+            const bodyRect = petG.getBoundingClientRect();
             poseRef.current?.({
               x: xf.AX,
               y: feetY,
@@ -353,6 +410,9 @@ export function CoopanionStage({
               mode: ctl.pet.mode,
               anchorX: head.x,
               anchorY: head.y,
+              body: bodyRect.width > 0 && bodyRect.height > 0
+                ? { left: bodyRect.left, top: bodyRect.top, right: bodyRect.right, bottom: bodyRect.bottom }
+                : undefined,
             });
           }
 
@@ -439,7 +499,15 @@ export function CoopanionStage({
         aria-hidden="true"
       >
         <ellipse ref={shadowRef} className="pet-shadow" cx="0" cy="0" rx="0" ry="0" />
-        <g ref={petGRef} style={{ pointerEvents: "auto" }} />
+        <g
+          ref={petGRef}
+          style={{
+            pointerEvents: "auto",
+            touchAction: "none",
+            WebkitTouchCallout: "none",
+            userSelect: "none",
+          } as CSSProperties}
+        />
         <g ref={fxGRef} className="pointer-events-none" />
       </svg>
       {!ready || failed ? (

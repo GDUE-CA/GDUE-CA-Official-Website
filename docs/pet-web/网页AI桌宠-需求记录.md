@@ -297,3 +297,13 @@
 - 后端系统提示补硬约束：管理后台只对管理员开放，桌宠不能打开、读取或操作后台；可以引导用户去自己的设置页改形象、装扮、声音。
 - MCP 只读工具仍只有公告/活动/页面/通讯录，不新增 admin scope；回归测试新增“MCP 凭据访问 `/api/admin/pet/messages` 被拒”和“tools/list 不含 admin 工具”。
 - 验收：`tsc --noEmit`、`pytest tests/test_zpet.py -q`（7 项）通过。
+
+## 14. 2026-11-30：触摸交互与工具栏跟随修复
+
+- 用户反馈 iPad 上桌宠“卡 bug”：身体在左上，聊天/语音工具条留在页面中部，和身体分离；同时要求 Windows 触摸屏和移动端都能正常触摸操作。
+- `PetCard` 不再只靠 `(hover: hover) and (pointer: fine)` 判断：监听实际 `pointerType`，`touch`/`pen` 自动切触屏模式，鼠标移动再切回 hover；有粗指针的设备先按触屏模式显示工具栏。触屏工具栏常显，按钮从 28px 放大到 36px。
+- 工具栏、面板、内联卡的横向锚点改用 `CoopanionStage` 回传的身体实际渲染包围盒，`onPose` 的脚底坐标只作兜底；身体移动/包围盒变化都会触发重排，修掉工具条留在旧坐标的问题。
+- 触屏手势：单指拖动/甩出沿用 Coopanion 原生物理；单击摸头；两次轻点间隔 <320ms 作为双击（仍受 `doubleClickChat` 偏好控制）；长按身体 560ms 打开右键菜单；身体 `touch-action:none` + `-webkit-touch-callout:none`，拖动时页面不跟着滚。
+- iPad Safari `pointerup` 偶发 `0,0`：松手点用最后一次 touch 坐标兜底，避免身体被丢到左上角；`pointercancel` 同样走收尾。
+- 触屏设备（含 iPad）只显示 1 只；Windows 二合一有鼠标时仍按桌面多宠。
+- 验收：`tsc --noEmit`、`next build` 通过；无头 Edge 1373×1024 触摸模拟实测拖动后身体与工具栏保持相邻、点工具栏聊天能打开内联卡、长按能打开菜单；真实 iPad Safari 仍建议复验一次。

@@ -88,7 +88,8 @@ export function PetLayer() {
   const pathname = usePathname();
   const { locale } = useI18n();
   const t = petStrings(locale);
-  const isMobile = useMediaQuery("(max-width: 767px)");
+  // 手机和 iPad 这类触屏窄设备只显示一只；二合一 Windows 有鼠标时仍按桌面多宠。
+  const isMobile = useMediaQuery("(max-width: 767px), (hover: none) and (pointer: coarse)");
 
   const [boot, setBoot] = useState<PetBootstrap | null>(null);
   const [pets, setPets] = useState<Pet[]>([]);

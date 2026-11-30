@@ -157,13 +157,14 @@ function Glyph({ name }: { name: GlyphName }) {
 }
 
 function IconButton({
-  label, active, children, onClick, tone = "default",
+  label, active, children, onClick, tone = "default", touch = false,
 }: {
   label: string;
   active?: boolean;
   children: ReactNode;
   onClick: () => void;
   tone?: "default" | "danger";
+  touch?: boolean;
 }) {
   return (
     <button
@@ -172,7 +173,9 @@ function IconButton({
       aria-label={label}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => { e.stopPropagation(); onClick(); }}
-      className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${
+      className={`flex items-center justify-center rounded-lg transition ${
+        touch ? "h-9 w-9" : "h-7 w-7"
+      } ${
         active
           ? "bg-sky-500 text-white shadow-sm shadow-sky-500/20"
           : tone === "danger"
@@ -250,6 +253,9 @@ export function PetCard({
   const [outfit, setOutfit] = useState<CoopanionOutfit>(() => fallbackWear);
   const [scheme, setScheme] = useState<CoopanionScheme>(() => fallbackScheme);
   const [canHover, setCanHover] = useState(false);
+  // 触屏设备即使带鼠标（Windows 二合一/iPad 触控板）也要常显工具栏；
+  // 用实际 pointerType 切换，比只看 media query 可靠。
+  const [touchUI, setTouchUI] = useState(false);
   const [toolbarNear, setToolbarNear] = useState(false);
   const toolbarTimer = useRef<number | undefined>(undefined);
   const toolbarInside = useRef(false);
@@ -347,14 +353,35 @@ export function PetCard({
 
   useEffect(() => {
     const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const coarse = window.matchMedia("(any-pointer: coarse)");
     const sync = () => {
       setCanHover(mq.matches);
-      if (!mq.matches) setToolbarNear(true);
+      // 只要设备存在粗指针（iPad、Windows 触摸屏），先按触屏模式显示工具栏；
+      // 真正用鼠标移动时下面会切回 hover 模式。
+      if (!mq.matches || coarse.matches) {
+        setTouchUI(true);
+        setToolbarNear(true);
+      }
+    };
+    const onPointer = (event: PointerEvent) => {
+      if (event.pointerType === "touch" || event.pointerType === "pen") {
+        setTouchUI(true);
+        setToolbarNear(true);
+      } else if (event.pointerType === "mouse") {
+        // 二合一设备上鼠标一介入，恢复原来的 hover 显隐。
+        setTouchUI(false);
+      }
     };
     sync();
     mq.addEventListener("change", sync);
+    coarse.addEventListener("change", sync);
+    window.addEventListener("pointerdown", onPointer, true);
+    window.addEventListener("pointermove", onPointer, true);
     return () => {
       mq.removeEventListener("change", sync);
+      coarse.removeEventListener("change", sync);
+      window.removeEventListener("pointerdown", onPointer, true);
+      window.removeEventListener("pointermove", onPointer, true);
       window.clearTimeout(toolbarTimer.current);
     };
   }, []);
@@ -434,7 +461,13 @@ export function PetCard({
   // 把脚底坐标同步给工具栏、面板，并按节流写回后端。
   const handlePose = useCallback((next: CoopanionPose) => {
     const prev = lastPoseRef.current;
-    if (Math.abs(prev.x - next.x) > 0.8 || Math.abs(prev.y - next.y) > 0.8
+    const bodyMoved = next.body && (!prev.body
+      || Math.abs(next.body.left - prev.body.left) > 2
+      || Math.abs(next.body.top - prev.body.top) > 2
+      || Math.abs(next.body.right - prev.body.right) > 2
+      || Math.abs(next.body.bottom - prev.body.bottom) > 2);
+    if (bodyMoved
+      || Math.abs(prev.x - next.x) > 0.8 || Math.abs(prev.y - next.y) > 0.8
       || Math.abs(prev.scale - next.scale) > 0.01 || prev.mode !== next.mode) {
       lastPoseRef.current = next;
       setPose(next);
@@ -479,8 +512,12 @@ export function PetCard({
   const panelGap = 10;
   const safe = 8;
   const bodyHalf = PET_W * (pose.scale || 1) / 2;
-  const bodyLeft = pose.x - bodyHalf;
-  const bodyRight = pose.x + bodyHalf;
+  // 以身体实际渲染包围盒为准；Coopanion 内部坐标偶尔和 DOM 位置不同步时，
+  // 触屏上会出现工具栏留在旧位置、和身体分离的假“卡死”。
+  const bodyLeft = pose.body?.left ?? (pose.x - bodyHalf);
+  const bodyRight = pose.body?.right ?? (pose.x + bodyHalf);
+  const bodyTop = pose.body?.top ?? (pose.y - PET_H * (pose.scale || 1));
+  const touchToolbar = touchUI || !canHover;
   const rightFits = bodyRight + panelGap + PANEL_W <= viewportW - safe;
   const leftFits = bodyLeft - panelGap - PANEL_W >= safe;
   let panelLeft = rightFits ? bodyRight + panelGap : bodyLeft - panelGap - PANEL_W;
@@ -492,17 +529,20 @@ export function PetCard({
     Math.max(safe, viewportH - PANEL_H - safe),
   );
   // Coopanion 的悬浮按钮贴在身体一侧，不挂在脚下。
-  const toolbarOnRight = bodyRight + 8 + 38 <= viewportW - 8;
+  const toolbarWidth = touchToolbar ? 44 : 38;
+  const toolbarOnRight = bodyRight + 8 + toolbarWidth <= viewportW - 8;
   const toolbarLeft = toolbarOnRight
     ? bodyRight + 8
-    : Math.max(8, bodyLeft - 8 - 38);
-  const toolbarHeight = Math.max(1, hoverActions.length + (pet.anger >= 55 ? 1 : 0)) * 28 + 8;
+    : Math.max(8, bodyLeft - 8 - toolbarWidth);
+  const toolbarButton = touchToolbar ? 36 : 28;
+  const toolbarHeight = Math.max(1, hoverActions.length + (pet.anger >= 55 ? 1 : 0)) * toolbarButton + (touchToolbar ? 12 : 8);
   const toolbarTop = Math.min(
-    Math.max(8, pose.y - 62 - toolbarHeight / 2),
+    Math.max(8, bodyTop + (pose.y - bodyTop) * 0.55 - toolbarHeight / 2),
     Math.max(8, viewportH - toolbarHeight - 8),
   );
   // 照 Coopanion：桌面上平时不挂工具栏，鼠标靠近身体才弹出，移开后留一会儿再收。
-  const showToolbar = !open && !menu && !inlineOpen && (!canHover || toolbarNear);
+  // 触屏没有 hover，工具栏常显，并且按钮放大到手指可点。
+  const showToolbar = !open && !menu && !inlineOpen && (touchToolbar || toolbarNear);
 
   const toggleRoam = useCallback(() => {
     const next = nextRoam(effectiveRoam);
@@ -782,7 +822,9 @@ export function PetCard({
           data-pet-ui="toolbar"
           onPointerEnter={toolbarEnter}
           onPointerLeave={toolbarLeave}
-          className={`flex w-9 flex-col items-center gap-0.5 rounded-full border border-white/60 bg-white/85 px-1 py-1 shadow-md shadow-sky-900/5 backdrop-blur-md transition-all duration-200 dark:border-slate-700/70 dark:bg-slate-900/85 ${
+          className={`flex flex-col items-center rounded-full border border-white/60 bg-white/85 shadow-md shadow-sky-900/5 backdrop-blur-md transition-all duration-200 dark:border-slate-700/70 dark:bg-slate-900/85 ${
+            touchToolbar ? "w-11 gap-1 px-1.5 py-1.5" : "w-9 gap-0.5 px-1 py-1"
+          } ${
             showToolbar
               ? "pointer-events-auto translate-x-0 opacity-100"
               : "pointer-events-none translate-x-1 opacity-0"
@@ -810,6 +852,7 @@ export function PetCard({
                 key={action}
                 label={label}
                 active={active}
+                touch={touchToolbar}
                 onClick={() => runAction(action)}
               >
                 <Glyph name={icon} />
@@ -817,7 +860,7 @@ export function PetCard({
             );
           })}
           {pet.anger >= 55 ? (
-            <IconButton label={t.apologize} tone="danger" onClick={onApologize}>
+            <IconButton label={t.apologize} tone="danger" touch={touchToolbar} onClick={onApologize}>
               <Glyph name="apologize" />
             </IconButton>
           ) : null}
@@ -916,19 +959,20 @@ export function PetCard({
           style={{ left: menuLeft, top: menuTop }}
         >
           <div className="flex flex-col items-center gap-1 rounded-2xl border border-white/70 bg-white/90 p-1 shadow-xl shadow-sky-900/10 backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/90">
-            <IconButton label={t.openSettings} onClick={() => runAction("settings", true)}>
+            <IconButton label={t.openSettings} touch={touchToolbar} onClick={() => runAction("settings", true)}>
               <Glyph name="settings" />
             </IconButton>
             <IconButton
               label={localPaused ? t.resume : t.pause}
               active={localPaused}
+              touch={touchToolbar}
               onClick={() => {
                 setLocalPaused((value) => !value);
               }}
             >
               <Glyph name={localPaused ? "play" : "pause"} />
             </IconButton>
-            <IconButton label={t.hideSelf} tone="danger" onClick={() => runAction("hide", true)}>
+            <IconButton label={t.hideSelf} tone="danger" touch={touchToolbar} onClick={() => runAction("hide", true)}>
               <Glyph name="hide" />
             </IconButton>
           </div>
@@ -946,7 +990,9 @@ export function PetCard({
                     key={action}
                     type="button"
                     onClick={() => runAction(action, true)}
-                    className={`flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-left text-[10px] transition ${
+                    className={`flex items-center gap-1.5 rounded-xl text-left transition ${
+                      touchToolbar ? "px-2.5 py-2.5 text-[11px]" : "px-2 py-1.5 text-[10px]"
+                    } ${
                       active
                         ? "bg-sky-500 text-white"
                         : "text-slate-600 hover:bg-sky-50 hover:text-sky-600 dark:text-slate-300 dark:hover:bg-sky-400/10"
