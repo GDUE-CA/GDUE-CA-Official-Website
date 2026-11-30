@@ -169,7 +169,7 @@ export default async function LocaleLayout({
           {/* 内容层：环境光 z-0，页面内容 z-10；导航自身仍 fixed z-50 */}
           <div className="relative z-10 flex min-h-screen flex-col">
             <NavDesktop />
-            <main className="flex-1 pt-24 md:pt-28">{children}</main>
+            <main className="ui-select-text flex-1 pt-24 md:pt-28">{children}</main>
             <Footer />
           </div>
         </SiteConfigProvider>

@@ -64,7 +64,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12 bg-gradient-to-br from-background to-muted/30">
+    <div className="ui-select-none min-h-screen flex items-center justify-center px-4 py-12 bg-gradient-to-br from-background to-muted/30">
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}

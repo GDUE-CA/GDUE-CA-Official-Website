@@ -50,7 +50,7 @@ const COMPONENTS: Components = {
     );
   },
   table: ({ children }) => (
-    <div className="overflow-x-auto my-2">
+    <div className="ui-touch-xy overflow-x-auto my-2">
       <table className="w-full text-sm border-collapse">{children}</table>
     </div>
   ),
@@ -62,7 +62,7 @@ const COMPONENTS: Components = {
     <code className="font-mono text-[0.85em] bg-secondary px-1 py-0.5 rounded">{children}</code>
   ),
   pre: ({ children }) => (
-    <pre className="bg-secondary rounded-md p-3 overflow-x-auto my-2 text-sm">{children}</pre>
+    <pre className="ui-touch-xy bg-secondary rounded-md p-3 overflow-x-auto my-2 text-sm">{children}</pre>
   ),
   hr: () => <hr className="my-4 border-border" />,
   img: ({ src, alt }) => (

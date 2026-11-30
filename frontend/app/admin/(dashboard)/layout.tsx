@@ -431,7 +431,7 @@ export default function AdminDashboardLayout({
   return (
     // V0.5.5 §2：根容器锁死视口高度并关闭自身滚动——页面级滚动条只允许出现
     // 在左侧边栏 nav 层与右侧 main 内部（浏览器全局滚动条禁止出现）
-    <div className="h-dvh overflow-hidden flex flex-col bg-muted/20">
+    <div className="ui-select-none h-dvh overflow-hidden flex flex-col bg-muted/20">
       <BanModal />
       <BackgroundTaskFloat />
       {/* Layer 1: BG 顶部红条警告横幅（横跨全宽，永远第一行，不可关闭） */}
@@ -554,7 +554,7 @@ export default function AdminDashboardLayout({
               permCtx={permCtx}
             />
           </div>
-          <main className="admin-surface flex-1 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-6">{children}</main>
+          <main className="admin-surface ui-select-text flex-1 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-6">{children}</main>
         </div>
       </div>
     </div>
@@ -1118,7 +1118,7 @@ function AdminBreadcrumbInner({
   return (
     <nav
       aria-label="Breadcrumb"
-      className="flex items-center h-10 px-4 md:px-8 border-b border-border bg-background text-xs text-muted-foreground overflow-x-auto"
+      className="ui-touch-xy flex items-center h-10 px-4 md:px-8 border-b border-border bg-background text-xs text-muted-foreground overflow-x-auto"
     >
       <Link
         href={`/${locale}`}

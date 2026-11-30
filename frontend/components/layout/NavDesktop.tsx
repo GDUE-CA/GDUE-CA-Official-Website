@@ -250,7 +250,7 @@ export function NavDesktop() {
       <header
         // 常驻导航栏：页面过渡时单独成组保持静止（见 globals.css persistent-nav）
         style={{ viewTransitionName: "persistent-nav" }}
-        className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4 reveal-nav"
+        className="ui-select-none fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4 reveal-nav"
       >
         <nav
           ref={navRef}

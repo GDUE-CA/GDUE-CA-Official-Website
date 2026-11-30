@@ -16,7 +16,7 @@
 export function NotFoundView({ title }: { title: string }) {
   return (
     // 用 div 而非 main：详情页 404 若落在外层 <main> 内渲染，避免出现嵌套 main
-    <div className="flex min-h-screen items-center justify-center px-4 py-16 text-foreground">
+    <div className="ui-select-none flex min-h-screen items-center justify-center px-4 py-16 text-foreground">
       <div className="flex items-center">
         <h1 className="mr-[20px] inline-block border-r border-foreground/30 pr-[23px] align-top text-2xl font-medium leading-[49px]">
           404

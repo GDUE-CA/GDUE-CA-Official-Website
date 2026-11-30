@@ -286,16 +286,66 @@ h1 {
   letter-spacing: -0.045em;
 }
 
+/* 触屏文本选择策略：不做全局一刀切，按「页面壳层 / 交互控件 / 内容」分层。
+ * - .ui-select-none：页面壳层、导航、工具栏、卡片标题等装饰性/交互性文字；
+ * - .ui-select-text：正文、输入框、代码、表格数据等需要摘抄复制的区域；
+ * - 子元素可覆盖父级：壳层锁选中后，输入框与 .ui-select-text 仍可正常复制。 */
+.ui-select-none {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.ui-select-text {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* 壳层内必须保留复制能力：输入框、文本域、可编辑区、显式内容区。
+ * 用 :where() 降低优先级，业务仍可通过同名类继续覆盖。 */
+.ui-select-none
+  :where(
+    input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]),
+    textarea,
+    select,
+    [contenteditable="true"],
+    [contenteditable="plaintext-only"],
+    .ui-select-text
+  ) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
 /* 交互控件禁止长按选中文本：触屏设备长按按钮/导航时只触发点击，
  * 不弹系统文本选择菜单；正文与代码块仍可正常复制。 */
 button,
 [role="button"],
+[role="tab"],
+[role="menuitem"],
+[role="menuitemcheckbox"],
+[role="menuitemradio"],
+[role="option"],
+[role="switch"],
+[role="checkbox"],
 nav a,
 nav button,
+nav time,
+label,
+th,
 .glass-chip {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* 真正需要横向滑动的轨道：只放开横向手势，不锁死纵向页面滚动。 */
+.ui-touch-x {
+  touch-action: pan-x;
+}
+.ui-touch-xy {
+  touch-action: pan-x pan-y;
 }
 
 /* 跨平台原生控件策略（规范 §7-6）：滚动条、文本选中色、tap 高亮全部交给

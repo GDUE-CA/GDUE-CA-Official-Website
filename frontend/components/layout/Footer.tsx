@@ -49,7 +49,7 @@ export function Footer() {
   const note = pickI18n(footer.note, locale);
 
   return (
-    <footer className="relative mt-8 pb-[env(safe-area-inset-bottom)]">
+    <footer className="ui-select-none relative mt-8 pb-[env(safe-area-inset-bottom)]">
       <div className="page-shell pb-5">
         <div className="glass-panel relative overflow-hidden rounded-[26px] px-5 py-5 md:px-7 md:py-6">
           <span

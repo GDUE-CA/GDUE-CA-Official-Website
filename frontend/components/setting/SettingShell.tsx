@@ -428,7 +428,7 @@ export function SettingShell({ children }: { children: React.ReactNode }) {
     // 锁视口高度：滚动只发生在侧栏 nav 与右侧 main（与 /admin 同款）
     <div className="flex h-dvh flex-col overflow-hidden bg-muted/20">
       {/* 顶部 56px 通栏 */}
-      <header className="z-30 flex h-14 shrink-0 items-center justify-between border-b border-border bg-sidebar/95 px-3 backdrop-blur-md sm:px-4">
+      <header className="ui-select-none z-30 flex h-14 shrink-0 items-center justify-between border-b border-border bg-sidebar/95 px-3 backdrop-blur-md sm:px-4">
         <div className="flex items-center gap-2">
           {/* 桌面端：折叠/展开侧栏 */}
           <button
@@ -538,7 +538,7 @@ export function SettingShell({ children }: { children: React.ReactNode }) {
           {/* 面包屑通栏 */}
           <nav
             aria-label="Breadcrumb"
-            className="flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-background px-4 text-xs text-muted-foreground md:px-8"
+            className="ui-touch-xy flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-background px-4 text-xs text-muted-foreground md:px-8"
           >
             <Link href={lp("/setting/profile")} className="whitespace-nowrap hover:text-foreground">
               {breadcrumbRoot}

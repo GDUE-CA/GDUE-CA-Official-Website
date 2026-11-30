@@ -55,10 +55,10 @@ export function ProjectsPreview({ projects }: ProjectsPreviewProps) {
                 <Card className="h-full hover:shadow-md hover:-translate-y-1 transition-all duration-300 cursor-pointer overflow-hidden">
                   <CardHeader>
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-semibold text-lg leading-tight">
+                      <h3 className="ui-select-none font-semibold text-lg leading-tight">
                         {project.title}
                       </h3>
-                      <span className="text-xs text-muted-foreground shrink-0">
+                      <span className="ui-select-none text-xs text-muted-foreground shrink-0">
                         {project.year}
                       </span>
                     </div>

@@ -75,7 +75,7 @@ export default function AuthRegisterPage() {
   }, [router, locale]);
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center px-4 py-12 bg-gradient-to-br from-background to-muted/30">
+    <div className="ui-select-none relative min-h-screen flex items-center justify-center px-4 py-12 bg-gradient-to-br from-background to-muted/30">
       <div className="absolute top-4 right-4">
         <AuthLocaleSwitcher />
       </div>

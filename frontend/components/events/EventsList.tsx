@@ -81,7 +81,7 @@ export function EventsList({ events, categories = [], archived = false }: Events
       {/* 筛选条（手机横向滚动，右缘渐隐提示可滑动） */}
       <div className="page-shell pt-2">
         <div className="flex items-center justify-between gap-4 py-3">
-          <div role="group" aria-label={t("events.filterAll")} className="-mx-1 flex gap-2 overflow-x-auto px-1 max-md:pr-6 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]">
+          <div role="group" aria-label={t("events.filterAll")} className="ui-touch-xy -mx-1 flex gap-2 overflow-x-auto px-1 max-md:pr-6 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]">
             {filters.map((f) => {
               const active = filter === f.key;
               return (

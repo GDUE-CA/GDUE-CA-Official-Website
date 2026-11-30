@@ -161,7 +161,7 @@ export default function RealnamePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted/30">
+      <div className="ui-select-none min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted/30">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
     );

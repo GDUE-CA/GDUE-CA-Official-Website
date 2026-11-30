@@ -129,7 +129,7 @@ export function SiteEntryOverlay() {
   if (!mounted) return null;
 
   return (
-    <div className={out ? "site-entry site-entry--out" : "site-entry"} aria-hidden="true">
+    <div className={out ? "site-entry site-entry--out ui-select-none" : "site-entry ui-select-none"} aria-hidden="true">
       <div className="site-entry__veil" />
       <div className="site-entry__content">
         <span className="site-entry__logo">{brand.logo_text || ">_"}</span>

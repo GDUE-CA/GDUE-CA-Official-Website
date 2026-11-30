@@ -44,7 +44,7 @@ export function QuickNav() {
                 className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-signal/10 blur-2xl transition-opacity duration-300 group-hover:opacity-80"
               />
               <div className="relative flex items-center justify-between">
-                <span className="font-mono text-[11px] tracking-[0.14em] text-muted-foreground">
+                <span className="ui-select-none font-mono text-[11px] tracking-[0.14em] text-muted-foreground">
                   0{i + 1}
                 </span>
                 <span className="grid h-8 w-8 place-items-center rounded-full border border-border/60 bg-card/50 transition-colors group-hover:bg-gradient-to-br group-hover:from-sky-500 group-hover:to-sky-700 group-hover:text-white">
@@ -60,7 +60,7 @@ export function QuickNav() {
                   share="text-morph"
                   default="none"
                 >
-                  <h3 className="text-base font-semibold tracking-tight md:text-[19px]">{item.title}</h3>
+                  <h3 className="ui-select-none text-base font-semibold tracking-tight md:text-[19px]">{item.title}</h3>
                 </ViewTransition>
                 <p className="text-[13px] leading-snug text-muted-foreground md:text-sm">{item.desc}</p>
               </div>

@@ -68,7 +68,7 @@ export function AnnouncementsPreview() {
               <li key={a.id}>
                 <Link
                   href={`/${locale}/announcements/${a.id}`}
-                  className="glass-panel card-interactive group relative flex h-full min-w-0 flex-col gap-3 overflow-hidden p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:p-5"
+                  className="ui-select-none glass-panel card-interactive group relative flex h-full min-w-0 flex-col gap-3 overflow-hidden p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:p-5"
                 >
                   <span
                     aria-hidden="true"

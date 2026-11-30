@@ -133,7 +133,7 @@ export function EventsPreview({ events, categories = [] }: EventsPreviewProps) {
               <CommitGraph labelled={featured.slug === "git-workshop"} />
             </div>
             <div className="flex flex-col gap-2.5">
-              <h3 className="text-2xl leading-tight tracking-[-0.02em] md:text-[30px]">
+              <h3 className="ui-select-none text-2xl leading-tight tracking-[-0.02em] md:text-[30px]">
                 {localizedEventField(t, featured.slug, "title", featured.title)}
               </h3>
               <p className="text-sm leading-relaxed text-muted-foreground line-clamp-2 md:text-[15px]">
@@ -176,7 +176,7 @@ export function EventsPreview({ events, categories = [] }: EventsPreviewProps) {
                     {typeLabel(categories, locale, event.type)}
                   </span>
                 </div>
-                <h3 className="text-[17px] md:text-lg font-semibold tracking-[-0.01em] truncate">
+                <h3 className="ui-select-none text-[17px] md:text-lg font-semibold tracking-[-0.01em] truncate">
                   {localizedEventField(t, event.slug, "title", event.title)}
                 </h3>
                 <span className="font-mono text-xs text-muted-foreground">
