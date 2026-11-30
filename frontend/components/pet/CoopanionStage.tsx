@@ -294,6 +294,15 @@ export function CoopanionStage({
           return clientX >= rect.left - pad && clientX <= rect.right + pad
             && clientY >= rect.top - pad && clientY <= rect.bottom + pad;
         };
+        // 桌宠的命中测试在 window 捕获阶段按坐标做，能盖过页面按钮；
+        // 但这也会穿透到弹窗遮罩上。凡是标记了 data-pet-block 的顶层弹窗，
+        // 点击必须交给弹窗本身，桌宠不再抢占该点。
+        const blockedByTopLayer = (clientX: number, clientY: number) => {
+          const top = document.elementFromPoint(clientX, clientY);
+          return top instanceof Element
+            && !host.contains(top)
+            && Boolean(top.closest("[data-pet-block]"));
+        };
         const setSelectGuard = () => {
           if (guarding) return;
           guarding = true;
@@ -331,6 +340,7 @@ export function CoopanionStage({
           if (held) return;
           const touch = event.touches[0];
           if (!touch) return;
+          if (blockedByTopLayer(touch.clientX, touch.clientY)) return;
           const target = event.target;
           if (target instanceof Element && target.closest("[data-pet-ui]")) return;
           if (!bodyContains(touch.clientX, touch.clientY, 14)) return;
@@ -345,6 +355,7 @@ export function CoopanionStage({
         const down = (event: PointerEvent) => {
           if (!alive || !ctl || event.button !== 0 || !event.isPrimary) return;
           sfxRef.current?.unlock();
+          if (blockedByTopLayer(event.clientX, event.clientY)) return;
           const target = event.target;
           if (contained && target instanceof Node && !host.contains(target)) return;
           if (target instanceof Element && target.closest("[data-pet-ui]")) return;
@@ -380,6 +391,10 @@ export function CoopanionStage({
         };
         const move = (event: PointerEvent) => {
           if (!alive || !ctl) return;
+          if (!held && blockedByTopLayer(event.clientX, event.clientY)) {
+            document.body.style.cursor = "";
+            return;
+          }
           const target = event.target;
           if (contained && target instanceof Node && !host.contains(target)) return;
           if (!held && target instanceof Element && target.closest("button, a, input, textarea, select, label, [data-pet-ui]")) {
@@ -426,6 +441,7 @@ export function CoopanionStage({
         };
         const contextMenu = (event: MouseEvent) => {
           if (!alive || !ctl) return;
+          if (blockedByTopLayer(event.clientX, event.clientY)) return;
           // 长按桌宠时 Safari 可能先弹系统选词菜单；桌宠自己的长按菜单优先。
           if (guarding) {
             event.preventDefault();
@@ -441,6 +457,7 @@ export function CoopanionStage({
         };
         const doubleClick = (event: MouseEvent) => {
           if (!alive || !ctl) return;
+          if (blockedByTopLayer(event.clientX, event.clientY)) return;
           const target = event.target;
           if (target instanceof Element && target.closest("button, a, input, textarea, select, label, [data-pet-ui]")) return;
           if (!ctl.hitPet(point(event, host))) return;

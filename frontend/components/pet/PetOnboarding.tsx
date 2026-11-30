@@ -73,7 +73,10 @@ export function PetOnboarding({ nickname, locale, onDone, onSkip }: Props) {
   const [walk, setWalk] = useState<PetOnboardingPrefs["walk"]>("normal");
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/25 p-4 backdrop-blur-[3px]">
+    <div
+      data-pet-block="onboarding"
+      className="pointer-events-auto fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/25 p-4 backdrop-blur-[3px]"
+    >
       <div
         role="dialog"
         aria-modal="true"
