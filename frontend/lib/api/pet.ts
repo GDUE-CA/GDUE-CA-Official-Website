@@ -86,6 +86,14 @@ export type PetMemory = {
   created_at?: string | null;
 };
 
+export type PetMessageImage = {
+  name: string;
+  mime: string;
+  base64: string;
+  width?: number;
+  height?: number;
+};
+
 export type PetMessage = {
   id: number;
   role: "user" | "assistant" | "system";
@@ -94,7 +102,9 @@ export type PetMessage = {
   safety: string;
   deleted_by_user: boolean;
   created_at?: string | null;
-  /** 仅本地乐观消息用来预览刚发出的图片，后端历史不返回 base64。 */
+  /** 后端落库的缩略图；刷新/切换会话后仍显示。 */
+  images?: PetMessageImage[] | null;
+  /** 仅本地乐观消息用来预览刚发出的图片。 */
   local_images?: { name: string; mime: string; base64: string }[];
 };
 

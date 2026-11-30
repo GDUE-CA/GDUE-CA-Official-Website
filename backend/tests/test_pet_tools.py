@@ -1,5 +1,10 @@
-"""桌宠模型工具循环的最小回归：定义、消息结构、ask/confirm。"""
+"""桌宠模型工具循环的最小回归：定义、消息结构、ask/confirm、历史缩略图。"""
+import base64
+from io import BytesIO
+from types import SimpleNamespace
+
 import pytest
+from PIL import Image
 
 from app.api.pet import CHAT_TOOLS, _generate_with_tools, _run_chat_tool
 from app.schemas.pet import ChatRequest
@@ -9,6 +14,7 @@ from app.services.pet_gateway import (
     GatewayUsage,
     _normalize_messages,
 )
+from app.services.pet_image_history import build_history_images
 
 
 def test_chat_tools_do_not_expose_admin():
@@ -73,4 +79,21 @@ async def test_admin_refusal_returns_without_second_model_call(monkeypatch):
     assert text.startswith("这个页面我不能打开")
     assert calls == 1
     assert ui is None
+
+
+def test_history_images_are_small_and_reset_to_jpeg():
+    source = Image.new("RGB", (900, 600), (56, 160, 220))
+    raw = BytesIO()
+    source.save(raw, format="PNG")
+    encoded = base64.b64encode(raw.getvalue()).decode("ascii")
+    rows = build_history_images([
+        SimpleNamespace(name="site.png", mime="image/png", base64=encoded),
+        SimpleNamespace(name="bad.png", mime="image/png", base64="not-base64"),
+    ])
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["mime"] == "image/jpeg"
+    assert max(row["width"], row["height"]) <= 160
+    stored = Image.open(BytesIO(base64.b64decode(row["base64"])))
+    assert stored.format == "JPEG"
 

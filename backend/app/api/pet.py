@@ -62,6 +62,7 @@ from app.schemas.pet import (
     PetUpdate,
 )
 from app.services.pet_gateway import GatewayError, GatewayUsage, estimate_tokens, gateway
+from app.services.pet_image_history import build_history_images
 from app.services.pet_safety import (
     anger_increment,
     classify,
@@ -607,12 +608,14 @@ async def _conversation(db, user_id: int, pet: PetInstance, conversation_id: int
 
 
 async def _add_message(db, conv: PetConversation, user_id: int, role: str, content: str,
-                       *, safety: str = "ok", tokens: int = 0) -> PetMessage:
+                       *, safety: str = "ok", tokens: int = 0,
+                       images: list[dict] | None = None) -> PetMessage:
     msg = PetMessage(
         conversation_id=conv.id,
         user_id=user_id,
         role=role,
         content=content[:8000],
+        images=images or None,
         token_count=tokens,
         safety=safety,
     )
@@ -1279,7 +1282,10 @@ async def chat(
     unlimited, quota_row = await _check_quota(db, user)
 
     verdict = classify(payload.content or user_text, affinity=pet.affinity, warnings=pet.warnings)
-    user_msg = await _add_message(db, conv, uid, "user", user_text, safety=verdict.category)
+    user_msg = await _add_message(
+        db, conv, uid, "user", user_text, safety=verdict.category,
+        images=build_history_images(payload.images) if payload.images else None,
+    )
 
     # 敏感话题：三次警告后可显式强制；强制本身也留审计
     if verdict.action == "sensitive":

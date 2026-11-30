@@ -61,12 +61,21 @@ class ConversationOut(BaseModel):
     updated_at: UTCDatetime | None = None
 
 
+class PetMessageImageOut(BaseModel):
+    name: str = "image"
+    mime: str = "image/jpeg"
+    base64: str
+    width: int = 0
+    height: int = 0
+
+
 class MessageOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     role: Literal["user", "assistant", "system"]
     content: str
+    images: list[PetMessageImageOut] | None = None
     token_count: int = 0
     safety: str = "ok"
     deleted_by_user: bool = False

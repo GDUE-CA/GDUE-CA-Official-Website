@@ -1972,3 +1972,156 @@ class Report(Base):
     reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+# ---------- 网页 AI 桌宠 ----------
+class PetUserState(Base):
+    """用户级桌宠状态：AI 封禁到期时间（封禁只影响宠物，不影响站点正常使用）。"""
+    __tablename__ = "pet_user_states"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    ai_banned_until: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+class PetInstance(Base):
+    """一只网页宠物实例（最多 3 只/用户）。
+
+    pet_key 是实例标识（slot），character_key 是当前角色；切换角色保留实例位置与设置，
+    对话按 character_key 区分，所以换回旧角色可以继续旧对话。
+    """
+    __tablename__ = "pet_instances"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    character_key: Mapped[str] = mapped_column(String(32), default="big-fish")
+    display_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    position_x: Mapped[float] = mapped_column(Float, default=0.98)
+    position_y: Mapped[float] = mapped_column(Float, default=0.98)
+    order_index: Mapped[int] = mapped_column(Integer, default=0)
+    auto_walk: Mapped[bool] = mapped_column(Boolean, default=True)
+    collapsed: Mapped[bool] = mapped_column(Boolean, default=False)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)
+    anger: Mapped[int] = mapped_column(Integer, default=0)
+    affinity: Mapped[int] = mapped_column(Integer, default=0)
+    warnings: Mapped[int] = mapped_column(Integer, default=0)
+    pats: Mapped[int] = mapped_column(Integer, default=0)
+    pokes: Mapped[int] = mapped_column(Integer, default=0)
+    chat_seconds: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    __table_args__ = (Index("ix_pet_instances_user_order", "user_id", "order_index"),)
+
+
+class PetConversation(Base):
+    """一只宠物 + 一个角色的会话；同一角色可有多个会话，旧会话保留。"""
+    __tablename__ = "pet_conversations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    pet_id: Mapped[int] = mapped_column(ForeignKey("pet_instances.id"), index=True)
+    character_key: Mapped[str] = mapped_column(String(32), default="big-fish")
+    title: Mapped[str] = mapped_column(String(120), default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+class PetMessage(Base):
+    """聊天消息；deleted_by_user=True 只是前台隐藏，管理员审计仍可见。"""
+    __tablename__ = "pet_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("pet_conversations.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    role: Mapped[str] = mapped_column(String(16), default="user")  # user / assistant
+    content: Mapped[str] = mapped_column(Text, default="")
+    # 历史缩略图：[{"name","mime","base64","width","height"}]；原图不落库。
+    images: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
+    token_count: Mapped[int] = mapped_column(Integer, default=0)
+    safety: Mapped[str] = mapped_column(String(32), default="ok")
+    deleted_by_user: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+class PetMemory(Base):
+    """长期记忆：摘要/偏好/重要事件，或用户收藏/自动标记的宝贵聊天片段。"""
+    __tablename__ = "pet_memories"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    pet_id: Mapped[int] = mapped_column(ForeignKey("pet_instances.id"), index=True)
+    character_key: Mapped[str] = mapped_column(String(32), default="big-fish")
+    kind: Mapped[str] = mapped_column(String(32), default="summary")  # summary / favorite / auto
+    content: Mapped[str] = mapped_column(Text, default="")
+    importance: Mapped[int] = mapped_column(Integer, default=1)
+    source_message_id: Mapped[int | None] = mapped_column(
+        ForeignKey("pet_messages.id"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+class PetWarning(Base):
+    """宠物安全警告：辱骂、敏感问题强行回答等审计记录。"""
+    __tablename__ = "pet_warnings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    pet_id: Mapped[int] = mapped_column(ForeignKey("pet_instances.id"), index=True)
+    conversation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("pet_conversations.id"), nullable=True
+    )
+    message_id: Mapped[int | None] = mapped_column(ForeignKey("pet_messages.id"), nullable=True)
+    reason: Mapped[str] = mapped_column(String(64), default="abuse")
+    severity: Mapped[int] = mapped_column(Integer, default=1)
+    detail: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
+class PetQuota(Base):
+    """按自然日统计的请求 / token 用量；管理员和社团成员不走额度限制。"""
+    __tablename__ = "pet_quotas"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    day: Mapped[str] = mapped_column(String(10), index=True)  # YYYY-MM-DD（Asia/Shanghai）
+    requests: Mapped[int] = mapped_column(Integer, default=0)
+    tokens: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    __table_args__ = (UniqueConstraint("user_id", "day", name="uq_pet_quota_user_day"),)
+
+
+class PetFriendship(Base):
+    """宠物两两之间的好感度（三只宠物 = 三对关系）。"""
+    __tablename__ = "pet_friendships"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    pet_a_id: Mapped[int] = mapped_column(ForeignKey("pet_instances.id"), index=True)
+    pet_b_id: Mapped[int] = mapped_column(ForeignKey("pet_instances.id"), index=True)
+    points: Mapped[int] = mapped_column(Integer, default=0)
+    last_together_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "pet_a_id", "pet_b_id", name="uq_pet_friendship_pair"),
+    )
+
+
+class PetMcpCredential(Base):
+    """管理员创建的外部 MCP 接入凭据（只存 sha256，不存明文）。"""
+    __tablename__ = "pet_mcp_credentials"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    admin_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    label: Mapped[str] = mapped_column(String(80), default="")
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    scopes: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    rate_limit_per_min: Mapped[int] = mapped_column(Integer, default=60)
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

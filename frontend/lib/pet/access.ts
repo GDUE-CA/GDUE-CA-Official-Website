@@ -29,6 +29,18 @@ export function petAllowedOnPath(pathname: string | null | undefined): boolean {
 }
 
 /** 设置面板允许跳转的用户设置页；/admin 永远不在此列。 */
-export function petUserSettingsPath(locale: string): string {
-  return `/${locale}/setting/display`;
+export function petUserSettingsPath(): string {
+  return "/setting/display";
+}
+
+/**
+ * 把模型给的站内路径变成可点击地址。
+ *
+ * `[locale]` 下的公开页要补语言前缀；`/setting` 是独立路由，不能再补，
+ * 否则会跳到不存在的 `/zh-cn/setting/display`。
+ */
+export function petHref(locale: string, pathname: string): string {
+  const path = petPagePath(pathname);
+  if (path === "/setting" || path.startsWith("/setting/")) return path;
+  return `/${locale}${path === "/" ? "" : path}`;
 }

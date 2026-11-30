@@ -1,7 +1,7 @@
 # 网页 AI 桌宠小插件 · 需求记录
 
 - 记录日期：2026-11-29
-- 当前状态：需求已冻结；**前后端主体已落地，开发库迁移到 `0011`，构建与宠物接口回归通过；真实模型与登录态/移动端验收待补。** 实际进度以 [../AI_PET.md](../AI_PET.md) 为准。
+- 当前状态：需求已冻结；**前后端主体已落地，开发库迁移到 `0012`，构建与宠物接口回归通过；真实模型与登录态/移动端验收待补。** 实际进度以 [../AI_PET.md](../AI_PET.md) 为准。
 - 适用范围：官网页面内嵌，不做跨应用桌面悬浮
 - 参考源码：
   - `legacy/coopanion`（当前身体运行时）
@@ -141,7 +141,8 @@
 - **World 工具**：聊天不再只靠 `_site_context` 关键词拼上下文。模型可调用 `search_site`、`list_announcements`、`list_activities` 查公告、活动和页面入口；工具结果回填后模型再组织回答。
 - **ask**：歧义或需要用户选择时，模型调用 `ask_user`，前端渲染 2–4 个可点击选项；模型不能替用户选。
 - **confirm**：模型准备打开站内页面时调用 `confirm_open_page`，前端先出确认卡；只能打开公开页和 `/setting/display`，`/admin` 在工具层直接拒绝。
-- **完整对话页**：`PetChatPanel` 支持最多 8 图、4000 字、粘贴/拖入、本地缩略图；后端 `ChatRequest` 图片上限同步为 8。内联卡保留 4 图、500 字。
+- **完整对话页**：`PetChatPanel` 支持最多 8 图、4000 字、粘贴/拖入；发出去先本地预览，后端落库时压成长边 160px 的 JPEG 缩略图，刷新或切会话后仍能回看。内联卡保留 4 图、500 字。
+- **完整对话页模型卡**：完整页也消费 `ask` / `confirm`；选项直接作为下一条消息，页面确认只走公开页与 `/setting/display`，`settings` 路由不再被错误地补语言前缀。
 - **不做**：电脑操作、截图、World 扩展市场、系统级能力仍按“网站即桌面”排除，不列为功能缺口。
 
 ## 3. 需求解释与边界
@@ -220,8 +221,8 @@
 ## 6. 当前状态
 
 - 本文档只记录需求与待确认项，**不追踪实现进度**；实现进度见 [../AI_PET.md](../AI_PET.md)。
-- 后端已落 `backend/app/api/pet.py`、`schemas/pet.py`、`pet_gateway.py`、`pet_safety.py` 与迁移 `0011_pet_web.py`。
-- 前端主体已落地（`PetLayer` / `PetCard` / `PetPanels` / `/admin/pet`）；`next build`、`tsc`、`test_zpet.py` 与游客态浏览器验收通过；真实模型、登录态与移动端验收仍待补，详见 [../AI_PET.md](../AI_PET.md)。
+- 后端已落 `backend/app/api/pet.py`、`schemas/pet.py`、`pet_gateway.py`、`pet_image_history.py`、`pet_safety.py` 与迁移 `0011_pet_web.py`、`0012_pet_message_images.py`。
+- 前端主体已落地（`PetLayer` / `PetCard` / `PetPanels` / `/admin/pet`）；`next build`、`tsc`、`test_zpet.py`、`test_pet_tools.py` 与游客态浏览器验收通过；真实模型、登录态与移动端验收仍待补，详见 [../AI_PET.md](../AI_PET.md)。
 - 第一轮需求与第二轮补充已写入；需求已冻结，后续按 `AI_PET.md` 的 P0/P1 顺序推进。
 
 ## 7. 2026-11-29 变更：换成 Coopanion 大肥鱼

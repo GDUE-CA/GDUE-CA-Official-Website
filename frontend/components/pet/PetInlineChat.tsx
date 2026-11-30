@@ -29,7 +29,7 @@ import {
 import {
   BOX_IMAGES, IMAGE_MIMES, PetImageError, fitImage, type PetImageAttachment,
 } from "@/lib/pet/images";
-import { petAllowedOnPath } from "@/lib/pet/access";
+import { petAllowedOnPath, petHref } from "@/lib/pet/access";
 import { petStrings } from "@/lib/pet/strings";
 import { createPetTts, type PetTts } from "@/lib/pet/tts";
 
@@ -677,7 +677,7 @@ export function PetInlineChat({
         <button type="button" onClick={() => {
           const path = modelConfirm.path;
           setModelConfirm(null);
-          router.push(path.startsWith(`/${locale}`) ? path : `/${locale}${path}`);
+          router.push(petHref(locale, path));
         }}
           className="rounded-lg bg-sky-500 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-sky-600">
           {modelConfirm.label}

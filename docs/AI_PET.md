@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | 后端路由 | `backend/app/api/pet.py` | 已实现用户端 + 管理端接口 |
 | 数据模型 | `backend/app/db/models.py` 中 `PetUserState`、`PetInstance`、`PetConversation`、`PetMessage`、`PetMemory`、`PetWarning`、`PetQuota`、`PetFriendship`、`PetMcpCredential` | 已建模 |
-| 迁移 | `backend/alembic/versions/0011_pet_web.py`，`down_revision = "0010"` | 已执行；开发库 `alembic current = 0011 (head)` |
+| 迁移 | `backend/alembic/versions/0011_pet_web.py` + `0012_pet_message_images.py` | 已执行；开发库 `alembic current = 0012 (head)` |
 | 网关 | `backend/app/services/pet_gateway.py` | OpenAI-compatible；无 key 自动 mock |
 | 内容安全 | `backend/app/services/pet_safety.py` | 辱骂/威胁/敏感话题/玩笑判定与警告升级 |
 | Schema | `backend/app/schemas/pet.py` | 请求/响应模型 |
@@ -122,7 +122,8 @@
 - **内联卡定位**：头顶空间够时贴着头部向上展开并带尾巴；头顶被导航挡住时优先挪到身体左侧，左侧不够再放右侧，卡片底部不压住脸。
 - **页面准入**：`lib/pet/access.ts` 统一判断——整站公开页是桌宠的桌面，`/setting` 用户设置可进；`/admin`、`/auth`、`/realname`、`/api` 一律不渲染桌宠。设置面板只提供“打开用户设置”，没有后台入口，并明确写“管理后台不向桌宠开放”。`/setting` 不在 `[locale]` 布局里，登录校验通过后由 `SettingProviders` 单独挂 `PetLayer`。
 - **模型驱动站内工具**：后端 `CHAT_TOOLS` 提供 `search_site`、`list_announcements`、`list_activities`、`ask_user`、`confirm_open_page`。`_generate_with_tools` 最多跑 3 轮 function calling，把工具结果回填给模型再生成回答；`ask_user` / `confirm_open_page` 一旦出现就停轮，由前端渲染可点击选项或页面确认卡，模型不能替用户选。`confirm_open_page` 只允许公开页和 `/setting/display`，`/admin` 在工具层直接拒绝。`ask` / `confirm` 通过 SSE `meta` 下发；非流式响应同名字段返回。mock 网关没有工具调用，仍走原来的拟人兜底。
-- **完整对话页图片**：`PetChatPanel` 增加图片托盘、粘贴/拖入、最多 8 图、4000 字上限，发送与降级请求都带 `images`；后端 `ChatRequest` 图片上限同步到 8。前端乐观消息直接显示本地缩略图，历史接口不保存 base64。内联卡仍按 Coopanion 的 4 图、500 字打字上限。
+- **完整对话页图片**：`PetChatPanel` 增加图片托盘、粘贴/拖入、最多 8 图、4000 字上限，发送与降级请求都带 `images`；后端 `ChatRequest` 图片上限同步到 8。用户消息落库时只保存长边 160px 的 JPEG 缩略图，原图不写库，刷新或切换会话后仍能看到图片气泡。内联卡仍按 Coopanion 的 4 图、500 字打字上限。
+- **完整对话页模型卡**：`PetChatPanel` 与内联卡一样消费 SSE `meta` 的 `ask` / `confirm`。`ask` 选项直接作为下一条用户消息发送；`confirm` 只对通过准入的路径出按钮，`/setting/display` 不再错误地补语言前缀。
 
 仍未完成：
 
@@ -140,7 +141,7 @@
 
 **P0：先把当前实现跑通并验收**
 
-1. ✅ 开发库迁移已到 `0011 (head)`。
+1. ✅ 开发库迁移已到 `0012 (head)`。
 2. ✅ `next build`、`tsc --noEmit`、`tests/test_zpet.py`、`tests/test_pet_tools.py` 已通过；游客态浏览器已验收整页站位、游客聊天、五个面板入口、拖动/抛掷、隐藏/召回；悬浮栏默认聊天/语音、右键菜单、气泡队列与用户气泡已验收。模型 `ask` / `confirm_open_page` 卡片用假 SSE 验收，`search_site` 工具回填用假网关直连数据库验收。
 3. ⬜ 配置真实 `PET_AI_BASE_URL` / `PET_AI_API_KEY`，确认上游是否支持 `tools` / `tool_calls`，以及 mock 与真实回复的切换提示。
 4. ⬜ 登录态逐项检查多宠物布局、手机 1 只、收起/归位/自动行走。
@@ -165,6 +166,8 @@
 - [x] 8 套 Coopanion 配色（deepseek/harness/chatgpt/claude/gemini/qwen/kimi/minimax）在浏览器逐个 `createWhaleFigure` 加载成功。
 - [ ] 登录态初始化向导的实际视觉与昵称文案（游客态不会显示，需真实账号清 localStorage 后验收）。
 - [x] `POST /api/pet/chat?stream=true` 能逐字出字；失败可降级非流式。
+- [x] 用户消息图片落库为 160px JPEG 缩略图，`GET /messages` 刷新后返回 `images`；原图不写库（`test_pet_tools.py` + `test_zpet.py`）。
+- [x] 完整对话页与内联卡都能渲染模型 `ask` / `confirm`；确认路径先过 `petAllowedOnPath`，`/setting/display` 保持独立路由。
 - [x] 摸头/道歉改变状态与动画；刷新后位置与角色仍在（接口与游客本地存储已验证）。
 - [x] 悬浮栏默认只有“聊天 / 语音”，指针贴到身体才出现；右键身体弹出设置/暂停/隐藏与已选动作网格；双击打开聊天。
 - [x] 聊天回复与用户消息进入最多 3 条的气泡队列，贴顶时自动避开站点导航；语音按钮可直接打开聊天并尝试收音。
@@ -180,7 +183,7 @@
 ```powershell
 cd backend
 .\.venv\Scripts\python.exe -m alembic current
-.\.venv\Scripts\python.exe -m pytest tests/test_zpet.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_zpet.py tests/test_pet_tools.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_security.py tests/test_error_contract.py -q
 
 cd ..\frontend

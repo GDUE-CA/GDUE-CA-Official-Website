@@ -147,6 +147,14 @@ def test_pet_multi_pet_and_chat(app):
     assert conv.status_code == 200, conv.text
     rows = conv.json()
     assert rows
+    latest = max(rows, key=lambda item: item["id"])
+    msgs = client.get(f"/api/pet/conversations/{latest['id']}/messages", headers=headers)
+    assert msgs.status_code == 200, msgs.text
+    stored = [m for m in msgs.json() if m["role"] == "user" and m.get("images")]
+    assert stored, msgs.text
+    thumb = stored[-1]["images"][0]
+    assert thumb["mime"] == "image/jpeg"
+    assert thumb["base64"]
 
 
 def test_pet_safety_and_admin_audit(app):

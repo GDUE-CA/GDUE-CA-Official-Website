@@ -11,8 +11,10 @@ import { useI18n } from "@/i18n/provider";
 import type {
   Notebook,
   Pet,
+  PetAsk,
   PetBootstrap,
   PetCharacter,
+  PetConfirm,
   PetConversation,
   PetMemory,
   PetMessage,
@@ -34,7 +36,7 @@ import {
   updateMemory,
 } from "@/lib/api/pet";
 import { angerLabel, petAvatar } from "@/lib/pet/assets";
-import { petUserSettingsPath } from "@/lib/pet/access";
+import { petAllowedOnPath, petHref, petUserSettingsPath } from "@/lib/pet/access";
 import { COOPANION_FIGURE_OPTIONS, COOPANION_OUTFITS, COOPANION_SCHEME_OPTIONS, type CoopanionFigure, type CoopanionOutfit, type CoopanionScheme } from "@/lib/pet/outfits";
 import { actionLabel, MAX_HOVER_ACTIONS, PET_HOVER_ACTIONS, type PetHoverAction, type PetRoamMode } from "@/lib/pet/interactions";
 import { readPetPrefs } from "@/lib/pet/prefs";
@@ -130,6 +132,8 @@ export function PetChatPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [forceAvailable, setForceAvailable] = useState(false);
+  const [modelAsk, setModelAsk] = useState<PetAsk | null>(null);
+  const [modelConfirm, setModelConfirm] = useState<PetConfirm | null>(null);
   const [adoptPrompt, setAdoptPrompt] = useState(false);
   const [loading, setLoading] = useState(true);
   const [listening, setListening] = useState(false);
@@ -219,6 +223,8 @@ export function PetChatPanel({
     setMessages([]);
     setConversationId(null);
     setError("");
+    setModelAsk(null);
+    setModelConfirm(null);
     if (guest) {
       setLoading(false);
       return () => { cancelled = true; };
@@ -304,6 +310,26 @@ export function PetChatPanel({
     return t.guestBody;
   }
 
+  function applyModelUi(ask: PetAsk | null | undefined, confirmation: PetConfirm | null | undefined) {
+    if (ask?.type === "ask" && Array.isArray(ask.options)) {
+      const options = ask.options.filter((value) => typeof value === "string");
+      if (options.length) {
+        setModelAsk({ type: "ask", question: String(ask.question || ""), options });
+      }
+    }
+    if (confirmation?.type === "confirm") {
+      const path = String(confirmation.path || "");
+      if (petAllowedOnPath(path)) {
+        setModelConfirm({
+          type: "confirm",
+          question: String(confirmation.question || ""),
+          label: String(confirmation.label || (locale.startsWith("zh") ? "打开" : "Open")),
+          path,
+        });
+      }
+    }
+  }
+
   async function send(force = false, override?: string) {
     const text = (override ?? input).trim();
     const sendingImages = images;
@@ -313,6 +339,8 @@ export function PetChatPanel({
     setImageNotice("");
     setError("");
     setAdoptPrompt(false);
+    setModelAsk(null);
+    setModelConfirm(null);
     const displayText = text || t.imageOnly;
     onUserBubble?.(displayText);
     if (guest) {
@@ -366,6 +394,12 @@ export function PetChatPanel({
           fullReply += chunk;
           setMessages((prev) => prev.map((m) => m.id === assistantId ? { ...m, content: m.content + chunk } : m));
         },
+        onMeta: (data) => {
+          applyModelUi(
+            data.ask && typeof data.ask === "object" ? data.ask as PetAsk : null,
+            data.confirm && typeof data.confirm === "object" ? data.confirm as PetConfirm : null,
+          );
+        },
         onDone: (data) => {
           const nextPet = data.pet as Pet | undefined;
           const quota = data.quota as Quota | undefined;
@@ -400,6 +434,7 @@ export function PetChatPanel({
             figure,
           });
           setMessages((prev) => prev.map((m) => m.id === assistantId ? { ...m, content: res.reply } : m));
+          applyModelUi(res.ask, res.confirm);
           if (res.reply.trim()) onBubble?.(res.reply.trim());
           onQuota(res.quota);
           onExpression("happy", 2200);
@@ -421,6 +456,8 @@ export function PetChatPanel({
     if (id === conversationId) return;
     setConversationId(id);
     setMessages([]);
+    setModelAsk(null);
+    setModelConfirm(null);
     try {
       const msgs = await fetchMessages(id);
       setMessages(msgs);
@@ -437,6 +474,8 @@ export function PetChatPanel({
       setConversations((prev) => [conv, ...prev]);
       setMessages([]);
       setError("");
+      setModelAsk(null);
+      setModelConfirm(null);
     } catch {
       setError(t.error);
     }
@@ -448,6 +487,8 @@ export function PetChatPanel({
       await hideConversation(conversationId);
       const rest = conversations.filter((c) => c.id !== conversationId);
       setConversations(rest);
+      setModelAsk(null);
+      setModelConfirm(null);
       if (rest.length) {
         setConversationId(rest[0].id);
         setMessages(await fetchMessages(rest[0].id));
@@ -550,6 +591,7 @@ export function PetChatPanel({
         ) : null}
         {messages.map((m) => {
           const mine = m.role === "user";
+          const bubbleImages = m.images?.length ? m.images : m.local_images;
           return (
             <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
               {!mine ? (
@@ -560,9 +602,9 @@ export function PetChatPanel({
                   ? "bg-sky-500 text-white"
                   : "border border-slate-200/80 bg-white/80 text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200"
               }`}>
-                {m.local_images?.length ? (
-                  <div className={`mb-1 grid gap-1 ${m.local_images.length > 4 ? "grid-cols-4" : "grid-cols-2"}`}>
-                    {m.local_images.map((image, index) => (
+                {bubbleImages?.length ? (
+                  <div className={`mb-1 grid gap-1 ${bubbleImages.length > 4 ? "grid-cols-4" : "grid-cols-2"}`}>
+                    {bubbleImages.map((image, index) => (
                       <img
                         key={`${image.name}-${index}`}
                         src={`data:${image.mime};base64,${image.base64}`}
@@ -578,6 +620,51 @@ export function PetChatPanel({
           );
         })}
       </div>
+      {modelAsk ? (
+        <div data-pet-ui="chat-ask" className="mx-2 mb-1 rounded-xl border border-sky-200/80 bg-sky-50/80 p-2 text-[11px] leading-5 text-slate-600 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-slate-300">
+          <div className="flex flex-wrap gap-1.5">
+            {modelAsk.options.map((option) => (
+              <button
+                key={option}
+                type="button"
+                disabled={busy}
+                onClick={() => { setModelAsk(null); void send(false, option); }}
+                className="rounded-lg border border-sky-300/80 bg-white/80 px-2 py-1 text-[10px] text-sky-700 hover:bg-sky-100 disabled:opacity-50 dark:border-sky-400/30 dark:bg-slate-800/70 dark:text-sky-200"
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : modelConfirm ? (
+        <div data-pet-ui="chat-page-confirm" className="mx-2 mb-1 rounded-xl border border-sky-200/80 bg-sky-50/80 p-2 text-[11px] leading-5 text-slate-600 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-slate-300">
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                const path = modelConfirm.path;
+                setModelConfirm(null);
+                router.push(petHref(locale, path));
+              }}
+              className="rounded-lg bg-sky-500 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-sky-600 disabled:opacity-50"
+            >
+              {modelConfirm.label}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setModelConfirm(null);
+                void send(false, locale.toLowerCase().startsWith("zh") ? "先不打开" : "Not now");
+              }}
+              className="rounded-lg border border-slate-300/80 bg-white/70 px-2.5 py-1 text-[10px] text-slate-600 hover:bg-white disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800/60 dark:text-slate-300"
+            >
+              {locale.toLowerCase().startsWith("zh") ? "先不打开" : "Not now"}
+            </button>
+          </div>
+        </div>
+      ) : null}
       {forceAvailable && !busy ? (
         <div className="mx-2 mb-1 rounded-xl border border-amber-300/70 bg-amber-50/80 px-2 py-1.5 text-[10px] leading-4 text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
           {t.forceHint}
@@ -931,7 +1018,7 @@ export function PetSettingsPanel({
 
       <button
         type="button"
-        onClick={() => router.push(petUserSettingsPath(locale))}
+        onClick={() => router.push(petUserSettingsPath())}
         className="w-full rounded-xl border border-sky-200 bg-sky-50/70 py-1.5 text-[10px] font-medium text-sky-700 hover:bg-sky-50 dark:border-sky-400/30 dark:bg-sky-400/10 dark:text-sky-200"
       >
         {t.openUserSettings}
