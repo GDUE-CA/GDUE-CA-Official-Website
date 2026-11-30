@@ -140,7 +140,7 @@ export function createPet(els, opts) {
   const play = (name, kind, ...args) => (sfx.play ? sfx.play(name, kind, ...args) : sfx[name]?.(...args));
   const onEvent = opts.onEvent || (() => {});
   const words = opts.words || {};
-  let W = 0, H = 0, floorY = 0, S = .42, T = 0;
+  let W = 0, H = 0, floorY = 0, S = .42, T = 0, topMargin = 0;
   let roam = opts.roam ?? 'free';
   let skin = opts.skin || null;
   let hold = 0; // until T: an order from outside is in progress, free roaming waits
@@ -190,8 +190,10 @@ export function createPet(els, opts) {
     const face = !freeGround || Math.abs(x - pet.x) > 2 ? Math.sign(x - pet.x) || pet.facing : pet.facing;
     return clamp(x, minX(face), maxX(face));
   };
-  /** The highest ground line a free body stands on: its head stays on the stage. */
-  const minY = () => Math.min(floorY, 250 * S + 8);
+  /** The highest ground line a free body stands on: its head stays on the stage.
+   *  `topMargin` (stage px) reserves room above the body for the reply stack, so a
+   *  narrow screen can keep the bubble above the head instead of beside the body. */
+  const minY = () => Math.min(floorY, topMargin > 0 ? 285 * S + topMargin : 250 * S + 8);
   /** Where the feet rest: the floor, or a free body's own ground line. */
   const groundY = () => (freeGround ? pet.gy : floorY);
   /** Detail for a walk's events: a free body says how far down it stands. */
@@ -201,6 +203,7 @@ export function createPet(els, opts) {
   function resize() {
     const b = opts.bounds();
     W = b.W; H = b.H; floorY = b.floorY; S = b.S;
+    topMargin = b.topMargin != null && Number.isFinite(b.topMargin) ? Math.max(0, b.topMargin) : 0;
     if (!pet.placed && W > 0) {
       pet.x = opts.startX != null ? opts.startX : W * .7; pet.placed = true;
       pet.gy = freeGround && opts.startY != null ? opts.startY : floorY;

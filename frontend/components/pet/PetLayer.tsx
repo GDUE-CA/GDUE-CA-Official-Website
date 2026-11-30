@@ -89,7 +89,7 @@ export function PetLayer() {
   const { locale } = useI18n();
   const t = petStrings(locale);
   // 手机和 iPad 这类触屏窄设备只显示一只；二合一 Windows 有鼠标时仍按桌面多宠。
-  const isMobile = useMediaQuery("(max-width: 767px), (hover: none) and (pointer: coarse)");
+  const isMobile = useMediaQuery("(max-width: 1023px), (hover: none) and (pointer: coarse)");
 
   const [boot, setBoot] = useState<PetBootstrap | null>(null);
   const [pets, setPets] = useState<Pet[]>([]);

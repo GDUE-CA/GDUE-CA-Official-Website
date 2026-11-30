@@ -689,13 +689,33 @@ export function PetCard({
   const anchorX = pose.anchorX ?? pose.x;
   const anchorY = pose.anchorY ?? Math.max(8, pose.y - 190);
   const showStatus = Boolean(status && bubbles.length === 0);
-  // 头顶放不下时，气泡改到身体左侧展开，避开站点导航和脸。
-  const bubbleStackHeight = bubbles.length * 58 + (showStatus ? 30 : 0);
-  const bubbleAbove = anchorY - 6 - bubbleStackHeight >= 92;
-  const bubbleLeft = bubbleAbove ? anchorX : Math.max(8, bodyLeft - 238);
+  // 手机屏幕放不下三条完整气泡：只显示最新一条，保持“回复在头顶”的固定关系。
+  // 桌面和平板仍保留三条队列，方便回看刚才的对话。
+  const compactBubble = viewportW < 768;
+  const shownBubbles = compactBubble ? bubbles.slice(-1) : bubbles;
+  const bubbleUnit = compactBubble ? 46 : 58;
+  const bubbleStackHeight = shownBubbles.length * bubbleUnit + (showStatus ? 30 : 0);
+  const bubbleWidth = compactBubble ? Math.min(240, Math.max(180, viewportW - 24)) : 230;
+  const bubbleAnchorY = compactBubble ? bodyTop : anchorY;
+  const bubbleAbove = bubbleAnchorY - 6 - bubbleStackHeight >= 92;
+  // 桌宠走动时 anchorX 可能比身体包围盒慢一拍，气泡以身体中心为准，
+  // 这样手机端即使贴边也仍然压在头顶，而不是回到屏幕最左侧。
+  const bubbleAnchorX = compactBubble
+    ? (bodyLeft + bodyRight) / 2
+    : anchorX;
+  // 头顶放不下时：手机改成导航下方的整行提示，其他尺寸仍贴身体左侧。
+  const bubbleLeft = bubbleAbove
+    ? compactBubble
+      ? Math.max(8 + bubbleWidth / 2, Math.min(bubbleAnchorX, viewportW - 8 - bubbleWidth / 2))
+      : anchorX
+    : compactBubble
+      ? 8
+      : Math.max(8, bodyLeft - 238);
   const bubbleTop = bubbleAbove
-    ? anchorY - 6
-    : Math.min(Math.max(92, anchorY + 16), Math.max(92, viewportH - bubbleStackHeight - 8));
+    ? bubbleAnchorY - 6
+    : compactBubble
+      ? 92
+      : Math.min(Math.max(92, anchorY + 16), Math.max(92, viewportH - bubbleStackHeight - 8));
   const menuLeft = menu ? Math.min(Math.max(8, menu.x), Math.max(8, viewportW - 246)) : 0;
   const menuTop = menu ? Math.min(Math.max(8, menu.y), Math.max(8, viewportH - 236)) : 0;
   // 内联对话卡优先贴在头顶；头顶放不下时挪到身体两侧，避开导航和脸。
@@ -744,6 +764,7 @@ export function PetCard({
           startX={pose.x}
           startY={pose.y}
           scale={(bootstrap.appearance?.scale ?? PET_SCALE) * userScale}
+          topMargin={isMobilePanel ? Math.min(210, Math.round(viewportH * 0.3)) : 0}
           fade={fade}
           goal={goal}
           fallbackSrc={figureFrame(figure, character.key, shownExpression)}
@@ -778,8 +799,8 @@ export function PetCard({
 
       {!inlineOpen && (showStatus || bubbles.length) ? (
         <div
-          className={`pointer-events-none absolute z-[70] flex w-[230px] flex-col items-stretch gap-1 ${bubbleAbove ? "-translate-x-1/2 -translate-y-full" : ""}`}
-          style={{ left: bubbleLeft, top: bubbleTop }}
+          className={`pointer-events-none absolute z-[70] flex flex-col items-stretch gap-1 ${bubbleAbove ? "-translate-x-1/2 -translate-y-full" : ""}`}
+          style={{ left: bubbleLeft, top: bubbleTop, width: bubbleWidth }}
         >
           {showStatus ? (
             <div className="flex items-center gap-1.5 rounded-full border border-sky-200/80 bg-white/95 px-2.5 py-1 text-[10px] leading-4 text-sky-700 shadow-md shadow-sky-900/5 dark:border-sky-400/20 dark:bg-slate-800/95 dark:text-sky-200">
@@ -787,7 +808,7 @@ export function PetCard({
               <span className="truncate">{status?.text}</span>
             </div>
           ) : null}
-          {bubbles.map((item) => {
+          {shownBubbles.map((item) => {
             const mine = item.kind === "user";
             return (
               <button
@@ -799,14 +820,18 @@ export function PetCard({
                   event.stopPropagation();
                   onDismissBubble?.(item.id);
                 }}
-                className={`pointer-events-auto w-full rounded-2xl border px-2.5 py-2 text-left text-[11px] leading-4 shadow-lg transition hover:-translate-y-0.5 ${
+                className={`pointer-events-auto w-full border text-left shadow-lg transition hover:-translate-y-0.5 ${
+                  compactBubble
+                    ? "rounded-xl px-2 py-1.5 text-[10.5px] leading-4"
+                    : "rounded-2xl px-2.5 py-2 text-[11px] leading-4"
+                } ${
                   mine
                     ? "border-dashed border-amber-300/90 bg-amber-50/95 text-amber-900 shadow-amber-900/5 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-100"
                     : "border-sky-200/80 bg-white/95 text-slate-700 shadow-sky-900/5 dark:border-sky-400/20 dark:bg-slate-800/95 dark:text-slate-200"
                 }`}
               >
                 {mine ? <span className="mb-0.5 block text-[9px] text-amber-600/80 dark:text-amber-300/80">{t.you}</span> : null}
-                <span className="line-clamp-3 whitespace-pre-wrap">{item.text}</span>
+                <span className={`${compactBubble ? "line-clamp-2" : "line-clamp-3"} whitespace-pre-wrap`}>{item.text}</span>
               </button>
             );
           })}

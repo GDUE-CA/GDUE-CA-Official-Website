@@ -84,6 +84,8 @@ type Props = {
   scale?: number;
   /** 身体透明度，只作用在舞台里的身体，不影响气泡/菜单。 */
   fade?: number;
+  /** 手机端在身体上方预留的像素，保证回复气泡仍在头顶而不是被挤到左侧。 */
+  topMargin?: number;
   /** 嵌在初始化预览框里时用 absolute 舞台，不铺满整页。 */
   contained?: boolean;
   /** 外部归位目标：位置被重置时让大肥鱼自己走过去。 */
@@ -146,7 +148,7 @@ export function CoopanionStage({
   expression, anger, open, paused, bubble, status = null, dialogOpen = false, sfx, figure = "big-fish",
   scheme = "deepseek-maid", roam = "free",
   startX, startY, scale = 0.62, fade = 1, contained = false, goal, fallbackSrc, alt, onHover, onPat, onPose,
-  onContextMenu, onDoubleClick,
+  onContextMenu, onDoubleClick, topMargin = 0,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const petGRef = useRef<SVGGElement>(null);
@@ -160,6 +162,7 @@ export function CoopanionStage({
   const dblRef = useRef(onDoubleClick);
   const sfxRef = useRef(sfx);
   const scaleRef = useRef(scale);
+  const topMarginRef = useRef(topMargin);
   const lastTapAt = useRef(0);
   const touchPressPoint = useRef<{ x: number; y: number } | null>(null);
   const lastTouchPoint = useRef<{ x: number; y: number } | null>(null);
@@ -174,6 +177,7 @@ export function CoopanionStage({
   useEffect(() => { dblRef.current = onDoubleClick; }, [onDoubleClick]);
   useEffect(() => { sfxRef.current = sfx; }, [sfx]);
   useEffect(() => { scaleRef.current = scale; }, [scale]);
+  useEffect(() => { topMarginRef.current = topMargin; }, [topMargin]);
 
   useEffect(() => {
     let alive = true;
@@ -249,6 +253,7 @@ export function CoopanionStage({
             H: Math.max(1, rect.height),
             floorY: Math.max(1, rect.height - 8),
             S: scaleRef.current,
+            topMargin: topMarginRef.current,
           };
         };
 
@@ -279,14 +284,83 @@ export function CoopanionStage({
         // 整页舞台是 pointer-events:none，空白处必须让点击穿透给页面；
         // 所以命中测试放在 window 捕获阶段，只有真的点到鱼时才拦下事件。
         let held = false;
+        // 触屏上身体是 SVG，透明处会穿透到页面文字；只要落点在身体包围盒里，
+        // 就暂时锁住页面选区，并在 touchstart 阶段拦下 WebKit 的长按选词。
+        let guarding = false;
+        let guardTimer: number | undefined;
+        const bodyContains = (clientX: number, clientY: number, pad = 10) => {
+          const rect = petG.getBoundingClientRect();
+          if (!rect.width || !rect.height) return false;
+          return clientX >= rect.left - pad && clientX <= rect.right + pad
+            && clientY >= rect.top - pad && clientY <= rect.bottom + pad;
+        };
+        const setSelectGuard = () => {
+          if (guarding) return;
+          guarding = true;
+          document.documentElement.style.userSelect = "none";
+          document.documentElement.style.setProperty("-webkit-user-select", "none");
+          document.body.style.setProperty("-webkit-user-select", "none");
+        };
+        const clearSelectGuard = () => {
+          if (guardTimer !== undefined) {
+            window.clearTimeout(guardTimer);
+            guardTimer = undefined;
+          }
+          if (!guarding) return;
+          guarding = false;
+          document.documentElement.style.userSelect = "";
+          document.documentElement.style.removeProperty("-webkit-user-select");
+          document.body.style.removeProperty("-webkit-user-select");
+        };
+        const releaseSelectGuard = () => {
+          if (guardTimer !== undefined) window.clearTimeout(guardTimer);
+          // 等本次 pointerup 派生的 click 走完再解锁，避免穿透成一次页面点击。
+          guardTimer = window.setTimeout(clearSelectGuard, 0);
+        };
+        const selectStartGauntlet = (event: Event) => {
+          if (guarding) event.preventDefault();
+        };
+        const clickGauntlet = (event: MouseEvent) => {
+          if (!guarding) return;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        };
+        const touchStartGauntlet = (event: TouchEvent) => {
+          // 真正按住身体时，pointerdown 已经 preventDefault 并开始拖拽；
+          // 这里不能再取消 touchstart，否则部分浏览器会吞掉后续 pointerup，戳一戳变成拖拽。
+          if (held) return;
+          const touch = event.touches[0];
+          if (!touch) return;
+          const target = event.target;
+          if (target instanceof Element && target.closest("[data-pet-ui]")) return;
+          if (!bodyContains(touch.clientX, touch.clientY, 14)) return;
+          event.preventDefault();
+          setSelectGuard();
+        };
+        const touchEndGauntlet = () => releaseSelectGuard();
+        const touchMoveGauntlet = (event: TouchEvent) => {
+          // 从身体上开始拖动时锁住页面滚动与选区拖拽；松手后立即恢复。
+          if (guarding) event.preventDefault();
+        };
         const down = (event: PointerEvent) => {
           if (!alive || !ctl || event.button !== 0 || !event.isPrimary) return;
           sfxRef.current?.unlock();
           const target = event.target;
           if (contained && target instanceof Node && !host.contains(target)) return;
-          if (target instanceof Element && target.closest("button, a, input, textarea, select, label, [data-pet-ui]")) return;
+          if (target instanceof Element && target.closest("[data-pet-ui]")) return;
+          const touch = event.pointerType === "touch" || event.pointerType === "pen";
+          const inBody = touch && bodyContains(event.clientX, event.clientY);
+          // 触屏落在身体包围盒里就优先归桌宠：即使身体正压在页面按钮/文字上，
+          // 也不把事件让给下层页面，避免一点桌宠就选中了整页文字或误触按钮。
+          if (inBody) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            setSelectGuard();
+          } else if (target instanceof Element && target.closest("button, a, input, textarea, select, label")) {
+            return;
+          }
           const stagePoint = point(event, host);
-          lastPointerWasTouch = event.pointerType === "touch" || event.pointerType === "pen";
+          lastPointerWasTouch = touch;
           if (lastPointerWasTouch) lastTouchPoint.current = stagePoint;
           const hit = ctl.pointerDown(stagePoint);
           if (!hit) return;
@@ -343,6 +417,7 @@ export function CoopanionStage({
             event.stopImmediatePropagation();
           }
           lastPointerWasTouch = false;
+          releaseSelectGuard();
         };
         const leave = () => {
           clearLongPress();
@@ -351,6 +426,12 @@ export function CoopanionStage({
         };
         const contextMenu = (event: MouseEvent) => {
           if (!alive || !ctl) return;
+          // 长按桌宠时 Safari 可能先弹系统选词菜单；桌宠自己的长按菜单优先。
+          if (guarding) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
           const target = event.target;
           if (target instanceof Element && target.closest("button, a, input, textarea, select, label, [data-pet-ui]")) return;
           if (!ctl.hitPet(point(event, host))) return;
@@ -372,6 +453,12 @@ export function CoopanionStage({
         window.addEventListener("pointercancel", up, true);
         window.addEventListener("contextmenu", contextMenu, true);
         window.addEventListener("dblclick", doubleClick, true);
+        window.addEventListener("selectstart", selectStartGauntlet, true);
+        window.addEventListener("click", clickGauntlet, true);
+        window.addEventListener("touchstart", touchStartGauntlet, { capture: true, passive: false });
+        window.addEventListener("touchmove", touchMoveGauntlet, { capture: true, passive: false });
+        window.addEventListener("touchend", touchEndGauntlet, true);
+        window.addEventListener("touchcancel", touchEndGauntlet, true);
         window.addEventListener("blur", leave);
         document.documentElement.addEventListener("mouseleave", leave);
         cleanupPointer = () => {
@@ -382,8 +469,15 @@ export function CoopanionStage({
           window.removeEventListener("pointercancel", up, true);
           window.removeEventListener("contextmenu", contextMenu, true);
           window.removeEventListener("dblclick", doubleClick, true);
+          window.removeEventListener("selectstart", selectStartGauntlet, true);
+          window.removeEventListener("click", clickGauntlet, true);
+          window.removeEventListener("touchstart", touchStartGauntlet, true);
+          window.removeEventListener("touchmove", touchMoveGauntlet, true);
+          window.removeEventListener("touchend", touchEndGauntlet, true);
+          window.removeEventListener("touchcancel", touchEndGauntlet, true);
           window.removeEventListener("blur", leave);
           document.documentElement.removeEventListener("mouseleave", leave);
+          clearSelectGuard();
           document.body.style.cursor = "";
         };
 
@@ -456,7 +550,7 @@ export function CoopanionStage({
       if (typeof ctl.pet.target === "number") ctl.pet.target = x;
     }
     ctl.render();
-  }, [scale, ready]);
+  }, [scale, topMargin, ready]);
 
   useEffect(() => {
     const ctl = ctlRef.current;
