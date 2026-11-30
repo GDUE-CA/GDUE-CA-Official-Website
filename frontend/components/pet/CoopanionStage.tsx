@@ -186,6 +186,8 @@ export function CoopanionStage({
     let lastPose = 0;
     let ctl: CoopanionCtl | null = null;
     let cleanupPointer: (() => void) | null = null;
+    let syncViewport: (() => void) | null = null;
+    let resizeObserver: ResizeObserver | null = null;
 
     async function boot() {
       const host = hostRef.current;
@@ -280,6 +282,23 @@ export function CoopanionStage({
         ctl.resize();
         ctl.render();
         setReady(true);
+
+        // 舞台边界永远取当前浏览器窗口：拖 Windows 窗口、分屏、旋转屏幕、
+        // 安卓分屏都会改变宿主尺寸，必须让 Coopanion 重新量一次并把自己夹回窗口内，
+        // 否则缩小窗口后桌宠会留在原来的大坐标上，直接跑到视野外。
+        const sync = () => {
+          const current = ctlRef.current;
+          if (!current) return;
+          current.resize();
+          current.render();
+        };
+        syncViewport = sync;
+        window.addEventListener("resize", sync);
+        window.addEventListener("orientationchange", sync);
+        if (typeof ResizeObserver !== "undefined") {
+          resizeObserver = new ResizeObserver(sync);
+          resizeObserver.observe(host);
+        }
 
         // 整页舞台是 pointer-events:none，空白处必须让点击穿透给页面；
         // 所以命中测试放在 window 捕获阶段，只有真的点到鱼时才拦下事件。
@@ -542,6 +561,11 @@ export function CoopanionStage({
       alive = false;
       if (raf) cancelAnimationFrame(raf);
       cleanupPointer?.();
+      if (syncViewport) {
+        window.removeEventListener("resize", syncViewport);
+        window.removeEventListener("orientationchange", syncViewport);
+      }
+      resizeObserver?.disconnect();
       ctl?.figure?.dispose?.();
       ctlRef.current = null;
     };
